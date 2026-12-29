@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Many Hands: big orders for small workshops</title>
+<meta name="description" content="Place one large sewing order. Small independent workshops share it.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="script.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <p class="brand">Many Hands</p>
+  <p class="line">One large order, shared by small workshops.</p>
+</header>
+<main>
+  <section class="work" aria-labelledby="plan-title">
+    <form id="order-form" class="order">
+      <label>We need <input id="pieces" type="number" min="1" max="5000" required></label>
+      <label>Garment <select id="garment"></select></label>
+      <label>Within days <input id="days" type="number" min="1" max="365" required></label>
+      <button>Change order</button>
+    </form>
+    <p id="order-note" role="alert"></p>
+    <h1 id="plan-title"></h1>
+    <div class="measure">
+      <div id="tape" class="tape" role="img"></div>
+      <div id="ruler" class="ruler" aria-hidden="true"></div>
+    </div>
+    <p id="change" class="change" role="status" hidden></p>
+    <ul id="shops" class="shops"></ul>
+    <div class="sum">
+      <div><strong id="total"></strong><span id="average"></span></div>
+      <button id="approve" type="button">Approve this plan</button>
+    </div>
+    <p id="approved-note" hidden>Approved. The plan is saved on this page. No workshop has been booked yet.</p>
+  </section>
+  {{assistant}}
+</main>
+<footer>Demonstration only. The workshops are invented, and no real orders are placed.</footer>
+<dialog id="approve-dialog" class="assistant-review" aria-labelledby="approve-title">
+  <h2 id="approve-title">Approve this plan?</h2>
+  <p id="approve-text"></p>
+  <p>This saves the plan on this page. It does not book the workshops.</p>
+  <button id="approve-yes">Approve plan</button><button id="approve-no" class="assistant-decline">Keep looking</button>
+</dialog>
+</body>
+</html>

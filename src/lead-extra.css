@@ -1,0 +1,6 @@
+.assistant { margin: 0; }
+.assistant h2 { margin: 0 0 6px; font-size: 1.5rem; }
+.assistant p { margin: 0 0 8px; }
+.assistant-note { font-size: .88rem; }
+.assistant-panels { grid-template-columns: minmax(0, 1fr); }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 520px; }

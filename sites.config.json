@@ -1,0 +1,16 @@
+{
+  "note": "Every workshop, price and pace here is invented for a demonstration.",
+  "specVersion": "SPEC-1",
+  "spec": "Navy school uniform set, cotton blend, sizes 6 to 14, one approved sample",
+  "feeRate": 0.05, "logistics": 6000, "reserveDays": 2,
+  "lead": { "id": "three_needles", "folder": "three-needles", "local": "http://127.0.0.1:8080", "live": "", "name": "Three Needles Cooperative", "short": "Three Needles",
+    "perDay": 25, "freePieces": 250, "minimum": 60, "price": 340, "theme": { "ink": "#3b1c18", "paper": "#f8f0ee", "main": "#a63f2b", "mark": "#f4c93c" } },
+  "partners": [
+    { "id": "safsaf_stitch_house", "folder": "safsaf-stitch-house", "local": "http://localhost:8081", "live": "", "name": "Safsaf Stitch House", "short": "Safsaf", "tagline": "Six machines, two generations, one long table.", "about": "A family workshop that sews school and work clothes in small batches.", "rule": "We cut every size by hand, so we start from 50 pieces.",
+      "perDay": 20, "freePieces": 200, "minimum": 50, "price": 350, "theme": { "ink": "#14342f", "paper": "#eef4f1", "main": "#1b6b62", "mark": "#e9b949" } },
+    { "id": "blue_thimble", "folder": "blue-thimble", "local": "http://localhost:8082", "live": "", "name": "Blue Thimble", "short": "Blue Thimble", "tagline": "Plain work, done early.", "about": "Four tailors who make uniforms for nearby schools and clinics.", "rule": "One colour in each order, and at least 40 pieces.",
+      "perDay": 18, "freePieces": 180, "minimum": 40, "price": 330, "theme": { "ink": "#152642", "paper": "#edf2f8", "main": "#2a5aa0", "mark": "#f08a5d" } },
+    { "id": "corner_loom", "folder": "corner-loom", "local": "http://localhost:8084", "live": "", "name": "Corner Loom", "short": "Corner Loom", "tagline": "The small shop that says yes to small orders.", "about": "Three people and a pressing room. We finish what larger shops leave over.", "rule": "We take orders from 30 pieces.",
+      "perDay": 20, "freePieces": 200, "minimum": 30, "price": 365, "theme": { "ink": "#2e1f3d", "paper": "#f4f0f7", "main": "#6a4287", "mark": "#d9a441" } }
+  ]
+}

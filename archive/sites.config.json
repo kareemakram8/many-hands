@@ -1,0 +1,29 @@
+{
+  "buyer": { "folder": "buyer", "local": "http://127.0.0.1:8080", "live": "" },
+  "workshops": [
+    { "id": "safsaf_stitch_house", "folder": "safsaf-stitch-house", "local": "http://localhost:8081", "live": "",
+      "name": "Safsaf Stitch House", "short": "Safsaf", "tagline": "Six machines, two generations, one long table.",
+      "about": "A family workshop that sews school and work clothes in small batches.",
+      "rule": "We cut every size by hand, so we do not take fewer than 50 pieces.",
+      "perDay": 20, "freePieces": 200, "minimum": 50, "prices": { "uniform_set": 350, "polo_shirt": 145 },
+      "theme": { "ink": "#14342f", "paper": "#eef4f1", "main": "#1b6b62", "mark": "#e9b949" } },
+    { "id": "blue_thimble", "folder": "blue-thimble", "local": "http://localhost:8082", "live": "",
+      "name": "Blue Thimble", "short": "Blue Thimble", "tagline": "Plain work, done early.",
+      "about": "Four tailors who make uniforms and shirts for nearby schools and clinics.",
+      "rule": "One colour per order, and at least 40 pieces.",
+      "perDay": 18, "freePieces": 180, "minimum": 40, "prices": { "uniform_set": 330, "polo_shirt": 150 },
+      "theme": { "ink": "#152642", "paper": "#edf2f8", "main": "#2a5aa0", "mark": "#f08a5d" } },
+    { "id": "three_needles", "folder": "three-needles", "local": "http://localhost:8083", "live": "",
+      "name": "Three Needles Cooperative", "short": "Three Needles", "tagline": "Owned by the people who sew.",
+      "about": "A cooperative of ten sewers who share machines, orders and profit.",
+      "rule": "Members vote on orders, so we start from 60 pieces.",
+      "perDay": 25, "freePieces": 250, "minimum": 60, "prices": { "uniform_set": 340, "polo_shirt": 140 },
+      "theme": { "ink": "#3b1c18", "paper": "#f8f0ee", "main": "#a63f2b", "mark": "#5b9a8b" } },
+    { "id": "corner_loom", "folder": "corner-loom", "local": "http://localhost:8084", "live": "",
+      "name": "Corner Loom", "short": "Corner Loom", "tagline": "The small shop that says yes to small orders.",
+      "about": "Three people and a pressing room. We finish what larger shops leave over.",
+      "rule": "We take orders from 30 pieces.",
+      "perDay": 15, "freePieces": 150, "minimum": 30, "prices": { "uniform_set": 365, "polo_shirt": 155 },
+      "theme": { "ink": "#2e1f3d", "paper": "#f4f0f7", "main": "#6a4287", "mark": "#d9a441" } }
+  ]
+}

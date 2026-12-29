@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}</title><meta name="description" content="{{about}}"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css">
+<script type="module" src="script.js"></script><script type="module" src="site.js"></script></head>
+<body>
+<header class="top"><p class="brand">{{name}}</p><a href="#assistant">Ask our assistant</a></header>
+<main>
+  <section class="intro"><h1>{{tagline}}</h1><p>{{about}}</p><p class="rule">{{rule}}</p></section>
+  <div class="columns">
+    <section><h2>School uniform sets</h2><p class="big" id="price"></p><p>We sew {{perDay}} pieces a day and take up to {{freePieces}} at once.</p>
+      <h2>Demo holds in this browser</h2><p id="no-holds">None yet.</p><ul id="holds"></ul><button id="clear" class="plain">Clear demo holds</button></section>
+    <section><h2>Check an order</h2>
+      <form id="quote-form" class="quote"><label>Pieces <input id="pieces" type="number" min="1" value="100" required></label><label>Sewing days <input id="days" type="number" min="1" max="365" value="8" required></label><div class="buttons"><button>Check</button></div></form>
+      <p id="answer" role="status"></p></section>
+  </div>
+  {{assistant}}
+</main>
+<footer>{{name}} is an invented workshop. One team built this site and its partner sites for a demonstration. No real orders are taken.</footer>
+</body></html>

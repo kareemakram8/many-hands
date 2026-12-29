@@ -1,0 +1,17 @@
+# Built by build.mjs
+dist/
+
+# Dependencies
+node_modules/
+
+# Secrets: never commit an AI key
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db

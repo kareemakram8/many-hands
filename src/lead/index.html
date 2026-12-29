@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Needles Cooperative: school uniforms</title><meta name="description" content="A small sewing cooperative that takes large uniform orders with partner workshops.">
+<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="script.js"></script><script type="module" src="site.js"></script></head>
+<body>
+<header class="top"><p class="brand">Three Needles Cooperative</p><p class="line">School uniforms, sewn by the people who own the workshop.</p></header>
+<main>
+  <section class="work" aria-labelledby="title">
+    <form id="order-form" class="order"><label>Uniforms <input id="pieces" type="number" min="1" max="5000" required></label><label>Needed in days <input id="days" type="number" min="3" max="365" required></label><button>Start a new order</button></form>
+    <p id="message" role="alert"></p>
+    <h1 id="title"></h1><p id="sub"></p>
+    <div id="tape" class="tape" role="img"></div>
+    <button id="ask" type="button" class="main-button">Ask our partners</button>
+    <ul id="shops" class="shops"></ul>
+    <p id="change" class="change" hidden></p>
+    <section id="offer" hidden><dl id="costs" class="costs"></dl><p id="unallocated"></p><p id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</p><button id="approve" type="button" class="main-button">Approve this offer</button></section>
+    <p id="state" class="state" role="status"></p>
+    <p class="meaning">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p>
+  </section>
+  {{assistant}}
+</main>
+<footer>Three Needles and its partners are invented workshops. One team built all of these sites for a demonstration. No real orders are taken.</footer>
+</body></html>

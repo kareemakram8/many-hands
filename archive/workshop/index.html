@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}</title>
+<meta name="description" content="{{about}}">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="script.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top"><p class="brand">{{name}}</p><a href="#assistant">Ask our assistant</a></header>
+<main>
+  <section class="intro">
+    <h1>{{tagline}}</h1>
+    <p>{{about}}</p>
+    <p class="rule">{{rule}}</p>
+  </section>
+  <div class="columns">
+    <section aria-labelledby="price-title">
+      <h2 id="price-title">What we make</h2>
+      <dl id="prices" class="prices"></dl>
+      <p class="pace">We sew <strong>{{perDay}} pieces a day</strong> and have room for <strong>{{freePieces}} pieces</strong> now.</p>
+    </section>
+    <section aria-labelledby="quote-title">
+      <h2 id="quote-title">Check an order</h2>
+      <form id="quote-form" class="quote">
+        <label>Garment <select id="garment"></select></label>
+        <label>Pieces <input id="pieces" type="number" min="1" value="100" required></label>
+        <label>Days until needed <input id="days" type="number" min="1" max="365" value="10" required></label>
+        <label>Organisation <input id="organisation" maxlength="80" placeholder="Needed only to reserve"></label>
+        <div class="buttons"><button>Check price and time</button><button type="button" id="reserve" class="plain">Reserve these pieces</button></div>
+      </form>
+      <p id="answer" role="status"></p>
+    </section>
+  </div>
+  {{assistant}}
+</main>
+<footer>{{name}} is an invented workshop, made for a demonstration. No real orders are taken.</footer>
+<dialog id="reserve-dialog" class="assistant-review" aria-labelledby="reserve-title">
+  <h2 id="reserve-title">Reserve these pieces?</h2>
+  <p id="reserve-text"></p>
+  <button id="reserve-yes">Reserve pieces</button><button id="reserve-no" class="assistant-decline">Don't reserve</button>
+</dialog>
+</body>
+</html>

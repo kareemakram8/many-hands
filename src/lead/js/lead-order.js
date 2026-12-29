@@ -1,0 +1,214 @@
+// The lead's record of one order. No page code and no AI here.
+//
+// Two kinds of truth are kept apart:
+//   saved     what this site last knew. It survives a reload and proves nothing.
+//   verified  what a partner's own window confirmed since this page opened, for the offer
+//             on screen. Memory only. A new offer needs a new check, even of an old hold.
+import { planOrder, replaceShares } from "./planner.js";
+import { GARMENT, sameTerms, isWhole } from "./garments.js";
+
+const KEY = "many-hands-order-v1";
+export const FRESH_FOR = 10 * 60 * 1000;
+const OFFER_LASTS = 24 * 60 * 60 * 1000;
+const no = (reason, code = "refused") => ({ ok: false, code, reason });
+
+export class LeadOrder {
+  constructor({ lead, partners, config, ownQuote, storage = localStorage, now = Date.now, id = () => crypto.randomUUID() }) {
+    Object.assign(this, { lead, partners, config, ownQuote, storage, now, id });
+    this.verified = new Map();
+    this.pending = new Map();
+    this.load();
+    if (!this.s) this.startOrder(config.example);
+  }
+
+  load() {
+    this.s = null;
+    try { this.s = JSON.parse(this.storage.getItem(KEY)); } catch { /* unreadable: start again */ }
+    if (this.s && this.s.format !== 2) this.s = null;
+  }
+  save() { this.storage.setItem(KEY, JSON.stringify(this.s)); }
+  // Another tab of this site changed the order: follow it and trust no earlier check.
+  reload() { this.load(); this.verified.clear(); this.pending.clear(); if (!this.s) this.startOrder(this.config.example); }
+
+  startOrder(job) {
+    if (!isWhole(job.pieces, 1, 5000)) return no("Pieces must be a whole number from 1 to 5,000.");
+    if (!isWhole(job.days, this.config.reserveDays + 1, 365)) return no(`We need at least ${this.config.reserveDays + 1} days, because we keep ${this.config.reserveDays} for checks and delivery.`);
+    this.verified.clear();
+    this.pending.clear();
+    this.s = { format: 2, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
+      partners: Object.fromEntries(this.partners.map((partner) => [partner.id, { answer: "not_asked" }])), holds: {}, offer: null, versions: 0, approved: null };
+    this.makeOffer((offers) => planOrder(job.pieces, offers));
+    return { ok: true };
+  }
+
+  partner(id) { return this.partners.find((item) => item.id === id); }
+  askTerms() { const { garment, pieces, sewingDays, specVersion } = this.s.job; return { garment, pieces, sewingDays, specVersion }; }
+
+  // ---- quotes: only from a partner's own code, never from chat text ----
+  // ticket: which order was open when the request left.
+  ticket() { return this.s.orderRef; }
+  acceptQuote({ origin, name, args, status, result, ticket }) {
+    const partner = this.partners.find((item) => item.origin === origin);
+    if (!partner || name !== "get_quote") return no("Not a quote from a listed partner.", "wrong_origin");
+    if (ticket !== this.s.orderRef) return no("The order changed while the partner was answering.", "wrong_order");
+    if (status !== "succeeded") return this.partnerSilent(partner.id);
+    if (!sameTerms(args, this.askTerms(), ["garment", "pieces", "sewingDays", "specVersion"])) return no("The partner was asked about a different order.", "wrong_terms");
+    if (result?.workshop !== partner.id) return no("The answer names another workshop.", "wrong_workshop");
+    const entry = this.s.partners[partner.id];
+    if (entry.answer === "left") return no("This workshop has left the order.", "left");
+    if (result.ok === false) {
+      if (entry.answer === "offered") return no("Kept the earlier quote.", "kept");
+      this.s.partners[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) };
+      this.save();
+      return { ok: true };
+    }
+    if (result.ok !== true || !sameTerms(result, this.askTerms(), ["garment", "sewingDays", "specVersion"]) || result.askedFor !== this.s.job.pieces
+      || !isWhole(result.canMake, 1, this.s.job.pieces) || !isWhole(result.minimumPieces, 1, result.canMake) || !isWhole(result.pricePerPiece, 1, 100000)) return no("The quote does not fit the order.", "bad_quote");
+    const { canMake, minimumPieces, pricePerPiece } = result;
+    const same = entry.answer === "offered" && entry.canMake === canMake && entry.minimumPieces === minimumPieces && entry.pricePerPiece === pricePerPiece;
+    this.s.partners[partner.id] = { answer: "offered", canMake, minimumPieces, pricePerPiece, at: this.now() };
+    if (same) this.save();
+    else this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
+    return { ok: true };
+  }
+  // The buyer's choice on the consent card, and what is left when the chat turn ends.
+  consentGiven(id, allowed) {
+    if (["offered", "left"].includes(this.s.partners[id]?.answer)) return;
+    this.s.partners[id] = { answer: allowed ? "asking" : "declined" };
+    this.save();
+  }
+  turnEnded() { for (const partner of this.partners) if (this.s.partners[partner.id].answer === "asking") this.partnerSilent(partner.id); }
+  partnerSilent(id) {
+    const entry = this.s.partners[id];
+    if (entry && !["offered", "left"].includes(entry.answer)) { this.s.partners[id] = { answer: "no_answer" }; this.save(); }
+    return no("No answer.", "no_answer");
+  }
+
+  offers() {
+    const own = this.ownQuote(this.askTerms());
+    const list = own.ok ? [{ workshop: this.lead.id, canMake: own.canMake, minimumPieces: own.minimumPieces, pricePerPiece: own.pricePerPiece }] : [];
+    for (const partner of this.partners) {
+      const entry = this.s.partners[partner.id];
+      if (entry.answer === "offered") list.push({ workshop: partner.id, canMake: entry.canMake, minimumPieces: entry.minimumPieces, pricePerPiece: entry.pricePerPiece, fee: this.config.feeRate });
+    }
+    return list;
+  }
+
+  // Every new offer gets a new number and cancels the last approval.
+  makeOffer(split) {
+    const before = this.s.offer;
+    const offers = this.offers();
+    const plan = split(offers);
+    const partnersWork = plan.shares.filter((item) => item.workshop !== this.lead.id).reduce((sum, item) => sum + item.pieces * item.pricePerPiece, 0);
+    const fee = Math.round(partnersWork * this.config.feeRate);
+    this.s.versions += 1;
+    this.s.offer = { version: this.s.versions, shares: plan.shares, missing: this.s.job.pieces - plan.pieces, sewing: plan.sewing, fee, logistics: this.config.logistics, total: plan.sewing + fee + this.config.logistics,
+      unallocated: offers.filter((offer) => offer.workshop !== this.lead.id).reduce((sum, offer) => sum + offer.canMake - (plan.shares.find((item) => item.workshop === offer.workshop)?.pieces ?? 0), 0), at: this.now(), replaces: this.s.approved ? { total: before.total, shares: before.shares } : before?.replaces ?? null };
+    this.s.approved = null;
+    // An earlier hold can serve this offer only on exactly the same terms.
+    for (const partner of this.partners) {
+      const hold = this.s.holds[partner.id];
+      if (hold?.status === "held" && this.shareOf(partner.id) && !sameTerms(hold.terms, this.termsFor(partner.id))) hold.status = "different";
+    }
+    this.save();
+  }
+
+  // ---- approval ----
+  checkApproval(version) {
+    const { offer } = this.s;
+    if (version !== offer.version) return no("The offer has changed. Look at the new one first.", "old_offer");
+    if (this.s.approved === offer.version) return no("This offer is already approved.", "already");
+    if (offer.missing) return no(`${offer.missing} pieces still have no workshop.`, "incomplete");
+    if (this.now() - offer.at > OFFER_LASTS) return no("This offer is more than a day old. Ask the partners again.", "expired");
+    return { ok: true };
+  }
+  approve(version) {
+    const check = this.checkApproval(version);
+    if (check.ok) { this.s.approved = version; this.save(); }
+    return check;
+  }
+
+  // ---- holds ----
+  shareOf(id) { return this.s.offer.shares.find((item) => item.workshop === id && id !== this.lead.id); }
+  termsFor(id) { return { ...this.askTerms(), pieces: this.shareOf(id)?.pieces, pricePerPiece: this.shareOf(id)?.pricePerPiece }; }
+
+  // One request at a time for each partner. The nonce ties one answer to one request.
+  beginRequest(id, kind) {
+    if (this.pending.has(id)) return no("Already waiting for this workshop.", "busy");
+    if (!this.partner(id)) return no("Not a partner.", "wrong_origin");
+    if (kind === "hold") {
+      if (!this.shareOf(id)) return no("This workshop has no share in the offer.", "no_share");
+      if (this.s.approved !== this.s.offer.version) return no("Approve the offer first.", "not_approved");
+    }
+    // Asking again ends the last check, so a failed check can never leave "held" behind.
+    this.verified.delete(id);
+    const request = { kind, nonce: this.id(), orderRef: this.s.orderRef, offerVersion: this.s.offer.version };
+    this.pending.set(id, request);
+    // Saved before the window opens: if we never hear back, the page says "unknown".
+    if (kind === "hold") { this.s.holds[id] = { ...this.s.holds[id], status: "unknown", at: this.now() }; this.save(); }
+    return { ok: true, request, args: kind === "hold" ? { nonce: request.nonce, orderRef: request.orderRef, offerVersion: request.offerVersion, ...this.termsFor(id) } : { nonce: request.nonce, orderRef: request.orderRef } };
+  }
+  abandon(id, request) { if (this.pending.get(id) === request) this.pending.delete(id); }
+
+  // A partner's answer counts only for the request it belongs to, on the terms we hold now.
+  acceptAnswer(id, request, origin, answer) {
+    if (origin !== this.partner(id)?.origin) return no("The answer came from another site.", "wrong_origin");
+    if (this.pending.get(id) !== request) return no("This answer was already used, or belongs to an earlier request.", "duplicate");
+    if (answer?.nonce !== request.nonce) return no("The answer does not match the request.", "wrong_nonce");
+    if (answer.orderRef !== request.orderRef || request.orderRef !== this.s.orderRef) return no("The answer is for another order.", "wrong_order");
+    if (answer.workshop !== id) return no("The answer names another workshop.", "wrong_workshop");
+    if (request.kind === "hold" && request.offerVersion !== this.s.offer.version) return no("The offer changed while the window was open.", "old_offer");
+    this.pending.delete(id);
+    this.verified.delete(id);
+    const hold = answer.hold;
+    if (answer.ok !== true) {
+      if (request.kind === "hold") { this.s.holds[id] = { status: "not_held", reason: String(answer.reason ?? "Not held").slice(0, 160), code: answer.code, at: this.now() }; this.save(); }
+      return no(String(answer.reason ?? "Not held"), answer.code ?? "refused");
+    }
+    if (answer.status === "withdrawn") return this.partnerLeft(id);
+    if (answer.status === "not_found") { this.s.holds[id] = { status: "not_found", at: this.now() }; this.save(); return no("The workshop has no hold for this order.", "not_found"); }
+    if (answer.status !== "held" || typeof hold?.holdRef !== "string" || !hold.holdRef.startsWith(`${id}-`)) return no("The answer does not show a stored hold.", "no_proof");
+    // A hold keeps the offer version it was made for. A new one must be for this offer; an
+    // earlier one may serve this offer if its terms match, but never one from the future or
+    // with a changed history.
+    const current = this.s.offer.version;
+    const saved = this.s.holds[id];
+    if (!isWhole(hold.offerVersion, 1, current)) return no("The hold's offer version is not valid.", "bad_version");
+    if (request.kind === "hold" && answer.repeated !== true && hold.offerVersion !== current) return no("The hold is for an older offer.", "old_offer");
+    if (saved?.holdRef === hold.holdRef && saved.offerVersion !== hold.offerVersion) return no("The hold's original offer version has changed.", "bad_version");
+    if (!sameTerms(hold, this.termsFor(id))) { this.s.holds[id] = this.saveHold("different", hold, request.kind); this.save(); return no("The workshop's hold differs from this offer.", "different_terms"); }
+    this.s.holds[id] = this.saveHold("held", hold, request.kind);
+    // A hold answer alone is not proof. Only a separate read of the partner's store is.
+    if (request.kind !== "hold") this.verified.set(id, { at: this.now(), offerVersion: current });
+    this.save();
+    return { ok: true, hold };
+  }
+  // checkedAt only tells the visitor when we last read the partner's record. It proves nothing.
+  saveHold(status, hold, kind) {
+    const { holdRef, offerVersion, garment, pieces, sewingDays, specVersion, pricePerPiece } = hold;
+    return { status, holdRef, offerVersion, pieces, terms: { garment, pieces, sewingDays, specVersion, pricePerPiece }, at: this.now(), checkedAt: kind === "hold" ? null : this.now() };
+  }
+  partnerLeft(id) {
+    this.s.partners[id] = { answer: "left" };
+    this.s.holds[id] = { status: "withdrawn", at: this.now() };
+    const kept = this.s.offer.shares.filter((item) => item.workshop !== id);
+    this.makeOffer((offers) => replaceShares(this.s.job.pieces, offers, kept));
+    return { ok: true, left: true };
+  }
+
+  isVerified(id) {
+    const last = this.verified.get(id);
+    return Boolean(last) && last.offerVersion === this.s.offer.version && this.now() - last.at < FRESH_FOR;
+  }
+  allHeld() {
+    const { offer, approved } = this.s;
+    const needed = offer.shares.filter((item) => item.workshop !== this.lead.id);
+    return !offer.missing && approved === offer.version && needed.length > 0 && needed.every((item) => this.isVerified(item.workshop) && this.s.holds[item.workshop]?.status === "held" && this.s.holds[item.workshop].pieces === item.pieces);
+  }
+  view() {
+    const { job, offer, approved, orderRef } = this.s;
+    return { orderRef, job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: this.offers().find((item) => item.workshop === this.lead.id)?.canMake ?? 0,
+      partners: this.partners.map((partner) => ({ id: partner.id, name: partner.name, page: `${partner.origin}/`, ...this.s.partners[partner.id], share: this.shareOf(partner.id)?.pieces ?? 0,
+        hold: this.s.holds[partner.id] ? { ...this.s.holds[partner.id], verified: this.isVerified(partner.id), earlier: this.s.holds[partner.id].offerVersion < offer.version } : null, waiting: this.pending.has(partner.id) })) };
+  }
+}
