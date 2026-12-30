@@ -39,28 +39,36 @@ await context.route((url) => url.href === `${LEAD}/agent-manifest.json`, async (
 if (simulate === "blocked-windows") await context.addInitScript(() => { window.open = () => null; });
 if (simulate === "no-frames") await context.route((url) => url.pathname.includes("/bridge/"), (route) => route.abort());
 const page = await context.newPage();
-const view = () => page.evaluate(async () => (await import("/script.js")).App.page.getState());
-const of = (state, id) => state.partners.find((item) => item.id === id);
+// Read only what a visitor sees. Importing the page's own code from here starts a second copy
+// of it in Firefox, and that copy disturbs the real one: an earlier version failed for this.
+const view = () => page.evaluate(() => {
+  const words = (selector) => document.querySelector(selector)?.innerText ?? "", all = document.body.innerText, state = words("#state");
+  const number = (pattern) => Number((all.match(pattern)?.[1] ?? "NaN").replaceAll(",", ""));
+  const partners = [...document.querySelectorAll(".shop[data-shop]")].map((shop) => ({ id: shop.dataset.shop, waiting: shop.innerText.includes("Waiting for their window"), left: shop.innerText.includes("Left this order"), checked: shop.innerText.includes("Held when checked at") }));
+  return { canMake: number(/We can make ([\d,]+) of your/), missing: number(/([\d,]+) pieces still need a workshop/), all, state, partners, approved: /approved/i.test(state) && !/not approved/i.test(state), allHeld: state.startsWith("All held") };
+});
+const of = (now, id) => now.partners.find((item) => item.id === id);
+const has = (now, total) => now.all.includes(total);
 const until = async (test, ms) => { const end = Date.now() + ms; for (;;) { const now = await view(); if (test(now)) return now; if (Date.now() > end) return null; await wait(200); } };
-const press = async (id, kind, button) => { const next = context.waitForEvent("page", { timeout: 8000 }).catch(() => null); await page.locator(`.shop[data-shop=${id}] button[data-kind=${kind}]`).click(); const win = await next; if (win && button) await win.getByRole("button", { name: button }).click({ timeout: 8000 }).catch(() => {}); await until((now) => !of(now, id).waiting, 20000); return Boolean(win); };
+const press = async (id, kind, button) => { const next = context.waitForEvent("page", { timeout: 8000 }).catch(() => null); await page.locator(`.shop[data-shop=${id}] button[data-kind=${kind}]`).click(); const win = await next; if (win && button) await win.getByRole("button", { name: button }).click({ timeout: 8000 }).catch(() => {}); await wait(300); await until((now) => !of(now, id).waiting, 20000); return Boolean(win); };
 // A limitation counts only if the page explains it and claims nothing.
-const explain = async (id) => { const now = await view(), words = (await page.innerText("#message")).trim(); return !now.allHeld && of(now, id).hold?.verified !== true && /browser|pop-up|window/i.test(words) ? words : ""; };
+const explain = async (id) => { const now = await view(), words = (await page.innerText("#message")).trim(); return !now.allHeld && !of(now, id).checked && /browser|pop-up|window/i.test(words) ? words : ""; };
 const step = async (index, work, id) => {
   const name = STEPS[index];
-  try { const result = await work(); if (result === true) return note(name, "WORKS"), true; const words = id ? await explain(id) : ""; note(name, words ? "LIMITATION" : "FAILED", words || "It stopped, and the page did not explain why."); } catch (error) { note(name, "FAILED", String(error.message).split("\n")[0].slice(0, 200)); }
+  try { const result = await work(); if (result === true) return note(name, "WORKS"), true; const words = id ? await explain(id) : ""; note(name, words ? "LIMITATION" : "FAILED", words || "It stopped, and the page did not explain why."); } catch (error) { note(name, "FAILED", String(error.message).replace(/\s+/g, " ").slice(0, 700)); }
   return false;
 };
 const skip = (from) => { for (const name of STEPS.slice(from)) if (!results.some((item) => item.step === name)) note(name, "NOT RUN", "An earlier step did not work."); };
 
 console.log(`${name} ${version}${simulate ? `, simulated: ${simulate}` : ""}\n`);
 run: {
-  if (!(await step(0, async () => { await page.goto(`${LEAD}/`); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); const now = await view(); return now.leadCanMake === 200 && now.offer.missing === 300; }))) { skip(1); break run; }
-  if (!(await step(1, async () => { await page.click("#ask"); for (let turn = 0; turn < 3; turn += 1) { const card = page.locator(".ns-consent:has(.ns-consent-actions)").first(); await card.waitFor({ timeout: 20000 }); await card.locator("button", { hasText: /^Allow$/ }).click(); } return (await until((now) => now.offer.total === 181226, 45000)) !== null; }, SAFSAF))) { skip(2); break run; }
-  if (!(await step(2, async () => { await page.click("#approve"); return Boolean((await view()).approved); }))) { skip(3); break run; }
-  if (!(await step(3, async () => { for (const id of [SAFSAF, BLUE]) { if (!(await press(id, "hold", /^Hold \d+ pieces/))) return false; } return (await view()).allHeld; }, SAFSAF))) { skip(4); break run; }
-  await step(4, async () => { await page.reload(); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected")); const now = await view(); return Boolean(now.approved) && !now.allHeld && now.offer.total === 181226; });
-  await step(5, async () => { await press(BLUE, "check"); await press(SAFSAF, "check"); return (await view()).allHeld; }, BLUE);
-  await step(6, async () => { await press(BLUE, "owner", "Withdraw from this order"); const now = await view(); return of(now, BLUE).answer === "left" && !now.approved && now.offer.total === 186518; }, BLUE);
+  if (!(await step(0, async () => { await page.goto(`${LEAD}/`); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); const now = await view(); return now.canMake === 200 && now.missing === 300; }))) { skip(1); break run; }
+  if (!(await step(1, async () => { await page.click("#ask"); for (let turn = 0; turn < 3; turn += 1) { const card = page.locator(".ns-consent:has(.ns-consent-actions)").first(); await card.waitFor({ timeout: 20000 }); await card.locator("button", { hasText: /^Allow$/ }).click(); } return (await until((now) => has(now, "181,226"), 45000)) !== null; }, SAFSAF))) { skip(2); break run; }
+  if (!(await step(2, async () => { await page.click("#approve"); return (await until((now) => now.approved, 5000)) !== null; }))) { skip(3); break run; }
+  if (!(await step(3, async () => { for (const id of [SAFSAF, BLUE]) { if (!(await press(id, "hold", /^Hold \d+ pieces/))) return false; } return (await until((now) => now.allHeld, 5000)) !== null; }, SAFSAF))) { skip(4); break run; }
+  await step(4, async () => { await page.reload(); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected")); const now = await view(); return now.approved && !now.allHeld && has(now, "181,226"); });
+  await step(5, async () => { await press(BLUE, "check"); await press(SAFSAF, "check"); return (await until((now) => now.allHeld, 5000)) !== null; }, BLUE);
+  await step(6, async () => { await press(BLUE, "owner", "Withdraw from this order"); const now = await view(); return of(now, BLUE).left && !now.approved && has(now, "186,518"); }, BLUE);
 }
 const count = (result) => results.filter((item) => item.result === result).length;
 console.log(`\n${count("WORKS")} work, ${count("LIMITATION")} limitation, ${count("FAILED")} failed, ${count("NOT RUN")} not run.`);
