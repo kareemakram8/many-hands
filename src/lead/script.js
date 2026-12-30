@@ -47,7 +47,9 @@ class LeadPage {
       this.working = isWorking();
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
-    });
+      // Asking again uses the order as it is now, not the words of the old question.
+    }, (words) => (words.startsWith(ASK_WORDS) && canAsk(this.getState()) ? this.askInChat() : sayInChat(words)));
+    $("#dock-again").addEventListener("click", () => this.askInChat());
     $("#dock-close").addEventListener("click", () => { const view = this.getState(), ready = !view.offer.missing && !stillAnswering(view).length; this.dock(false); if (ready) this.showOffer(); });
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
@@ -65,6 +67,7 @@ class LeadPage {
     $("#dock-text").textContent = this.needsKey ? "Our agents need an AI provider. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
     $("#dock-close").textContent = missing ? "Close" : "See the offer";
     const done = !missing && !this.working;
+    $("#dock-again").hidden = !missing || this.working || this.needsKey || !canAsk(view);
     $("#dock-close").classList.toggle("main-button", done); $("#dock-close").classList.toggle("quiet", !done);
     // The newest question must be whole on screen, also right after the panel changed its size.
     const card = this.waitingFor?.length ? [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions)")][0] : null;
@@ -158,6 +161,8 @@ class LeadPage {
   renderNext(step) {
     $("#next").dataset.step = step.id;
     if ($("#next-title").textContent !== step.title) $("#next-title").textContent = step.title;
+    $("#next-note").textContent = step.note ?? "";
+    $("#next-note").hidden = !step.note;
     const made = JSON.stringify(step.actions);
     if (made === this.shownActions) return; // keep the focus on a button that did not change
     this.shownActions = made;
@@ -172,7 +177,7 @@ class LeadPage {
       return button;
     }));
   }
-  fillTape(tape, shares, pieces, missing) {
+  fillTape(tape, shares, pieces, missing, ask = []) {
     tape.replaceChildren(...shares.map((share) => {
       const part = make("div", "share");
       part.style.width = `${(share.pieces / pieces) * 100}%`;
@@ -180,11 +185,11 @@ class LeadPage {
       part.append(make("strong", "", String(share.pieces)), make("span", "", nameOf(share.workshop)));
       return part;
     }));
-    if (missing) { const gap = make("div", "gap"); gap.append(make("strong", "", String(missing)), make("span", "", "no workshop yet")); tape.append(gap); }
+    if (missing) { const gap = make("div", "gap"); gap.append(make("strong", "", String(missing)), make("span", "", "no workshop yet")); if (ask.length) { const could = make("p", "could", "We can ask "); could.append(...ask.map(({ id, short }) => { const tag = make("b", "", short); tag.dataset.shop = id; return tag; })); gap.append(could); } tape.append(gap); }
   }
   renderTape(view, changed) {
     const { job, offer } = view;
-    this.fillTape($("#tape"), offer.shares, job.pieces, offer.missing);
+    this.fillTape($("#tape"), offer.shares, job.pieces, offer.missing, view.partners.filter((partner) => partner.answer === "not_asked").map((partner) => PARTNERS.find((item) => item.id === partner.id)));
     $("#tape").dataset.held = view.allHeld ? "yes" : "no";
     $("#tape").setAttribute("aria-label", `${offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")}${offer.missing ? `. ${offer.missing} pieces have no workshop` : ""}. ${job.pieces} pieces in total`);
     $("#ruler").replaceChildren(...[0, .2, .4, .6, .8, 1].map((part) => make("span", "", String(Math.round(job.pieces * part)))));
@@ -256,7 +261,7 @@ class LeadPage {
     each.append(eachName, eachMoney);
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
-    $("#unallocated").textContent = `Unallocated quoted capacity: ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}. Partners say they could still make these if a workshop leaves. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`;
+    $("#unallocated").replaceChildren(make("b", "", `Unallocated quoted capacity: ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these if a workshop leaves. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);

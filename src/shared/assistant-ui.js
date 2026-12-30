@@ -1,5 +1,5 @@
 // The parts around the kit's chat that are ours: a clear state in plain words, a way out if
-// the chat never loads, and questions to start with. It reads the kit's page, and never
+// the chat never loads, what it is doing now, one more try after a failure, and questions. It reads the kit's page, and never
 // changes how the kit runs, what an agent may do or what the visitor must confirm.
 const LOADS_IN = 15000;
 const app = () => document.querySelector("#agent-app");
@@ -23,10 +23,24 @@ export const needsKey = () => {
 
 // Calls onChange when the assistant's state may have changed: it loaded, it needs a key, it
 // starts or stops working, or it waits for a permission.
-export function watchAssistant(questions, onChange = () => {}) {
-  const status = document.querySelector("#assistant-status"), list = document.querySelector("#questions"), retry = document.querySelector("#assistant-retry");
+// again(words) sends the last message one more time after a failure.
+const ACTIVITY = {
+  loading: "This takes a moment. The rest of the page already works.",
+  failed: "Everything else on this page still works.",
+  key: "Without a key, everything else on this page still works.",
+  ready: "Ready. Ask your own question, or start with one of these.",
+  working: "Working on your request…",
+  answered: "Answered. You can ask something else.",
+  error: "That request did not finish. The chat says why.",
+};
+export function watchAssistant(questions, onChange = () => {}, again = sayInChat) {
+  const status = document.querySelector("#assistant-status"), list = document.querySelector("#questions"), activity = document.querySelector("#assistant-activity"), tries = document.querySelector("#assistant-tries");
   if (!status) return;
-  retry.addEventListener("click", () => location.reload());
+  // The page's file says that the assistant needs JavaScript. This is JavaScript, so now it starts.
+  status.textContent = "Connecting the assistant…";
+  const button = (words, work) => { const item = Object.assign(document.createElement("button"), { type: "button", className: "quiet", textContent: words, hidden: true }); item.addEventListener("click", work); tries.append(item); return item; };
+  const said = (who) => [...document.querySelectorAll(`#ns-msgs .ns-msg.${who}`)].at(-1)?.textContent ?? "";
+  const reload = button("Load the page again", () => location.reload()), retry = button("Try again", () => again(said("user")));
   list.replaceChildren(...questions.map((words) => {
     const item = document.createElement("li"), button = document.createElement("button");
     button.type = "button";
@@ -38,8 +52,11 @@ export function watchAssistant(questions, onChange = () => {}) {
   const update = () => {
     const loaded = Boolean(sendButton() || isWorking()), failed = /could not load|did not start/.test(status.textContent), key = needsKey();
     const state = failed ? "failed" : !loaded ? "loading" : key ? "key" : "ready";
+    const doing = state !== "ready" ? state : isWorking() ? "working" : !said("user") ? "ready" : said("bot").startsWith("⚠️") ? "error" : "answered";
     if (status.dataset.state !== state) status.dataset.state = state;
-    retry.hidden = !failed;
+    if (activity.dataset.state !== doing) { activity.dataset.state = doing; activity.textContent = ACTIVITY[doing]; }
+    reload.hidden = !failed;
+    retry.hidden = doing !== "error";
     list.hidden = state !== "ready";
     for (const button of list.querySelectorAll("button")) button.disabled = isWorking();
     onChange();

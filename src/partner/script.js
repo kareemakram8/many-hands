@@ -10,7 +10,6 @@ const QUESTIONS = ["What is your smallest order?", "How many of 500 uniforms can
 class WorkshopPage {
   constructor() {
     this.store = new HoldStore();
-    $("#price").textContent = money(DATA.price);
     $("#quote-form").addEventListener("submit", (event) => {
       event.preventDefault();
       this.showAnswer(quote({ garment: GARMENT, specVersion: DATA.specVersion, pieces: Number($("#pieces").value), sewingDays: Number($("#days").value) }));
@@ -43,7 +42,7 @@ class WorkshopPage {
     const list = make("dl", "facts");
     for (const [name, value] of [["Pieces", String(result.canMake)], ["Price for each", money(result.pricePerPiece)], ["Together", money(result.canMake * result.pricePerPiece)], ["Sewing days", String(result.sewingDays)]]) { const line = make("div", ""); line.append(make("dt", "", name), make("dd", "", value)); list.append(line); }
     box.replaceChildren(make("h3", "", all ? "Yes, all of them" : "Yes, a part of it"), make("p", "answer-line", `We can make ${result.canMake} of ${result.askedFor} pieces, at ${money(result.pricePerPiece)} each.`), bar, list,
-      make("p", "quietly", all ? "This is a quote, not a hold. Nothing is set aside." : `Another workshop would have to make the other ${result.askedFor - result.canMake}. This is a quote, not a hold.`));
+      make("p", "quietly", all ? "This is a quote, not a hold. Nothing is set aside." : `${result.canMake === DATA.freePieces ? `${DATA.freePieces} is the most we take at once.` : `That is ${result.sewingDays} sewing days at ${DATA.perDay} a day.`} Another workshop would have to make the other ${result.askedFor - result.canMake}. This is a quote, not a hold.`));
   }
   showHolds() {
     const holds = this.store.all();

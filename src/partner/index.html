@@ -8,8 +8,11 @@
 <main>
   {{hero}}
   <p class="demo notice">This invented workshop is a partner in the <b>Many Hands</b> demo. <a href="{{leadPage}}">{{leadName}}</a> asks it for help when an order is too big. This site decides what it offers, and keeps its own records.</p>
-  <section class="space" aria-labelledby="capacity-title"><h2 id="capacity-title">Eight sewing days at {{name}}</h2>
-    <div id="capacity" class="tape" role="img"></div><p id="capacity-text"></p></section>
+  <section class="space" aria-labelledby="capacity-title"><h2 id="capacity-title">How much can {{name}} take?</h2>
+    <p>It depends on your time. In 8 sewing days we can make {{inEight}} pieces. With more days we can make more, but never more than {{freePieces}} at once.</p>
+    <div class="scale" style="--window: {{window}}%; --from: {{from}}%"><div class="scale-tape"><div id="capacity" class="tape" role="img"></div><p class="beyond">More days needed</p></div>
+      <ul class="marks"><li><b>{{minimum}}</b> smallest order</li><li><b>{{inEight}}</b> in 8 sewing days</li><li><b>{{freePieces}}</b> most at once</li></ul></div>
+    <p id="capacity-text">{{perDay}} pieces a day for 8 days gives {{inEight}}.</p></section>
   <section class="check" id="check" aria-labelledby="check-title">
     <div class="check-ask"><h2 id="check-title">Can we make your order?</h2><p>Our own rules answer at once. It needs no AI, and it holds nothing.</p>
       <form id="quote-form" class="quote"><label class="field">Pieces <input id="pieces" type="number" inputmode="numeric" min="1" value="100" required></label><label class="field">Sewing days <input id="days" type="number" inputmode="numeric" min="1" max="365" value="8" required></label><div class="buttons"><button>Check this order</button></div></form>
@@ -17,9 +20,8 @@
     <div id="answer" class="answer" role="status"><p class="answer-empty">Your answer will be here.</p></div>
   </section>
   <section class="terms" aria-labelledby="terms-title"><h2 id="terms-title">What we sew</h2>
-    <div class="terms-columns"><div><dl class="facts"><div><dt>Price for one set</dt><dd id="price"></dd></div><div><dt>Our pace</dt><dd>{{perDay}} pieces a day</dd></div><div><dt>Most at once</dt><dd>{{freePieces}} pieces</dd></div><div><dt>Smallest order</dt><dd>{{minimum}} pieces</dd></div></dl>
-      <p class="quietly">{{spec}} ({{specVersion}}).</p></div>
-      <div><p class="rule">{{rule}}</p><h3>We say no to</h3><ul><li>fewer than {{minimum}} pieces</li><li>any other garment or specification</li><li>more pieces than we can sew in the time</li><li>a hold at a price that is not ours</li></ul></div></div></section>
+    <div class="terms-columns"><div><p class="rule">{{rule}}</p><p>{{spec}} ({{specVersion}}).</p></div>
+      <div><h3>We say no to</h3><ul><li>fewer than {{minimum}} pieces</li><li>any other garment or specification</li><li>more pieces than we can sew in the time</li><li>a hold at a price that is not ours</li></ul></div></div></section>
   <section class="holds" aria-labelledby="holds-title"><h2 id="holds-title">Demo holds in this browser</h2>
     <p>{{name}} keeps these records itself. They are demo records in this browser only: other people and devices cannot see them, and no real owner has agreed.</p>
     <p id="no-holds" class="nothing">None yet. A hold starts from <a href="{{leadPage}}">{{leadName}}</a>'s page, after you approve an offer there.</p>

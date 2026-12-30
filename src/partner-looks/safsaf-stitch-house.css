@@ -3,8 +3,10 @@
 h1, h2, h3, .tape strong, .rule { font-variant-numeric: lining-nums; }
 :root { --display: YoungSerif, Georgia, serif; --display-weight: 400; --linen: #e9ead9; --surface: #fdfcf4; --line: #cdd0b8; --soft: #59604f; --corner: 10px; --size-2: 1.7rem; }
 .top { background: var(--paper); } .brand { font-size: 1.4rem; }
-.intro { display: grid; justify-items: center; text-align: center; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 40px; } .intro .words { display: grid; justify-items: center; gap: 16px; margin-bottom: -46px; position: relative; } .intro h1 { font-size: clamp(2.2rem, 5vw, 4rem); max-width: 15ch; } .intro p { max-width: 46ch; } .about { font-size: 1.2rem; } .art { display: block; width: 100%; max-width: 1160px; height: auto; }
+.intro { display: grid; justify-items: center; text-align: center; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 20px; } .intro .words { display: grid; justify-items: center; gap: 16px; margin-bottom: -58px; position: relative; } .intro h1 { font-size: clamp(2.1rem, 4.4vw, 3.5rem); max-width: 34ch; text-wrap: pretty; } .intro p { max-width: 46ch; } .about { font-size: 1.2rem; } .art { display: block; width: 100%; max-width: 1060px; height: auto; }
+/* The facts lie on the cloth in front of the table. */
+.key-facts { width: 100%; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 14px 24px; margin-top: -4px; padding: 20px 34px; background: var(--linen); border-radius: 0 0 18px 18px; border-top: 6px solid #b5653f; text-align: left; }
 .tape { height: 104px; border: 2px solid var(--main); background: var(--surface); } .tape .free { flex: 1; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 2px), var(--line) calc(12.5% - 2px) 12.5%); }
 .check { padding: 34px; background: var(--linen); border-radius: 18px; } .field input { border-radius: 10px; }
-.rule { color: #8f4526; } .terms .facts div { border-bottom: 2px dotted var(--line); }
-@media (max-width: 760px) { .intro { padding-top: 18px; overflow: hidden; } .intro .words { margin-bottom: 0; } .art { width: 700px; max-width: none; justify-self: start; } .tape .free { background-size: 100% 26px; background-repeat: no-repeat; background-position: bottom; } .check { padding: 20px 16px; } }
+.rule { color: #8f4526; } 
+@media (max-width: 760px) { .intro { padding-top: 18px; overflow: hidden; } .intro .words { margin-bottom: 0; } .key-facts { grid-template-columns: 1fr 1fr; padding: 18px 16px; } .art { width: 700px; max-width: none; justify-self: start; } .tape .free { background-size: 100% 26px; background-repeat: no-repeat; background-position: bottom; } .check { padding: 20px 16px; } }

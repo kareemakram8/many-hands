@@ -91,10 +91,10 @@ const assistant = (heading, sentence, can) => {
   const kit = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("TODO: one sentence on what the assistant can do here.", sentence);
   const start = kit.indexOf("  <h2"), app = kit.indexOf('  <div id="agent-app">');
   if (start < 0 || app < 0) throw new Error("The kit's assistant section changed. Look at assistant() in build.mjs.");
-  const words = kit.slice(start, app).replace("Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.", "Connecting the assistant…");
-  return `${kit.slice(0, start)}  <div id="dock-head"><h2 id="dock-title"></h2><p id="dock-text" role="status"></p><button id="dock-close" type="button" class="quiet">Close</button></div>
+  const words = kit.slice(start, app).replace("Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.", "The assistant needs JavaScript to start. The facts on this page do not.");
+  return `${kit.slice(0, start)}  <div id="dock-head"><h2 id="dock-title"></h2><p id="dock-text" role="status"></p><button id="dock-close" type="button" class="quiet">Close</button><button id="dock-again" type="button" class="main-button" hidden>Ask again</button></div>
   <div class="assistant-intro">
-${words}    <button id="assistant-retry" type="button" class="quiet" hidden>Load the page again</button>
+${words}    <p id="assistant-activity" class="activity" role="status"></p><div id="assistant-tries" class="buttons"></div>
     <p>${can}</p>
     <ul id="questions" class="questions" aria-label="Questions to start with" hidden></ul>
   </div>
@@ -141,6 +141,13 @@ const data = (shop, extra = {}) => { const { theme, folder, local, live: liveUrl
 const writeData = (out, value) => writeFileSync(join(out, "js/workshop-data.js"), `// Written by build.mjs from sites.config.json. Invented data.\nexport const DATA = ${JSON.stringify(value, null, 2)};\n`);
 const noDialogs = (text) => text.replace(/static DIALOGS = \{[\s\S]*?\n {2}\};|static DIALOGS = \{[\s\S]*?\n\};/, "static DIALOGS = {};");
 
+// The facts a buyer looks for first, written in the page itself: they need no code to appear.
+// "In 8 sewing days" is what this workshop can do in the window of our example order, and
+// "most at once" is its limit for any order. They are two different numbers.
+const inEight = (shop) => Math.min(shop.perDay * 8, shop.freePieces);
+const percent = (pieces, shop) => Math.round((pieces / shop.freePieces) * 1000) / 10;
+const keyFacts = (shop) => `<dl class="key-facts" aria-label="Our price and limits"><div><dt>Price for one set</dt><dd id="price">EGP ${shop.price}</dd></div><div><dt>Our pace</dt><dd>${shop.perDay} <small>a day</small></dd></div><div><dt>In 8 sewing days</dt><dd>${inEight(shop)} <small>pieces</small></dd></div><div><dt>Most at once</dt><dd>${shop.freePieces} <small>pieces</small></dd></div><div><dt>Smallest order</dt><dd>${shop.minimum} <small>pieces</small></dd></div></dl>`;
+
 const FONTS = { three_needles: "bricolage", safsaf_stitch_house: "youngserif", blue_thimble: "archivo", corner_loom: "heptaslab" };
 
 for (const shop of partners) {
@@ -148,7 +155,7 @@ for (const shop of partners) {
   cpSync(join(here, "src/partner"), out, { recursive: true });
   writeData(out, data(shop, { leadOrigin: origin(config.lead), leadName: config.lead.name }));
   const looks = join(here, "src/partner-looks", shop.folder);
-  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, brandMark: mark(shop.id, shop.theme), hero: fill(read(`${looks}.html`), shop), others: linksTo([config.lead, ...partners.filter((item) => item !== shop)]).map((link) => `<li>${link}</li>`).join(""), spec: config.spec, specVersion: config.specVersion, leadName: config.lead.name, leadPage: `${base(config.lead)}/`,
+  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, brandMark: mark(shop.id, shop.theme), hero: fill(read(`${looks}.html`), { ...shop, keyFacts: keyFacts(shop) }), inEight: inEight(shop), window: percent(inEight(shop), shop), from: percent(shop.minimum, shop), beyond: 100 - percent(inEight(shop), shop), others: linksTo([config.lead, ...partners.filter((item) => item !== shop)]).map((link) => `<li>${link}</li>`).join(""), spec: config.spec, specVersion: config.specVersion, leadName: config.lead.name, leadPage: `${base(config.lead)}/`,
     network: networkSection({ role: `${shop.name} is a partner. It answers other sites' agents, and never calls them.`, address: origin(shop), name: shop.id,
       agents: [{ name: `${shop.id}_assistant`, does: "answers questions about this workshop, from its own rules." }],
       actions: [{ name: "get_workshop", does: "read our facts. For our own agent." }, { name: "get_quote", does: "work out a quote. Any site may ask. It holds nothing." }, { name: "hold_pieces", does: `hold pieces, in our own window, after a click. Only ${config.lead.name}'s page may ask.` }, { name: "check_hold", does: `read one hold in our own window. Only ${config.lead.name}'s page may ask.` }, { name: "owner_desk", does: "demo only: play the owner and withdraw, in our own window." }],
@@ -172,6 +179,7 @@ const out = join(dist, lead.folder);
 cpSync(join(here, "src/lead"), out, { recursive: true });
 writeData(out, data(lead));
 const example = only ? { pieces: 300, days: 10 } : { pieces: 500, days: 10 };
+const ownPieces = Math.min(lead.perDay * (example.days - config.reserveDays), lead.freePieces, example.pieces);
 writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.config.json. A known list: nothing is discovered.\nexport const LEAD = ${JSON.stringify({ id: lead.id, name: lead.name, short: lead.short })};\nexport const PARTNERS = ${JSON.stringify(partners.map((shop) => ({ id: shop.id, name: shop.name, short: shop.short, origin: origin(shop) })), null, 2)};\nexport const CONFIG = ${JSON.stringify({ specVersion: config.specVersion, spec: config.spec, feeRate: config.feeRate, logistics: config.logistics, reserveDays: config.reserveDays, example }, null, 2)};\n`);
 // Who pays for the AI changes these words, and nothing else on the page.
 const ownKeyGuide = `      <div><h2>What needs an AI key</h2><p>Only the agents: asking partners for quotes, and the chat. Add a key under <b>AI model settings</b> in the chat. The agents read your request and ask the partners. Code does every sum and check.</p>
@@ -180,6 +188,9 @@ const hostedGuide = judges && `      <div><h2>What uses AI</h2><p>Only the agent
         <p><b>You need no key.</b> This site pays for the AI, up to a daily limit for each visitor and a limit for the whole demo. Your chat messages and this page's data go to ${judges.provider.company}.</p>
         <p>If the free access ends, you can add your own key under <b>AI model settings</b> in the chat. Without any AI you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>`;
 writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
+  // The first screen as text, for readers that do not run code. script.js writes the same words.
+  startTitle: `We can make ${ownPieces} of your ${example.pieces} uniforms in time`, startState: `${example.pieces - ownPieces} pieces still need a workshop.`, startNext: `Let us ask our partners for the other ${example.pieces - ownPieces}`, startPieces: example.pieces, startDays: example.days,
+  startShops: [[lead.name, `Can make ${ownPieces} at EGP ${lead.price} each`], ...partners.map((shop) => [shop.name, "Not asked yet"])].map(([name, words]) => `<li class="shop"><div class="who"><strong class="name">${escape(name)}</strong><span>${words}</span></div></li>`).join(""),
   aiGuide: hostedGuide ?? ownKeyGuide, brandMark: mark(lead.id, lead.theme), partnerLinks: linksTo(partners).join(", "), others: linksTo(partners).map((link) => `<li>${link}</li>`).join(""),
   network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
     agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],

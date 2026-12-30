@@ -25,12 +25,12 @@ export function nextStep(view, { working = false, waitingFor = [], docked = fals
   }
   const late = stillAnswering(view);
   if (!view.approved && late.length) return { id: "asking", title: `Your offer is almost ready. ${late.join(" and ")} is still answering`, actions: [] };
-  if (!view.approved) return { id: "approve", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [{ kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: true }] };
+  if (!view.approved) return { id: "approve", note: offer.replaces ? "Your earlier approval no longer counts. Approving again does not hold any pieces." : "Approving accepts the offer. It does not hold any pieces.", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [{ kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: true }] };
   if (!used.length) return { id: "done", title: "Approved. No partner is needed", actions: [] };
   if (!view.allHeld) {
     const open = used.filter((partner) => !partner.hold?.verified && !partner.waiting);
     const actions = open.map((partner, index) => ({ kind: ["held", "unknown"].includes(partner.hold?.status) ? "check" : "hold", id: partner.id, main: index === 0, label: ["held", "unknown"].includes(partner.hold?.status) ? `Check with ${partner.name}` : `Open ${partner.name} to hold ${partner.share}` }));
-    return { id: "hold", title: `Approved. Now ${used.length === 1 ? "one workshop" : `${used.length} workshops`} must hold their pieces`, actions };
+    return { id: "hold", note: "Each workshop sets aside only its own pieces, as a demo record in this browser. It is not a real reservation.", title: `Approved. Now ${used.length === 1 ? "one workshop" : `${used.length} workshops`} must hold their pieces`, actions };
   }
   // The strongest part of the demo: offered only while the others could still cover the loss.
   const leaver = view.partners.some((partner) => partner.answer === "left") ? null : used.filter((partner) => offer.unallocated >= partner.share).sort((a, b) => a.share - b.share)[0];

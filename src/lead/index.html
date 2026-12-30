@@ -25,10 +25,10 @@
 </section>
 <main>
   <section class="hero" aria-labelledby="title">
-    <div class="hero-words"><h1 id="title" tabindex="-1"></h1>
+    <div class="hero-words"><h1 id="title" tabindex="-1">{{startTitle}}</h1>
       <p class="promise">Some orders are too big for one small workshop. With <b>Many Hands</b>, we share them with workshops we already trust, and you still get one offer.</p></div>
     <form id="order-form" class="order" aria-label="Your order"><h2>Your order</h2>
-      <label class="field">Uniforms <input id="pieces" type="number" inputmode="numeric" min="1" max="5000" required></label><label class="field">Needed in days <input id="days" type="number" inputmode="numeric" min="3" max="365" required></label>
+      <label class="field">Uniforms <input id="pieces" type="number" inputmode="numeric" min="1" max="5000" value="{{startPieces}}" required></label><label class="field">Needed in days <input id="days" type="number" inputmode="numeric" min="3" max="365" value="{{startDays}}" required></label>
       <button class="quiet">Start a new order</button><p class="quietly">This clears earlier quotes and approval.</p></form>
     <div class="measure">
       <p id="before-label" class="before-label" hidden></p><div id="before" class="tape before" aria-hidden="true" hidden></div>
@@ -37,7 +37,7 @@
       <p id="sub" class="quietly"></p>
     </div>
     <div id="next" class="next">
-      <div class="next-words"><h2 id="next-title" tabindex="-1"></h2><p id="state" class="state" role="status"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
+      <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
       <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
     </div>
     <ol id="journey" class="journey" aria-label="Progress of this order"></ol>
@@ -46,15 +46,15 @@
     <div id="change-box" class="change" hidden><div><h2 id="change"></h2><p id="change-why"></p><p id="change-next">Your earlier approval ended. Partners must hold or check their pieces again after you approve.</p></div>
       <table id="compare" class="compare"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col">You approved</th><th scope="col">Now</th></tr></thead><tbody></tbody></table></div>
     <div class="makers"><h2 id="work-title">Who makes what</h2>
-      <ul id="shops" class="shops"></ul>
+      <ul id="shops" class="shops">{{startShops}}</ul>
       <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p></div>
     <div class="offer-side">
       <div id="offer-soon" class="offer-soon"><h2>Your offer will be here</h2><p>Once our partners answer, you see one offer: each workshop's pieces and price, our fee, transport and one total. You decide after that.</p></div>
       <section id="offer" class="offer" hidden aria-labelledby="offer-title" tabindex="-1"><h2 id="offer-title">The offer</h2><p id="spec" class="quietly"></p>
-        <table id="costs" class="costs"><tbody></tbody></table>
+        <table id="costs" class="costs"><caption><span>Workshop, pieces and unit price</span><span>Subtotal</span></caption><tbody></tbody></table>
         <ol class="acts"><li id="act-approve"><b>You approve the offer</b><span id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</span></li><li id="act-hold"><b>Each partner holds its pieces</b><span>One by one, in a window on its own site. "All held" is what we saw at the last checks. We do not watch the holds.</span></li></ol>
         <button id="approve" type="button" class="main-button">Approve this offer</button>
-        <p id="unallocated" class="quietly"></p></section></div>
+        <p id="unallocated" class="spare"></p></section></div>
   </section>
   {{assistant}}
   <details class="log" id="log"><summary>Activity log <span id="log-count"></span></summary>

@@ -14,7 +14,8 @@ await context.route((url) => url.origin === LEAD && url.pathname === "/agent-man
   if (mode !== "none") Object.assign(manifest.llm_router, { base_url: { works: "http://127.0.0.1:9000/v1", fails: "http://127.0.0.1:9000/broken", badkey: "http://127.0.0.1:9000/denied" }[mode], publisher_funded: true, mock: false });
   await route.fulfill({ json: manifest });
 });
-await context.route((url) => url.pathname.startsWith("/broken"), (route) => route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: { message: "The provider is down." } } }));
+const broken = (url) => url.pathname.startsWith("/broken"), down = (route) => route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, json: { error: { message: "The provider is down." } } });
+await context.route(broken, down);
 await context.route((url) => url.pathname.startsWith("/denied"), (route) => route.fulfill({ status: 401, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: { message: "Wrong API key." } } }));
 const shots = process.argv.slice(2).filter((item) => !item.startsWith("--"))[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -92,7 +93,13 @@ run(async () => {
   let now = await view(page);
   check("AI provider down: the message is on screen, nobody was contacted, and the button is back", now.partners.every((item) => item.answer === "not_asked") && (await text(page, "#dock-title")).includes("not all reached") && (await page.isVisible("#ask")) && (await page.isEnabled("#ask")), [await text(page, "#dock-title"), (await text(page, "#ns-msgs")).slice(-300)]);
   console.log("      the chat said:", JSON.stringify((await text(page, "#ns-msgs")).slice(-220)));
-  await page.close();
+  check("a failed request offers one more try, in the panel and beside the chat", (await page.isVisible("#dock-again")) && (await page.getAttribute("#assistant-activity", "data-state")) === "error" && (await page.locator("#assistant-tries button", { hasText: "Try again" }).getAttribute("hidden")) === null, await page.evaluate(() => [document.querySelector("#dock-again").outerHTML, document.querySelector("#assistant-activity").outerHTML, document.querySelector("#assistant-tries").innerHTML, document.querySelector("#ns-msgs").lastElementChild.className, document.querySelector("#dock-title").textContent]));
+  await context.unroute(broken); await context.route(broken, async (route) => route.fulfill({ response: await route.fetch({ url: "http://127.0.0.1:9000/v1/chat/completions" }) }));
+  await page.click("#dock-again");
+  for (let i = 0; i < 3; i += 1) { await page.locator(ALLOW).first().click(); await wait(300); }
+  await page.waitForFunction(() => document.querySelector("#costs").textContent.includes("181,226"), null, { timeout: 40000 });
+  check("when the provider is back, \"Ask again\" finishes the same order, without loading the page again", (await view(page)).offer.total === 181226);
+  await page.close(); await context.unroute(broken); await context.route(broken, down);
   mode = "badkey"; page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
   await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
   check("a wrong key: the page explains it, contacts nobody and can try again", (await view(page)).partners.every((item) => item.answer === "not_asked") && (await page.isVisible("#ask")), (await text(page, "#ns-msgs")).slice(-300));
@@ -104,13 +111,15 @@ run(async () => {
   await page.close();
   await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.locator("#questions button").first().click();
   await page.waitForFunction(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length === 1);
+  const states = new Set(); for (let i = 0; i < 60; i += 1) { states.add(await page.getAttribute("#assistant-activity", "data-state")); if (states.has("answered")) break; await wait(50); }
+  check("the assistant says when it is working and when it has answered", states.has("working") && states.has("answered") && (await text(page, "#assistant-activity")).startsWith("Answered"), [...states]);
   check("a ready question is sent as it is written, and contacts nobody by itself", (await text(page, "#ns-msgs .ns-msg.user")) === "Why do you need partner workshops?" && (await page.isHidden("#dock-head")));
   await page.close();
 
   mode = "never"; page = await newPage(`${LEAD}/`);
   check("while the assistant loads, the page already works and says so", (await text(page, "#assistant-status")).startsWith("Connecting") && (await text(page, "#title")).includes("200 of your 500"));
   await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("did not start"), null, { timeout: 25000 }); await wait(300);
-  check("a start that never ends is not shown for ever: after 15 seconds there is a clear message and a way to try again", (await page.isVisible("#assistant-retry")) && (await page.getAttribute("#assistant-status", "data-state")) === "failed");
+  check("a start that never ends is not shown for ever: after 15 seconds there is a clear message and a way to try again", (await page.isVisible("#assistant-tries button:has-text('Load the page again')")) && (await page.getAttribute("#assistant-status", "data-state")) === "failed");
   await page.close(); mode = "none";
 
   const rules = { [SAFSAF]: [50, 20, 160, 350], [BLUE]: [40, 18, 144, 330], [CORNER]: [30, 20, 160, 365] };
@@ -126,6 +135,28 @@ run(async () => {
     await tab.close();
   }
   check("the three partners do not share a headline font or a first-screen layout", fonts.size === 3 && layouts.size === 3, [[...fonts], [...layouts]]);
+
+  // The facts in the page's file, without any code, must be the facts that the code works with.
+  for (const id of PARTNERS) {
+    const [minimum, perDay, eight, price] = rules[id], most = perDay * 10, tab = await newPage(`${sites[id][1]}/`); await tab.setViewportSize({ width: 1366, height: 768 });
+    const html = await (await fetch(`${sites[id][1]}/`)).text(), facts = await tab.$$eval(".key-facts div", (list) => list.map((item) => `${item.querySelector("dt").textContent}=${item.querySelector("dd").textContent}`));
+    const wanted = [`Price for one set=EGP ${price}`, `Our pace=${perDay} a day`, `In 8 sewing days=${eight} pieces`, `Most at once=${most} pieces`, `Smallest order=${minimum} pieces`];
+    const own = await tab.evaluate(async () => { const { DATA } = await import("/js/workshop-data.js"), { capacity } = await import("/js/workshop.js"); return [DATA.minimum, DATA.perDay, capacity(8), DATA.price, DATA.freePieces, capacity(365)]; });
+    check(`${id}: price, pace, eight days, most and smallest are right, and the same as the workshop's own rules`, facts.join() === wanted.join() && own.join() === [minimum, perDay, eight, price, most, most].join() && html.includes(`<dd id="price">EGP ${price}</dd>`), [facts, own]);
+    const low = await tab.evaluate(() => Math.max(...[...document.querySelectorAll(".key-facts div")].map((item) => item.getBoundingClientRect().bottom)));
+    check(`${id}: all five facts are on a laptop's first screen`, low <= 768, low);
+    const long = await (async () => { await tab.fill("#pieces", "500"); await tab.fill("#days", "30"); await tab.click("#quote-form button"); return tab.innerText("#answer"); })();
+    check(`${id}: with many days the answer stops at the most it takes at once, and says why`, long.includes(`${most} of 500`) && long.includes(`${most} is the most we take at once`), long);
+    await tab.close();
+  }
+  {
+    mode = "none"; await clean(); const html = await (await fetch(`${LEAD}/`)).text(), tab = await newPage(`${LEAD}/`); await status(tab, "key");
+    const plain = (id) => html.match(new RegExp(`id="${id}"[^>]*>([^<]*)<`))?.[1];
+    const same = []; for (const id of ["title", "next-title", "state"]) same.push([plain(id), await tab.innerText(`#${id}`)]);
+    check("the lead's first screen is in the page itself, and the code writes the same words", same.every(([file, shown]) => file && file === shown), same);
+    check("no file tells a visitor to wait for an assistant that its reader cannot start", !html.includes("Connecting the assistant") && !html.includes("Load the page again"));
+    await tab.close();
+  }
 
   const origins = Object.values(sites).map(([, origin]) => origin);
   for (const [id, [, origin]] of Object.entries(sites)) {

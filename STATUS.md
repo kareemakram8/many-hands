@@ -27,3 +27,4 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | UP-1 | Automatic uptime check | In progress | Local: times and test alert. GitHub's computers now start our tests. Its Mac computers sometimes have no room | GitHub's queue | Test the alert on GitHub |
 | UP-2 | Try a recovery on the published sites | Not started | None | | |
 | UX-1 | Design and buyer journey on all four sites | Done | Published December 30, 2026. Scripted AI: story 95 of 95, browser 41, multi 25, hostile 27, experience 50, official check PASS on four sites. On GitHub: story 95, experience 50, partners, Firefox, WebKit and Safari pass. Real AI: 3 of 3 pilots | | B-03c on this version |
+| UX-2 | Facts first, clearer limits, assistant states, explanations at the right step | Local, waits for the owner's review | Branch `design/polish`, not published | The owner's review | Publish, then B-03c on this version |
