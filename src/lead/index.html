@@ -5,7 +5,7 @@
 <body>
 <a class="skip" href="#title">Skip to the order</a>
 <header class="top"><p class="brand">{{brandMark}}Three Needles Cooperative</p>
-  <nav aria-label="On this page"><a href="#work-title">Who makes what</a><a href="#assistant">Ask us</a><a href="#network">For developers</a></nav></header>
+  <nav aria-label="On this page"><a href="#talk-title">Our agents</a><a href="#work-title">Who makes what</a><a href="#assistant">Ask us</a><a href="#network">For developers</a></nav></header>
 <section class="guide" aria-label="About this demo">
   <p><b>This is a demo.</b> Every workshop here is invented, and no real order is made.</p>
   <details id="guide"><summary>How this demo works</summary>
@@ -40,6 +40,12 @@
       <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
       <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
     </div>
+    <section id="talk" class="talk" aria-labelledby="talk-title">
+      <div class="talk-top"><h2 id="talk-title">Our agent asks theirs</h2><p id="talk-status" role="status">Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it.</p></div>
+      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p></div>
+      <ol id="lanes" class="lanes">{{startLanes}}</ol>
+      <p id="talk-sum" class="talk-sum" hidden></p>
+    </section>
     <ol id="journey" class="journey" aria-label="Progress of this order"></ol>
   </section>
   <section class="work" aria-label="Workshops and offer">

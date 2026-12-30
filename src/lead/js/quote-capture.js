@@ -1,7 +1,8 @@
 // Takes each quote from the partner's own code as it returns to the runtime.
 // Numbers in the chat are never read. Also stops the chat from holding or withdrawing.
 import { ASK_WORDS, checkedAnswer } from "./answer-guard.js";
-export function captureQuotes(engine, order, onChange, summarize) {
+export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "" } = {}) {
+  talk?.listen(engine.trace);
   let factsTurn = false; // an order change or approval was tried
   let contacted = false; // the buyer saw at least one card to contact a partner
   const actions = engine.actions;
@@ -20,6 +21,8 @@ export function captureQuotes(engine, order, onChange, summarize) {
       if (origin === own) return;
       const outcome = order.acceptQuote({ origin, name: entry.name, args, status: receipt.status, result: receipt.result, ticket });
       if (!outcome.ok) console.warn("Quote not used:", origin, outcome.reason);
+      const id = order.partners.find((partner) => partner.origin === origin)?.id;
+      if (id && receipt.status === "succeeded") talk?.quoted(id, receipt.result, args, outcome.ok);
       onChange();
     });
     return receipts;
@@ -30,8 +33,9 @@ export function captureQuotes(engine, order, onChange, summarize) {
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
     contacted = true;
+    if (partner) talk?.asks(partner.id, info.requestText);
     const decision = await consent(info);
-    if (partner) { order.consentGiven(partner.id, decision !== "decline"); onChange(); }
+    if (partner) { order.consentGiven(partner.id, decision !== "decline"); talk?.decided(partner.id, decision !== "decline"); onChange(); }
     return decision;
   };
   const turn = engine.runTurn.bind(engine);
@@ -48,7 +52,7 @@ export function captureQuotes(engine, order, onChange, summarize) {
         result = await turn(...args);
       }
       order.turnEnded();
-      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: String(args[0]), factsTurn, contacted, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: String(args[0]), explained: explain(String(args[0])), allowed: explain(null), factsTurn, contacted, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

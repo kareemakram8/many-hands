@@ -30,13 +30,20 @@ test("a partner answers a request for a quote with its own quote", () => {
 test("other questions: a new order opens the change, and partners are contacted only when the buyer speaks of them", () => {
   assert.deepEqual(see(DESK, DESK_TOOLS, user("We need 280 uniforms in 12 days. Can you do it?")), [["website_set_order"], "required"]);
   const without = DESK_TOOLS.filter((name) => name !== "partner_contact");
-  for (const words of ["Can you embroider our school crest?", "Can I pay you 1,000 EGP by card here now?", "Are my uniforms reserved now?", "Approve the offer.", "Why does it take 10 days?"]) assert.deepEqual(see(DESK, DESK_TOOLS, user(words)), [without, "auto"], words);
+  for (const words of ["Can you embroider our school crest?", "Can I pay you 1,000 EGP by card here now?", "Approve the offer.", "Change it, please."]) assert.deepEqual(see(DESK, DESK_TOOLS, user(words)), [without, "auto"], words);
   assert.deepEqual(see(DESK, DESK_TOOLS, user("We need 280 uniforms in 12 days."), call("website_set_order"), answer), [without, "auto"]);
   const own = user("Please ask your partner workshops for quotes, then tell me who makes how many.");
   assert.deepEqual(see(DESK, DESK_TOOLS, own), [["website_get_order"], "required"]);
   assert.deepEqual(see(DESK, DESK_TOOLS, own, call("website_get_order"), answer), [["partner_contact"], "required"]);
   assert.deepEqual(see(DESK, DESK_TOOLS, own, call("website_get_order"), answer, call("partner_contact"), answer), [DESK_TOOLS.filter((name) => name !== "partner_contact"), "auto"]);
-  for (const words of ["Please also ask Golden Needle Workshop in Alexandria for a quote.", "Why do you need partner workshops?"]) assert.deepEqual(see(DESK, DESK_TOOLS, user(words)), [DESK_TOOLS, "auto"], words);
+  assert.deepEqual(see(DESK, DESK_TOOLS, user("Please also ask Golden Needle Workshop in Alexandria for a quote.")), [DESK_TOOLS, "auto"]);
+});
+test("a question about the order reads the order first, then answers, and starts nothing", () => {
+  for (const words of ["Are my uniforms reserved now?", "Why does it take 10 days?", "Why do you need partner workshops?", "Which partner is the cheapest?", "What happens if Blue Thimble leaves?", "Why can Safsaf Stitch House not make more?", "Do I have to approve again?"]) {
+    assert.deepEqual(see(DESK, DESK_TOOLS, user(words)), [["website_get_order"], "required"], words);
+    assert.deepEqual(see(DESK, DESK_TOOLS, user(words), call("website_get_order"), answer), [[], "none"], words);
+  }
+  for (const words of ["Can you change the order to 300 pieces?", "Approve the offer."]) assert.notEqual(see(DESK, DESK_TOOLS, user(words), call("website_get_order"), answer)[1], "none", words);
 });
 test("nothing new is ever offered, and nothing is required that is not there", () => {
   assert.deepEqual(see(DESK, ["website_get_order"], BUTTON), [["website_get_order"], "auto"]);

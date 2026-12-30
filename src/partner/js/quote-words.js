@@ -1,0 +1,28 @@
+// Why this quote is what it is, in one workshop's own words. The numbers come from workshop.js.
+// The agent may say it differently, but it does not have to work anything out.
+import { DATA } from "./workshop-data.js";
+import { money } from "./garments.js";
+
+export const whyNotMore = (days) => (DATA.perDay * days <= DATA.freePieces ? `We sew ${DATA.perDay} pieces a day, so ${days} sewing days give ${DATA.perDay * days}.` : `We never take more than ${DATA.freePieces} pieces at once.`);
+
+export function explained(result, { sewingDays }) {
+  const limits = { piecesPerDay: DATA.perDay, mostAtOnce: DATA.freePieces };
+  if (!result.ok) return { ...result, ...limits, reply: `No, we cannot take this order. ${result.reason}` };
+  const { canMake, askedFor, pricePerPiece, minimumPieces } = result, all = canMake === askedFor;
+  const why = all ? "" : ` ${whyNotMore(sewingDays)}`;
+  return { ...result, ...limits, reply: `${all ? `Yes, we can make all ${askedFor} pieces` : `We can make ${canMake} of the ${askedFor} pieces`}, at ${money(pricePerPiece)} each.${why} Our smallest order is ${minimumPieces} pieces.` };
+}
+
+// For questions about the workshop itself. holds: this site's own records in this browser.
+export function aboutUs(holds) {
+  const held = holds.filter((hold) => hold.status === "held"), left = holds.filter((hold) => hold.status === "withdrawn");
+  const sum = (list) => list.reduce((total, hold) => total + hold.pieces, 0);
+  return {
+    aboutUs: DATA.about, howWeWork: DATA.rule,
+    price: `One uniform set costs ${money(DATA.price)}.`,
+    limits: `We sew ${DATA.perDay} pieces a day. In 8 sewing days we can make ${Math.min(DATA.perDay * 8, DATA.freePieces)}. We never take more than ${DATA.freePieces} at once, and our smallest order is ${DATA.minimum} pieces.`,
+    refusals: `We say no to fewer than ${DATA.minimum} pieces, to any other garment or specification, and to more than we can sew in the time.`,
+    holds: held.length ? `In this browser we hold ${sum(held)} pieces for ${DATA.leadName}'s order. It is a demo record, and it ends after 24 hours.` : left.length ? `We withdrew from ${DATA.leadName}'s order, so we hold nothing for it now.` : `We hold nothing in this browser. A hold starts on ${DATA.leadName}'s page, after the buyer approves an offer.`,
+    specification: `${DATA.spec} (${DATA.specVersion}).`,
+  };
+}

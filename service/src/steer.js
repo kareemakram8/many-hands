@@ -4,6 +4,8 @@
 // now, and says when one of them must be used. The model still understands the request, fills
 // in the details and writes the words. No price, quantity or approval is decided here.
 const ASK_WORDS = "Please ask your partner workshops for quotes:"; // the page's button
+const ABOUT_ORDER = /^\s*(why|which|who|what|how|when|is|are|do|does|did|will|would|explain|tell me)\b[^]*\b(order|partners?|workshops?|uniforms?|pieces|make|makes|cheap\w*|price\w*|total|cost\w*|fee|offer|approv\w*|reserv\w*|held|hold\w*|leav\w*|withdr\w*|chang\w*|split|days?|deadline|spec\w*|safsaf|blue thimble|corner loom)\b/i;
+const NOT_OURS = /\b(card|embroider\w*|deliver\w*|ship\w*|phone|e-?mail)\b/i;
 const isPartner = (name) => !name.startsWith("website_") && name !== "render_cruse" && name !== "partner_contact";
 
 // A step needs few words: a tool call about 100 tokens, a report about 60. A small model
@@ -33,6 +35,10 @@ function choose({ messages, tools = [] }) {
     if (!used.includes("partner_contact") && /\bpartners?\b/i.test(question) && /\bquotes?\b/i.test(question)) return only((name) => name === (used.includes("website_get_order") ? "partner_contact" : "website_get_order"));
     // "We need 280 uniforms in 12 days": the browser shows the change and asks the buyer.
     if (!used.length && /\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b[^.?!]*\b\d+\s+days?\b/i.test(question) && !/\bquotes?\b/i.test(question)) return only((name) => name === "website_set_order");
+    // A question about this order: read the order first, so that the answer is about this order.
+    if (!used.length && ABOUT_ORDER.test(question) && !NOT_OURS.test(question)) return only((name) => name === "website_get_order");
+    // It has been read, and nothing has to be done: answer, and start nothing.
+    if (used.join() === "website_get_order" && ABOUT_ORDER.test(question) && !/\b(change (it|the order)|ask (your|the)|get (me )?(a )?quotes?)\b/i.test(question)) return talk;
     // Partners are contacted only when the buyer speaks of them.
     if (used.includes("partner_contact") || !/\b(quotes?|partners?|workshops?|ask)\b/i.test(question)) return only((name) => name !== "partner_contact", "auto");
   }

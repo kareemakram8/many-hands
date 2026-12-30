@@ -2,10 +2,11 @@ import { capacity, facts, quote } from "./js/workshop.js";
 import { DATA } from "./js/workshop-data.js";
 import { GARMENT, money } from "./js/garments.js";
 import { HoldStore } from "./js/hold-store.js";
+import { aboutUs } from "./js/quote-words.js";
 import { watchAssistant } from "./js/assistant-ui.js";
 const $ = (selector) => document.querySelector(selector);
 const make = (tag, className, content = "") => Object.assign(document.createElement(tag), { className, textContent: content });
-const QUESTIONS = ["What is your smallest order?", "How many of 500 uniforms can you sew in 8 days?", "Can you deliver to another city?"];
+const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?", "Do you hold pieces for an order now?"];
 
 class WorkshopPage {
   constructor() {
@@ -25,7 +26,7 @@ class WorkshopPage {
     this.showHolds();
     $("#quote-form").requestSubmit(); // an example answer, so the first look is not an empty box
   }
-  getState() { return facts(); }
+  getState() { return { ...facts(), ...aboutUs(this.store.all()) }; }
   // The rules in workshop.js decide. This only shows their answer: all, a part, or no.
   showAnswer(result) {
     const box = $("#answer");

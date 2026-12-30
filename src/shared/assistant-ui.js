@@ -42,22 +42,30 @@ export function watchAssistant(questions, onChange = () => {}, again = sayInChat
   const button = (words, work) => { const item = Object.assign(document.createElement("button"), { type: "button", className: "quiet", textContent: words, hidden: true }); item.addEventListener("click", work); tries.append(item); return item; };
   const said = (who) => [...document.querySelectorAll(`#ns-msgs .ns-msg.${who}`)].at(-1)?.textContent ?? "";
   const reload = button("Load the page again", () => location.reload()), retry = button("Try again", () => again(said("user")));
-  list.replaceChildren(...questions.map((words) => {
-    const item = document.createElement("li"), button = document.createElement("button");
-    button.type = "button";
-    button.textContent = words;
-    button.addEventListener("click", () => sayInChat(words));
-    item.append(button);
-    return item;
-  }));
+  // questions: a list, or a function when good questions depend on what is on the page.
+  let shown = "";
+  const offerQuestions = () => {
+    const now = typeof questions === "function" ? questions() : questions;
+    if (now.join("|") === shown) return;
+    shown = now.join("|");
+    list.replaceChildren(...now.map((words) => {
+      const item = document.createElement("li"), button = document.createElement("button");
+      button.type = "button";
+      button.textContent = words;
+      button.addEventListener("click", () => sayInChat(words));
+      item.append(button);
+      return item;
+    }));
+  };
   const update = () => {
     const loaded = Boolean(sendButton() || isWorking()), failed = /could not load|did not start/.test(status.textContent), key = needsKey();
     const state = failed ? "failed" : !loaded ? "loading" : key ? "key" : "ready";
-    const doing = state !== "ready" ? state : document.querySelector("#ns-msgs .ns-consent-actions") ? "permission" : isWorking() ? "working" : !said("user") ? "ready" : said("bot").startsWith("⚠️") ? "error" : "answered";
+    const doing = state !== "ready" ? state : document.querySelector("#ns-msgs .ns-consent-actions, #ns-msgs .ns-action-window button") ? "permission" : isWorking() ? "working" : !said("user") ? "ready" : said("bot").startsWith("⚠️") ? "error" : "answered";
     if (status.dataset.state !== state) status.dataset.state = state;
     if (activity.dataset.state !== doing) { activity.dataset.state = doing; activity.textContent = ACTIVITY[doing]; }
     reload.hidden = !failed;
     retry.hidden = doing !== "error";
+    offerQuestions();
     list.hidden = state !== "ready";
     for (const button of list.querySelectorAll("button")) button.disabled = isWorking();
     onChange();
@@ -69,4 +77,5 @@ export function watchAssistant(questions, onChange = () => {}, again = sayInChat
   // The kit reports a failed start by itself. This is for a start that never ends.
   setTimeout(() => { if (status.textContent.startsWith("Connecting")) status.textContent = "The assistant did not start. Everything else on this page still works."; }, LOADS_IN);
   update();
+  return soon;
 }

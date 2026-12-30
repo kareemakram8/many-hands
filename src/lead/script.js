@@ -7,7 +7,9 @@ import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
 import { canAsk, comparison, headline, nextStep, stillAnswering } from "./js/next-step.js";
 import { isWorking, needsKey, sayInChat, watchAssistant } from "./js/assistant-ui.js";
-const QUESTIONS = ["Why do you need partner workshops?", "Are my uniforms reserved now?", "Can you embroider our school crest?"];
+import { DATA } from "./js/workshop-data.js";
+import { AgentTalk, laneView } from "./js/agent-talk.js";
+import { explainFor, explanations, goodQuestions } from "./js/explain.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nameOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id)).short;
@@ -18,6 +20,7 @@ class LeadPage {
   constructor() {
     this.order = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote });
     this.message = "";
+    this.talk = new AgentTalk({ order: this.order, onChange: () => this.render() });
     $("#order-form").addEventListener("submit", (event) => {
       event.preventDefault();
       this.setOrder({ pieces: Number($("#pieces").value), days: Number($("#days").value) });
@@ -42,9 +45,11 @@ class LeadPage {
   // The kit asks for each permission inside the chat. While partners are asked from the button,
   // the chat comes to the side of the screen, so no question waits where nobody sees it.
   setUpAssistant() {
-    watchAssistant(QUESTIONS, () => {
+    this.lookAgain = watchAssistant(() => goodQuestions(this.getState()), () => {
       this.needsKey = needsKey();
       this.working = isWorking();
+      // A partner whose hidden page did not answer can still be asked in its own window. The kit asks.
+      this.windowFor = [...document.querySelectorAll("#ns-msgs .ns-action-window")].find((card) => card.querySelector("button"))?.textContent ?? "";
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
       // Asking again uses the order as it is now, not the words of the old question.
@@ -53,6 +58,10 @@ class LeadPage {
     $("#dock-close").addEventListener("click", () => { const view = this.getState(), ready = !view.offer.missing && !stillAnswering(view).length; this.dock(false); if (ready) this.showOffer(); });
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
+  // What the lead agent may tell, worked out from the order and from the partners' own limits.
+  explanations() { return explanations(this.getState(), { lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, talks: this.talk.limits() }); }
+  // With a question: the answer that fits it. With null: everything we can explain.
+  explain(question) { const all = this.explanations(); return question === null ? all.map((item) => item.text).join(" ") : explainFor(question, all); }
   dock(open) {
     if (this.docked === open) return;
     this.docked = open;
@@ -151,9 +160,41 @@ class LeadPage {
     this.renderState(view);
     this.renderNext(nextStep(view, { working: this.working, waitingFor, docked: this.docked }));
     this.renderDock(view);
+    this.renderTalk(view);
     this.renderLog();
   }
 
+  // The board shows what the agents did: our question, each partner's own words, and what it adds.
+  renderTalk(view) {
+    const { offer, job } = view, lanes = this.talk.lanes(), questions = Object.values(lanes).map((lane) => lane.question).filter(Boolean);
+    $("#talk-question").textContent = questions.at(-1) ? `“${questions.at(-1)}”` : "Its question will be here.";
+    const seen = view.partners.map((partner) => ({ partner, lane: laneView(partner, this.windowFor?.includes(partner.name) ? { ...lanes[partner.id], stage: "window" } : lanes[partner.id], view) }));
+    const made = JSON.stringify([seen, offer.version, view.leadCanMake]);
+    if (made === this.shownTalk) return;
+    this.shownTalk = made;
+    $("#lanes").replaceChildren(...seen.map(({ partner, lane }) => {
+      const item = make("li", "lane"), top = make("div", "lane-top"), title = make("h3");
+      item.dataset.shop = partner.id;
+      item.dataset.state = lane.state;
+      item.dataset.adds = String(partner.share);
+      title.append(Object.assign(make("a", "", partner.name), { href: partner.page, target: "_blank", rel: "noopener" }));
+      top.append(title, make("p", "lane-state", lane.label));
+      item.append(top);
+      if (lane.words) { const quote = make("blockquote", "", lane.words); quote.setAttribute("aria-label", `In its agent's own words`); item.append(quote); }
+      if (lane.reason) item.append(make("p", "lane-reason", lane.reason));
+      if (lane.facts) { const facts = make("dl", "lane-facts"); for (const [name, value] of Object.entries(lane.facts)) { const line = make("div"); line.append(make("dt", "", name), make("dd", "", value)); facts.append(line); } item.append(facts); }
+      if (lane.checked) item.append(make("p", "lane-checked", `${lane.checked}${lane.took ? ` It took ${lane.took}.` : ""}`));
+      if (lane.adds) item.append(make("p", "lane-adds", lane.adds));
+      return item;
+    }));
+    const asked = view.partners.filter((partner) => partner.answer !== "not_asked"), count = (answer) => view.partners.filter((partner) => partner.answer === answer).length, waits = seen.filter(({ partner }) => lanes[partner.id]?.stage === "permission" && partner.answer !== "offered").length, busy = seen.filter(({ lane }) => lane.state === "busy").length - waits;
+    $("#talk-status").textContent = !asked.length && !busy && !waits ? "Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it."
+      : [`${count("offered") + count("left")} of ${view.partners.length} answered with a quote`, count("refused") && `${count("refused")} refused`, count("declined") && `${count("declined")} not asked, as you chose`, count("no_answer") && !busy && `${count("no_answer")} without a usable answer`, waits && "one question waits for your permission", busy && `${busy} still working`].filter(Boolean).join(", ") + ". Prices come from each website's own rules, never from the chat.";
+    const sum = offer.shares.map((share) => `${share.pieces} ${nameOf(share.workshop)}`).join(" + ");
+    $("#talk-sum").hidden = !asked.length;
+    $("#talk-sum").textContent = offer.missing ? `${sum || "0"} = ${job.pieces - offer.missing} of ${job.pieces}. ${offer.missing} pieces are still missing.` : `${sum} = ${job.pieces} uniforms, for ${money(offer.total)} with our fee, inspection and transport.`;
+    this.lookAgain?.();
+  }
   showOffer() {
     const target = $("#change-box").hidden ? $("#offer") : $("#change-box");
     target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });

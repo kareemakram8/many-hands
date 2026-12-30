@@ -1,0 +1,73 @@
+// Follows what the agents really do, for the board "Our agent asks theirs". It only listens: to
+// the permission cards, to the kit's own record of each call, and to the quotes. Nothing here is
+// guessed, and nothing here changes the order. Kept for the open order, in this browser.
+import { disagreement, tidy } from "./partner-words.js";
+const KEY = "many-hands-talk-v1";
+const isCount = (value) => (Number.isInteger(value) && value > 0 && value < 1e6 ? value : null);
+
+export class AgentTalk {
+  constructor({ order, onChange = () => {}, storage = localStorage, now = Date.now }) {
+    Object.assign(this, { order, onChange, storage, now });
+    try { this.s = JSON.parse(storage.getItem(KEY)); } catch { this.s = null; }
+    if (this.s?.format !== 1) this.s = null;
+    this.lane("");
+    // A call that was open when the page closed has no answer.
+    for (const lane of Object.values(this.s.lanes)) if (lane.stage && lane.stage !== "done") lane.stage = "stopped";
+  }
+  // Another order starts an empty board.
+  lane(id) {
+    const ref = this.order.s.orderRef;
+    if (this.s?.orderRef !== ref) this.s = { format: 1, orderRef: ref, lanes: {} };
+    return id ? (this.s.lanes[id] ??= {}) : null;
+  }
+  set(id, changes) { Object.assign(this.lane(id), changes); try { this.storage.setItem(KEY, JSON.stringify(this.s)); } catch { /* full or closed: the board still works now */ } this.onChange(); }
+  idOf(host) { return this.order.partners.find((partner) => new URL(partner.origin).host === host)?.id; }
+
+  // The permission card holds the exact words of the question.
+  asks(id, question) { this.s.lanes[id] = {}; this.set(id, { question: String(question ?? "").replace(/\buniform_set\b/g, "uniform sets").slice(0, 200), stage: "permission", started: null }); }
+  decided(id, allowed) { this.set(id, allowed ? { stage: "contact", started: this.now() } : { stage: "done" }); }
+  // The partner's own code answered. Its limits are shown only as numbers.
+  quoted(id, result, args, used) {
+    const quote = { ok: result?.ok === true && used, asked: args.pieces, days: args.sewingDays, askedFor: args.pieces, sewingDays: args.sewingDays };
+    for (const name of ["canMake", "pricePerPiece", "minimumPieces", "piecesPerDay", "mostAtOnce"]) quote[name] = isCount(result?.[name]);
+    this.set(id, { quote, refused: result?.ok === false && used, stage: "answer" });
+  }
+  // The kit reports every step of every agent. We keep the steps between two workshops.
+  listen(trace) {
+    trace?.addEventListener("event", ({ detail: event }) => {
+      if (event.kind === "remote_fetch" || event.kind === "remote_call") {
+        const id = this.idOf(event.peerOrigin);
+        if (!id || !this.s.lanes[id] || this.s.orderRef !== this.order.s.orderRef) return;
+        if (event.kind === "remote_fetch" && event.phase === "start") this.set(id, { stage: "contact" });
+        if (event.kind === "remote_call" && event.phase === "start") this.set(id, { stage: "reads" });
+        if (event.phase === "end" && event.status === "error") this.set(id, { stage: "done", failed: true });
+        if (event.kind === "remote_call" && event.phase === "end" && event.status !== "error") this.heard(id, event.responsePreview ?? "");
+      } else if (event.kind === "tool" && event.phase === "start" && event.tool === "website_get_quote") {
+        const id = this.idOf(event.origin);
+        if (id && this.s.lanes[id]) this.set(id, { stage: "rules" });
+      }
+    });
+  }
+  heard(id, text) {
+    const lane = this.lane(id), whole = text.length >= 300 ? text.replace(/[^.!?\n]*$/, "") : text, words = tidy(whole);
+    const problem = lane.quote ? disagreement(words, lane.quote) : "no quote";
+    this.set(id, { stage: "done", words: problem ? "" : words, problem, took: lane.started ? this.now() - lane.started : null });
+  }
+  // What the partners' own code said about their limits, for the lead agent's explanations.
+  limits() { return Object.fromEntries(Object.entries(this.lanes()).filter(([, lane]) => lane.quote).map(([id, lane]) => [id, lane.quote])); }
+  lanes() { this.lane(""); return this.s.lanes; }
+}
+
+const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
+const STEPS = { permission: "Waits for your permission", window: "Waits for you: see the question in the chat", contact: "Opening their website's agent", reads: "Their agent reads our question", rules: "Their agent asks its own website's rules", answer: "Their agent writes its answer" };
+// One partner's place on the board, in words. Quotes and shares come from the order, not from chat.
+export function laneView(partner, lane = {}, view) {
+  const { answer } = partner, open = answer === "asking" || (lane.stage && !["done", "stopped"].includes(lane.stage) && ["not_asked", "asking", "no_answer", "declined", "refused"].includes(answer));
+  const facts = answer === "offered" ? { "Can make": `${partner.canMake} of ${view.job.pieces}`, "For one set": money(partner.pricePerPiece), "Smallest order": `${partner.minimumPieces}` } : null;
+  const words = ["offered", "refused", "left"].includes(answer) ? lane.words ?? "" : "";
+  const checked = answer === "offered" ? (words ? "Its words agree with the quote from its own website." : lane.problem && lane.problem !== "no words" ? "Its agent's words did not agree with its own quote, so we show only the quote." : "The quote comes from its own website's rules.") : "";
+  const [state, label] = open ? ["busy", STEPS[lane.stage] ?? "Waiting for an answer"]
+    : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : "No usable answer"], left: ["bad", "Left this order"], asking: ["busy", "Waiting for an answer"] }[answer];
+  const adds = partner.share ? `Adds ${partner.share} pieces to your order` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : answer === "left" ? "Adds nothing now" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
+  return { state, label, facts, words, checked, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
+}

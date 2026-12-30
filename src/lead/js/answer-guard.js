@@ -4,6 +4,7 @@
 //      facts that our own code wrote (summary.js). The model's words are not used.
 //   2. For any other question the model answers in its own words, unless they hold an unknown
 //      number, repeat the offer in other words, or claim a hold or approval that is not there.
+//      Then the page gives the answer that explain.js has for this question, or the facts.
 //   3. After our facts, nothing more: the model may not add to them.
 //   4. When the model says no, its first sentence is enough. Our code says what is possible,
 //      because the model went on to invent payment pages and contact pages.
@@ -23,27 +24,36 @@ function refusalOf(text) {
   return REFUSAL.test(whole) && whole.length < 220 && !numbers(whole).length && !claims(whole, /\b(held|reserved|booked|approved)\b/i) ? whole : "";
 }
 
-export function checkedAnswer({ text: given, summary, view, question = "", factsTurn = false, contacted = false, names = "" }) {
+// A question about this order. Our own answer to it is better than an empty no, or the whole offer.
+const ASKS = /^\s*(why|what|which|who|how|when|is|are|do|does|did|will|would)\b/i, NOT_OURS = /\b(card|pay(ment)?|embroider\w*|deliver\w*|ship\w*|phone|e-?mail|another workshop)\b/i;
+export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const text = given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
   if (button && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
+  const fits = explained && ASKS.test(question) && !NOT_OURS.test(question);
+  if (contacted && !button && fits) return { text: explained, replaced: true, why: "facts" };
   // The buyer may have named another workshop. This is true for every request in the chat.
   if (contacted && !button) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };
   if (factsTurn || contacted) return { text: summary, replaced: given.trim() !== summary, why: "facts" };
   // Not the codes and times in the order: their digits are no facts.
   const facts = JSON.stringify(view, (key, value) => (["orderRef", "holdRef", "at", "page", "nonce", "replaces"].includes(key) ? undefined : value));
-  const known = new Set([...numbers(facts), ...numbers(summary), ...numbers(question)]);
-  const own = numbers(text.replaceAll(summary, " "));
+  const known = new Set([...numbers(facts), ...numbers(summary), ...numbers(question), ...numbers(allowed)]);
+  // Sentences that our own code wrote are true, also when they name several numbers.
+  const free = parts(allowed).reduce((left, sentence) => left.replaceAll(sentence, " "), text.replaceAll(summary, " "));
+  const own = numbers(free);
   const offer = new Set([...view.offer.shares.flatMap((share) => [share.pieces, share.pricePerPiece]), view.offer.total]);
   const why = own.some((value) => value > 9 && !known.has(value)) ? "unknown number"
     : new Set(own.filter((value) => offer.has(value))).size > 1 && !text.includes(summary) ? "the offer in other words"
-    : !view.allHeld && claims(text, /\b(held|reserved|booked|guarante\w*|secured)\b/i) ? "a hold that is not there"
+    : !view.allHeld && claims(free, /\b(held|reserved|booked|guarante\w*|secured)\b/i) ? "a hold that is not there"
     : claims(text, NOT_HERE) ? "a thing that this site does not have"
-    : !view.approved && claims(text, /\b(is|are|been|was|now|have) approved\b|\byou approved\b/i) ? "an approval that is not there" : null;
+    : !view.approved && claims(free, /\b(is|are|been|was|now|have) approved\b|\byou approved\b/i) ? "an approval that is not there" : null;
   const refusal = at < 0 ? refusalOf(text) : "";
+  if (refusal && fits) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
-  if (why) return { text: `Here is what this page shows. ${summary}`, replaced: true, why };
+  if (why) return { text: explained || `Here is what this page shows. ${summary}`, replaced: true, why };
+  // A small model often recites the whole offer. When we know the answer to this question, give it.
+  if (explained && at >= 0 && !parts(explained).some((sentence) => text.includes(sentence))) return { text: explained, replaced: true, why: "the summary instead of an answer" };
   if (at >= 0 && text.length > at + summary.length) return { text: text.slice(0, at + summary.length), replaced: true, why: "words after our facts" };
   return { text: given, replaced: false, why: null };
 }
