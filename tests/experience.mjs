@@ -90,7 +90,7 @@ run(async () => {
   await context.unroute(slow); await page.close();
 
   // ---- the agents, as a visitor sees them ----
-  const QUOTE = "blockquote", laneOf = (id) => page.innerText(`.lane[data-shop=${id}]`), ask = async (words) => { const before = await page.locator("#ns-msgs .ns-msg.user").count(); await page.fill("#ns-input", words); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); await page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false" && !document.querySelector("#ns-msgs .ns-turn-status"), before, { timeout: 20000 }); await wait(150); return page.locator("#ns-msgs .ns-msg.bot").last().innerText(); };
+  const QUOTE = "blockquote", laneOf = (id) => page.innerText(`.lane[data-lane=${id}]`), ask = async (words) => { const before = await page.locator("#ns-msgs .ns-msg.user").count(); await page.fill("#ns-input", words); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); await page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false" && !document.querySelector("#ns-msgs .ns-turn-status"), before, { timeout: 20000 }); await wait(150); return page.locator("#ns-msgs .ns-msg.bot").last().innerText(); };
   mode = "honest"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected");
   check("before anything happens, the board says that nobody was asked", (await text(page, "#lanes")).match(/Not asked yet/g)?.length === 3 && (await page.isHidden("#talk-sum")));
   await page.click("#ask"); await page.locator(ALLOW).first().waitFor(); await wait(200);

@@ -202,7 +202,7 @@ const hostedGuide = judges && `      <div><h2>What uses AI</h2><p>Only the agent
 writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
   // The first screen as text, for readers that do not run code. script.js writes the same words.
   startTitle: `We can make ${ownPieces} of your ${example.pieces} uniforms in time`, startState: `${example.pieces - ownPieces} pieces still need a workshop.`, startNext: `Let us ask our partners for the other ${example.pieces - ownPieces}`, startPieces: example.pieces, startDays: example.days,
-  startLanes: partners.map((shop) => `<li class="lane" data-shop="${shop.id}" data-state="idle"><h3>${escape(shop.name)}</h3><p class="lane-state">Not asked yet</p></li>`).join(""),
+  startLanes: partners.map((shop) => `<li class="lane" data-lane="${shop.id}" data-state="idle"><h3>${escape(shop.name)}</h3><p class="lane-state">Not asked yet</p></li>`).join(""),
   startShops: [[lead.name, `Can make ${ownPieces} at EGP ${lead.price} each`], ...partners.map((shop) => [shop.name, "Not asked yet"])].map(([name, words]) => `<li class="shop"><div class="who"><strong class="name">${escape(name)}</strong><span>${words}</span></div></li>`).join(""),
   aiGuide: hostedGuide ?? ownKeyGuide, brandMark: mark(lead.id, lead.theme), partnerLinks: linksTo(partners).join(", "), others: linksTo(partners).map((link) => `<li>${link}</li>`).join(""),
   network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,

@@ -174,7 +174,7 @@ class LeadPage {
     this.shownTalk = made;
     $("#lanes").replaceChildren(...seen.map(({ partner, lane }) => {
       const item = make("li", "lane"), top = make("div", "lane-top"), title = make("h3");
-      item.dataset.shop = partner.id;
+      item.dataset.lane = partner.id;
       item.dataset.state = lane.state;
       item.dataset.adds = String(partner.share);
       title.append(Object.assign(make("a", "", partner.name), { href: partner.page, target: "_blank", rel: "noopener" }));
