@@ -185,7 +185,8 @@ const site = siteScript({ greeting: "Tell me how many uniforms you need and by w
 writeFileSync(join(out, "site.js"), `${site}
 // Many Hands: quotes come from the partners' own code, and the page follows each contact.
 import { captureQuotes } from "./js/quote-capture.js";
-if (typeof window !== "undefined" && AssistantMount.engine) captureQuotes(AssistantMount.engine, App.page.order, () => App.page.render());
+import { buyerSummary } from "./js/summary.js";
+if (typeof window !== "undefined" && AssistantMount.engine) captureQuotes(AssistantMount.engine, App.page.order, () => App.page.render(), (view) => buyerSummary(view, ${JSON.stringify(lead.id)}));
 `);
 finish(out, lead.id, hocon, manifest({ name: lead.id, front: "order_desk", brand: lead.name, description, queries, primary: lead.theme.main, peers: urls.map((url) => new URL(url).origin), tools: ["get_order", "set_order", "approve_offer"] }),
   { ...lead.theme, extra: read(join(here, "src/lead-extra.css")) });

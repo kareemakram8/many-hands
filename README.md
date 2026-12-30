@@ -83,6 +83,7 @@ Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go throug
 ## Where things are
 
 - `src/lead`: Three Needles. `js/lead-order.js` holds every rule about quotes, approval and holds. `js/planner.js` splits the order. `js/journey.js` works out the progress line.
+- The AI understands the request, contacts the partners and answers questions. It does not get the last word about facts: after partners answer, `js/summary.js` writes what the chat says about the order, and `js/answer-guard.js` checks every other answer.
 - `src/partner`: the template for partner sites. `js/hold-store.js` keeps a workshop's own holds.
 - `src/shared`: quote rules used by all workshops.
 - `sites.config.json`: all invented data and the site addresses.

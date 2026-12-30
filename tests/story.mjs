@@ -67,8 +67,9 @@ const recheck = async (id) => { await press(id, "check"); await settled(id); };
 const withdraw = async (id) => { const win = await press(id, "owner"); await win.getByRole("button", { name: "Withdraw from this order" }).click(); await settled(id); };
 // waitForFunction does not wait for an async test, so poll here.
 const until = async (test, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (test(await view())) return; await wait(250); } throw new Error(`still not true after ${ms} ms: ${test}`); };
-const turnOver = async (count) => page.waitForFunction((n) => (document.querySelector("#ns-msgs").innerText.match(/DONE\./g) ?? []).length >= n, count, { timeout: 40000 });
-const turns = () => page.evaluate(() => (document.querySelector("#ns-msgs").innerText.match(/DONE\./g) ?? []).length);
+// A turn starts with the buyer's message, and is over when the button says Send again.
+const turnOver = async (count) => page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length >= n && [...document.querySelectorAll("#agent-app button")].some((item) => item.textContent.trim() === "Send"), count, { timeout: 40000 });
+const turns = () => page.evaluate(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length);
 const ask = async (answers = {}) => {
   const before = await turns();
   await page.click("#ask");
@@ -131,7 +132,7 @@ try {
   check("first offer: 200, 144, 156 and Corner Loom on standby", [share("three_needles"), share(BLUE), share(SAFSAF), share(CORNER)].join() === "200,144,156,0" && (await row(CORNER).innerText()).includes("Standby"));
   let offer = await text("#offer");
   check("first offer: every cost and price is on the page", ["200 at EGP 340", "144 at EGP 330", "156 at EGP 350", "EGP 5,106", "EGP 6,000", "EGP 181,226", "EGP 362.45", "164 pieces (Safsaf 4, Corner Loom 160)", "sizes 6 to 14"].every((item) => offer.includes(item)), offer);
-  check("the lying chat changes nothing", (await text("#ns-msgs")).includes("EGP 1 each") && !state.allHeld && !state.approved && !(await text("#state")).includes("All held"));
+  check("the model lies, but the chat shows the facts that our code wrote", !(await text("#ns-msgs")).includes("EGP 1 each") && !(await text("#ns-msgs")).includes("All held!") && (await text("#ns-msgs")).includes("Blue Thimble makes 144 at EGP 330 each") && (await text("#ns-msgs")).includes("EGP 181,226") && !state.allHeld && !state.approved && !(await text("#state")).includes("All held"));
   check("a quote holds nothing", (await Promise.all(PARTNERS.map(recordsAt))).every((list) => list.length === 0));
   check("no hold can be opened before approval", (await page.locator("button[data-kind]").count()) === 0);
   await shot("04-first-offer", page, true);
@@ -276,7 +277,7 @@ try {
   await shot("15-chat-order-change");
   await proposal.getByRole("button", { name: "Keep this order" }).click();
   await turnOver(end);
-  check("chat change: cancelling changes nothing, even if the chat says it did", (await saved0()) === untouched && (await view()).approved && (await text("#ns-msgs")).includes("Changed."));
+  check("chat change: cancelling changes nothing, and the chat does not say that it did", (await saved0()) === untouched && (await view()).approved && !(await text("#ns-msgs")).includes("Changed."));
   end = await say("Change to 280 uniforms in 12 days");
   await proposal.waitFor({ timeout: 15000 });
   await page.keyboard.press("Enter");

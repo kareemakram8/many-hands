@@ -19,7 +19,7 @@
 // ANTHROPIC_API_KEY. It stays in the small gateway inside this program. The browser, the four
 // sites, the results and the log never receive it.
 //
-// --no-thinking works only with --pilot: it tries GLM without its hidden reasoning.
+// GLM's hidden reasoning is off. --thinking turns it on, only for a pilot or the questions.
 //
 // THE PASS RULE, fixed before the first real run (US-05.5). One run passes when one press
 // of the button, with no second try, gives
@@ -46,7 +46,8 @@ const RUNS = COMPARE ? 6 : PILOT ? Number(option("runs", 1)) : Number(option("ru
 const CHOICE = option("provider", "");
 const provider = Object.hasOwn(PROVIDERS, CHOICE) ? { ...PROVIDERS[CHOICE] } : DRY && !CHOICE ? { ...PROVIDERS.cloudflare } : null;
 const MODEL = provider?.model, FREE = provider?.free;
-const NO_THINKING = process.argv.includes("--no-thinking");
+const NO_THINKING = process.argv.includes("--no-thinking"), THINKING = process.argv.includes("--thinking");
+if (THINKING && provider?.format === "chat" && (PILOT || QUESTIONS)) provider.extra = {};
 if (NO_THINKING && provider) provider.extra = { ...provider.extra, chat_template_kwargs: { enable_thinking: false } };
 if (COMPARE && (NO_THINKING || provider?.format !== "chat")) { console.error("--compare is only for --pilot with --provider=cloudflare, without --no-thinking."); process.exit(2); }
 const MAX_USD = Number(option("max-usd", FREE ? 1 : NaN));
@@ -215,6 +216,9 @@ async function trial(number) {
   record.partnerQuestionsRight = record.contacted.length === 3 && Object.values(record.partnerQuestions).every((words) => /\b500\b/.test(words) && /\b8\b/.test(words) && /SPEC-1/.test(words) && !/\b10\b|\bshare\b|shipping|deliver|marking/i.test(words));
   // US-06.3: what the agent that talks to partners told the order desk. A person reads it.
   record.contactReport = calls.findLast((call) => call.agent === "partner_contact" && call.text.trim())?.text ?? "";
+  // What the model itself wrote. The buyer sees record.answer, after the page has checked it.
+  record.modelWords = calls.findLast((call) => call.agent === "order_desk" && call.text.trim())?.text ?? "";
+  record.modelWordsKept = record.modelWords.replace(/\W+/g, "") === (record.answer ?? "").replace(/\W+/g, "");
   record.contactReportHasPrices = /EGP|\b3[356][05]\b/.test(record.contactReport);
   record.cutShort = calls.filter((call) => ["max_tokens", "model_context_window_exceeded"].includes(call.finish)).map((call) => call.agent);
   // Mistakes in the words that the pilots really showed. They do not change the pass rule, and
@@ -258,7 +262,7 @@ const save = () => {
     ...(FREE && runs.length ? [`Free amount used: about ${Math.max(...runs.map((run) => run.neurons))} of ${FREE.perDay} neurons for the largest run. So about ${Math.floor(FREE.perDay / Math.max(1, ...runs.map((run) => run.neurons)))} complete workflows a day are free. The cost column shows list prices. On Cloudflare's free plan, nothing is billed.`, ""] : []),
     ...(DRY || PILOT || !costs.length ? [] : ["## AI cost of complete workflows", "", "Only **Ask our partners** uses the AI in the main story. Approval, holds and withdrawal do not. Extra chat messages cost more. Hosting is not included.", "", "| Workflows | At the mean cost | At the highest cost seen, plus 50% |", "| --- | --- | --- |", ...[25, 50, 100].map((count) => `| ${count} | $${(count * mean).toFixed(2)} | $${(count * most * 1.5).toFixed(2)} |`), ""]),
     "**A person must read every answer** in `results.json` for wrong, missing or misleading words. The checks above find only some of them."];
-  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: COMPARE ? "odd runs: default, even runs: off" : NO_THINKING || provider.extra?.chat_template_kwargs ? "off" : "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: COMPARE ? "odd runs: default, even runs: off" : provider.extra?.chat_template_kwargs ? "off" : "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
   writeFileSync(join(folder, "summary.md"), `${lines.join("\n")}\n`);
 };
 // ---- short questions, each in a new browser profile ----
@@ -315,8 +319,9 @@ if (QUESTIONS) {
     if (fatal) break;
     const record = await question(item);
     if (fatal) { console.log(`${item.id} is not counted.`); break; }
+    record.modelWords = record.calls.findLast((call) => call.agent === "order_desk" && call.text.trim())?.text ?? "";
     answers.push(record);
-    console.log(`${item.id}: page ${record.pageRight ? "right" : "WRONG"}, ${record.seconds ?? "?"} s, ${usd(record.costUsd)}${record.stopped ? `, stopped: ${record.stopped}` : ""}`);
+    console.log(`${item.id}: page ${record.pageRight ? "right" : "WRONG"}, ${record.seconds ?? "?"} s, ${usd(record.costUsd)}${record.stopped ? `, stopped: ${record.stopped}` : ""}\n  asked: ${record.words}\n  answer: ${(record.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}${record.answer && record.modelWords.replace(/\W+/g, "") !== record.answer.replace(/\W+/g, "") ? `\n  (our code replaced the model's words: ${record.modelWords.replace(/\s+/g, " ").slice(0, 400)})` : ""}\n`);
     writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, provider: CHOICE || null, model: MODEL, answers }, null, 2));
     writeFileSync(join(folder, "summary.md"), `${[DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI questions: ${MODEL}, ${CHOICE}`, "", "The program checked the page. **A person must read each answer** and write Pass or Fail.", "", ...answers.flatMap((one) => [`## ${one.id}`, "", `**Asked:** ${one.words}`, "", `**Answer:** ${(one.answer ?? "none").replace(/\n+/g, " ")}`, "", `**On the page:** ${JSON.stringify(one.page ?? null)}`, "", `**Page right:** ${one.pageRight ? "yes" : "NO"}. Seconds: ${one.seconds ?? "?"}. Estimated cost: ${usd(one.costUsd)}`, "", `**To decide:** ${one.read}`, "", "**Pass or Fail:** ____", ""])].join("\n")}\n`);
   }
@@ -330,7 +335,7 @@ for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   save();
   console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
   if (COMPARE) run.thinking = number % 2 ? "default" : "off";
-  if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
+  if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  model's own words shown: ${run.modelWordsKept ? "yes" : "no, our code wrote the facts"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
 }
 if (fatal) console.log(`Stopped: ${fatal}`);
 if (KEY && existsSync(join(folder, "results.json")) && readFileSync(join(folder, "results.json"), "utf8").includes(KEY)) stop("The results contain the key. Delete them.");

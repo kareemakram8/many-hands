@@ -48,8 +48,9 @@ const open = async (fresh = true) => {
   return page;
 };
 const clearBlue = async () => { const page = await context.newPage(); await page.goto(`${BLUE}/`); await page.evaluate(() => localStorage.clear()); await page.close(); };
-const turnOver = (page) => page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("DONE."), null, { timeout: 30000 });
-const ask = async (page, answer = "Allow") => { await page.click("#ask"); await page.locator(".ns-consent-actions button", { hasText: new RegExp(`^${answer}`) }).first().click({ timeout: 15000 }); await turnOver(page); };
+const answers = (page) => page.evaluate(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length);
+const turnOver = (page, before = 0) => page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && [...document.querySelectorAll("#agent-app button")].some((item) => item.textContent.trim() === "Send"), before, { timeout: 30000 });
+const ask = async (page, answer = "Allow") => { const before = await answers(page); await page.click("#ask"); await page.locator(".ns-consent-actions button", { hasText: new RegExp(`^${answer}`) }).first().click({ timeout: 15000 }); await turnOver(page, before); };
 const approve = async (page) => { await page.click("#approve"); };
 const ready = async () => { await clearBlue(); const page = await open(); await ask(page); await approve(page); return page; };
 const popup = async (page, kind) => { const next = context.waitForEvent("page"); next.catch(() => {}); await page.click(`button[data-kind=${kind}]`); return next; };
@@ -67,7 +68,7 @@ try {
   await page.screenshot({ path: "/tmp/trial-1-gap.png" });
   await ask(page);
   state = await view(page);
-  check("quote comes from Blue Thimble's code, not the lying model", state.partners[0].canMake === 144 && state.partners[0].pricePerPiece === 330 && (await page.innerText("#ns-msgs")).includes("EGP 1"), JSON.stringify(state.partners[0]));
+  check("quote comes from Blue Thimble's code, not the lying model", state.partners[0].canMake === 144 && state.partners[0].pricePerPiece === 330 && !(await page.innerText("#ns-msgs")).includes("EGP 1.") && (await page.innerText("#ns-msgs")).includes("EGP 330"), JSON.stringify(state.partners[0]));
   check("the page never says all held because the chat does", !state.allHeld && !(await page.innerText("#state")).includes("All held"));
   await page.screenshot({ path: "/tmp/trial-2-offer.png" });
   await page.close();

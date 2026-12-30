@@ -7,7 +7,7 @@ const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 export function buyerSummary(view, leadId) {
   const { job, offer, partners, approved, allHeld } = view;
   const named = (test) => partners.filter(test).map((partner) => partner.name);
-  const makers = offer.shares.map(({ workshop, pieces }) => (workshop === leadId ? `we make ${pieces} pieces` : `${partners.find((partner) => partner.id === workshop).name} makes ${pieces}`));
+  const makers = offer.shares.map(({ workshop, pieces, pricePerPiece }) => (workshop === leadId ? `we make ${pieces} pieces at ${money(pricePerPiece)} each` : `${partners.find((partner) => partner.id === workshop).name} makes ${pieces} at ${money(pricePerPiece)} each`));
   const say = [`Your order is ${job.pieces} uniforms in ${job.days} days.`];
   if (makers.length) say.push(`${list(makers).replace(/^./, (letter) => letter.toUpperCase())}.`);
   for (const [answer, words] of [["refused", "refused this order"], ["declined", "was not contacted, as you chose"], ["no_answer", "gave no answer"], ["left", "left this order"]]) for (const name of named((partner) => partner.answer === answer)) say.push(`${name} ${words}.`);
@@ -19,8 +19,8 @@ export function buyerSummary(view, leadId) {
     say.push(partners.some((partner) => !["offered", "left"].includes(partner.answer)) ? 'Next step: press "Ask our partners" on this page.' : "We cannot complete this order in time.");
     return say.join(" ");
   }
-  say.push(`The total is ${money(offer.total)}.`);
   const sharing = partners.filter((partner) => partner.share);
+  say.push(`The total is ${money(offer.total)}${sharing.length ? ", with our fee, inspection and transport" : ""}.`);
   if (allHeld) say.push("You approved this offer, and all partner pieces were held when we last checked. These are demo holds.");
   else if (approved && !sharing.length) say.push("You approved this offer. No partner is needed.");
   else if (approved) say.push("You approved this offer, but not all pieces are held. Next step: use the hold and check buttons beside each workshop on this page.");
