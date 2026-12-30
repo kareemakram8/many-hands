@@ -4,7 +4,7 @@ The one tracker for the remaining work. Updated December 30, 2026.
 
 **AI model:** changed on December 30 by the owner, from Claude Sonnet 5.6 to GLM-4.7-Flash, because it is free. The pass rules did not change.
 
-**Words used here.** *Local*: tests on one computer with a scripted AI model. *Rehearsed*: the same on five local https addresses, in Cloudflare's own local tools. *Real AI*, *published* and *by a person* are said only when it really happened. **So far, only uncounted pilots used a real AI model. Nothing is published, and no new person has tried it.**
+**Words used here.** *Local*: tests on one computer with a scripted AI model. *Rehearsed*: the same on five local https addresses, in Cloudflare's own local tools. *Real AI*, *published* and *by a person* are said only when it really happened. **The four sites are published since December 30, 2026. Their AI access for visitors is not, and no new person has tried them.**
 
 | ID | Task | Status | Evidence | Blocked by | Next |
 | --- | --- | --- | --- | --- | --- |
@@ -19,10 +19,10 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | B-06b | Publish the service | Blocked | None | B-03c, the owner's approval | B-08 |
 | B-07a | Prepare four sites for Cloudflare Pages | Done | Rehearsed: 37 of 37 hosting checks | | B-07b |
 | B-07b | Publish four sites | Done | Published December 30, 2026, from `ae157c8`: 29 of 29 hosting checks | | B-08 |
-| B-08 | Test the published sites | In progress | Started with a scripted AI on GitHub (`Public tests`) | B-06b, for the part with the hosted AI | B-10 |
+| B-08 | Test the published sites | In progress | Published sites, Chrome on Windows, scripted AI, December 30: 90 of 90 in the full story | B-06b, for the part with the hosted AI | B-10 |
 | B-09 | Safari and Firefox | Blocked | Not run. Chrome: 7 of 7 steps, local | B-07b, real devices | |
 | B-10 | A person who has never seen it | Blocked | None | B-08 | B-13b |
 | B-13a | Draft of the entry | Done | Draft only | | B-13b |
 | B-13b | Video, screenshots and entry | Not started | None | B-08, B-09, B-10 | |
-| UP-1 | Automatic uptime check | In progress | Local: times and test alert. Not active | `four-sites` as default branch, B-07b | Test the alert on GitHub |
-| UP-2 | Try a recovery on the published sites | Blocked | None | B-07b | |
+| UP-1 | Automatic uptime check | In progress | Local: times and test alert. GitHub has not started any job yet: cause not known | GitHub's queue | Test the alert on GitHub |
+| UP-2 | Try a recovery on the published sites | Not started | None | | |
