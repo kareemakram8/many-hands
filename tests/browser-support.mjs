@@ -13,10 +13,10 @@
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { addresses, fromServer, option, scriptAI, wait } from "./stage.mjs";
+import { join, resolve } from "node:path";
+import { CHROME, addresses, fromServer, option, scriptAI, wait } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
-const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--"));
+const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const name = option("browser"), simulate = option("simulate");
 const playwright = createRequire(`${tools}/`)("playwright");
 if (!["firefox", "webkit", "chromium"].includes(name)) { console.error("Choose --browser=firefox, webkit or chromium."); process.exit(2); }
@@ -25,7 +25,7 @@ const STEPS = ["The first page, without the AI", "Quotes from three other sites"
 const results = [];
 const note = (step, result, words = "") => { results.push({ step, result, words }); console.log(`${result.padEnd(10)}  ${step}${words ? `: ${words}` : ""}`); };
 let browser, version = "";
-try { browser = await playwright[name].launch(name === "chromium" ? { executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", args: ["--no-sandbox", ...(process.env.CHROME_EXTRA?.split(";") ?? [])] } : { ignoreHTTPSErrors: true }); version = browser.version(); } catch (error) {
+try { browser = await playwright[name].launch(name === "chromium" ? { executablePath: CHROME, args: ["--no-sandbox", ...(process.env.CHROME_EXTRA?.split(";") ?? [])] } : { ignoreHTTPSErrors: true }); version = browser.version(); } catch (error) {
   console.log(`NOT RUN     ${name} is not installed here. This says nothing about ${name}.\n            ${String(error.message).split("\n")[0]}`); process.exit(2);
 }
 const children = [];
