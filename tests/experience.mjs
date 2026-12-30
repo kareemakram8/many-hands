@@ -100,7 +100,7 @@ run(async () => {
   await page.waitForFunction(() => document.querySelector("#costs").textContent.includes("181,226"), null, { timeout: 40000 });
   check("when the provider is back, \"Ask again\" finishes the same order, without loading the page again", (await view(page)).offer.total === 181226);
   await page.close(); await context.unroute(broken); await context.route(broken, down);
-  mode = "badkey"; page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
+  mode = "badkey"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
   await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
   check("a wrong key: the page explains it, contacts nobody and can try again", (await view(page)).partners.every((item) => item.answer === "not_asked") && (await page.isVisible("#ask")), (await text(page, "#ns-msgs")).slice(-300));
   console.log("      the chat said:", JSON.stringify((await text(page, "#ns-msgs")).slice(-220)));
