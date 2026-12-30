@@ -15,7 +15,7 @@ const config = JSON.parse(read(configFile ? resolve(configFile) : join(here, "si
 // The judges' service pays for the AI on the published sites, once it has an address and a
 // chosen provider. Without them, a visitor needs a key, as on local addresses.
 const judges = live && config.judges?.live ? { url: config.judges.live.replace(/\/$/, ""), provider: Object.hasOwn(PROVIDERS, config.judges.provider) ? PROVIDERS[config.judges.provider] : null } : null;
-if (judges && (!/^https:\/\//.test(judges.url) || !judges.provider)) throw new Error('Give "judges" an https address as "live", and "anthropic" as "provider".');
+if (judges && (!/^https:\/\//.test(judges.url) || !judges.provider)) throw new Error('Give "judges" an https address as "live", and "cloudflare" or "anthropic" as "provider".');
 const base = (site) => {
   const url = live ? site.live : site.local;
   if (!/^https:\/\//.test(url) && live) throw new Error(`Add the https address of ${site.folder} as "live" in sites.config.json.`);

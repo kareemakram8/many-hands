@@ -10,7 +10,7 @@ import { spawn, execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startAnthropic } from "./scripted-anthropic.mjs";
+import { startCloudflare } from "./scripted-cloudflare.mjs";
 import { startService } from "../service/test/helpers.mjs";
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const only = process.argv.find((item) => item.startsWith("--only="))?.slice(7).split(",");
@@ -24,7 +24,7 @@ process.on("exit", close);
 const config = JSON.parse(readFileSync("sites.config.json", "utf8"));
 const sites = [config.lead, ...config.partners];
 for (const site of sites) site.live = `https://${site.folder}.${ZONE}`;
-config.judges = { live: `https://judges.${ZONE}`, provider: "anthropic" };
+config.judges = { live: `https://judges.${ZONE}`, provider: "cloudflare" };
 const file = join(work, "sites.json");
 writeFileSync(file, JSON.stringify(config));
 execFileSync(process.execPath, ["build.mjs", kit, "--live", `--config=${file}`], { stdio: ["ignore", "ignore", "inherit"] });
@@ -58,9 +58,9 @@ https.createServer({ key: readFileSync(join(work, "key")), cert: readFileSync(jo
 }).listen(Number(PORT), "127.0.0.1");
 
 // ---- the judges' service ----
-const model = startAnthropic(9100);
+const model = startCloudflare(9100);
 let service;
-const useService = async (vars = {}) => { await service?.stop(); await wait(300); service = await startService({ port: 8820, vars: { ALLOWED_ORIGINS: sites.map((site) => site.live).join(","), ...vars } }); };
+const useService = async (vars = {}) => { await service?.stop(); await wait(300); service = await startService({ port: 8820, vars: { PROVIDER: "cloudflare", PROVIDER_ACCOUNT: "0123456789abcdef0123456789abcdef", ALLOWED_ORIGINS: sites.map((site) => site.live).join(","), ...vars } }); };
 await useService();
 
 const env = { ...clean, REHEARSAL_PORT: PORT, CHROME_EXTRA: `--no-proxy-server;--ignore-certificate-errors;--host-resolver-rules=MAP *.${ZONE}:443 127.0.0.1:${PORT}` };

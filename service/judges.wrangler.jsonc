@@ -14,8 +14,9 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpendingLedger"] }],
   "vars": {
     "SERVICE_ON": "no",
-    "PROVIDER": "",                   // "anthropic", when the owner is ready
-    "SPENDING_CAP_USD": "",           // for the whole contest. It never starts again by itself
+    "PROVIDER": "",                   // "cloudflare" (free plan) or "anthropic" (costs money)
+    "PROVIDER_ACCOUNT": "",           // Cloudflare's account ID, or a workspace ID for some Anthropic keys
+    "SPENDING_CAP_USD": "",           // for the whole contest, at list prices, also on a free plan
     "ALLOWED_ORIGINS": "",            // the four https addresses, with commas
     "VISITOR_WORKFLOWS_PER_DAY": "",  // for one network address: judges in one office share it
     "REQUESTS_PER_WORKFLOW": "12",    // ten in the scripted story, and two to spare
@@ -24,5 +25,5 @@
     "PROVIDER_SECONDS": "95"          // the page itself stops after 90
   }
   // Secrets, typed by the owner into wrangler and never into a file:
-  //   PROVIDER_KEY, VISITOR_SALT, and PROVIDER_WORKSPACE for some Anthropic keys
+  //   PROVIDER_KEY and VISITOR_SALT
 }

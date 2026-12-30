@@ -21,8 +21,16 @@ export async function startProvider(port) {
     await wait(provider.delay);
     if (mode === "drop") return request.socket.destroy();
     if (mode === "hang") return;
+    if (mode === "used up") { response.writeHead(429, { "Content-Type": "application/json" }); return response.end(JSON.stringify({ success: false, errors: [{ code: 3036, message: `you have used up your daily free allocation ${KEY}` }] })); }
     if (Number(mode)) { response.writeHead(Number(mode), { "Content-Type": "application/json" }); return response.end(`{"type":"error","error":{"type":"some_error","message":"secret detail ${KEY}"}}`); }
     response.writeHead(200, { "Content-Type": "text/event-stream" });
+    if (request.url.includes("/ai/v1/")) { // Cloudflare's format
+      const chunk = (delta, more = {}) => response.write(`data: ${JSON.stringify({ id: "c1", model: "@cf/zai-org/glm-4.7-flash", choices: [{ index: 0, delta, finish_reason: null, ...more }] })}\n\n`);
+      chunk({ reasoning_content: "secret detail" }); chunk({ content: "Hello " });
+      if (mode === "cut") { await wait(50); return request.socket.destroy(); }
+      chunk({ content: "there." }, { finish_reason: "stop" });
+      return response.end(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 1000, completion_tokens: 200 } })}\n\ndata: [DONE]\n\n`);
+    }
     const send = (type, data = {}) => response.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
     send("message_start", { message: { id: "msg_1", role: "assistant", content: [], model: "claude-sonnet-5-6", usage: { ...usage, output_tokens: 1 } } });
     send("ping");

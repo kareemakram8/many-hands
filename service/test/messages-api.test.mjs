@@ -73,3 +73,32 @@ test("money: every kind of token has its own price, and the reservation is never
   const sent = JSON.stringify(clean);
   assert.ok(highestCost(provider.price, sent, 4096) >= costOf(provider.price, { cacheWrite: new TextEncoder().encode(sent).length, output: 4096 }));
 });
+
+// ---- the chat format, for GLM on Cloudflare ----
+import { ChatReader, toChatApi } from "../src/chat-api.js";
+const chatLine = (delta, finish = null, more = {}) => `data: ${JSON.stringify({ id: "c", model: "glm", choices: [{ index: 0, delta, finish_reason: finish }], ...more })}\n\n`;
+const readChat = (stream, size = 9) => { const reader = new ChatReader(), bytes = new TextEncoder().encode(stream); let out = ""; for (let from = 0; from < bytes.length; from += size) out += reader.read(bytes.slice(from, from + size)); out += reader.end(); return { reader, out, chunks: out.split("\n\n").filter((item) => item.startsWith("data: {")).map((item) => JSON.parse(item.slice(6))) }; };
+const done = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } })}\n\ndata: [DONE]\n\n`;
+
+test("chat format: tool calls arrive whole, in every way that providers number them", () => {
+  const cases = {
+    "with numbers, in pieces": chatLine({ tool_calls: [{ index: 0, id: "a", function: { name: "one", arguments: '{"x"' } }] }) + chatLine({ tool_calls: [{ index: 1, id: "b", function: { name: "two", arguments: "" } }] }) + chatLine({ tool_calls: [{ index: 0, function: { arguments: ":1}" } }] }),
+    "without numbers": chatLine({ tool_calls: [{ id: "a", function: { name: "one", arguments: '{"x":1}' } }] }) + chatLine({ tool_calls: [{ id: "b", function: { name: "two", arguments: "{}" } }] }),
+    "with an object": chatLine({ tool_calls: [{ index: 0, id: "a", function: { name: "one", arguments: { x: 1 } } }, { index: 1, id: "b", function: { name: "two" } }] }),
+  };
+  for (const [name, stream] of Object.entries(cases)) {
+    const { reader, chunks } = readChat(chatLine({ reasoning_content: "hidden" }) + stream + chatLine({}, "tool_calls") + done);
+    const calls = likeTheKit(chunks).tool_calls;
+    assert.deepEqual([calls.map((call) => [call.id, call.function.name, call.function.arguments]), reader.usage.input, reader.finished], [[["a", "one", '{"x":1}'], ["b", "two", "{}"]], 10, true], name);
+  }
+});
+test("chat format: hidden reasoning, cut calls, errors and early ends never look like an answer", () => {
+  assert.ok(!readChat(chatLine({ reasoning_content: "hidden" }) + chatLine({ content: "Yes" }, "stop") + done).out.includes("hidden"));
+  const cut = readChat(chatLine({ tool_calls: [{ index: 0, id: "a", function: { name: "one", arguments: '{"x"' } }] }) + chatLine({}, "length") + done);
+  assert.ok(cut.reader.tools.length === 0 && cut.out.includes(ENDINGS.max_tokens));
+  for (const stream of [chatLine({ content: "Hel" }), `${chatLine({ content: "Hel" })}data: {"errors":[{"code":1}]}\n\n`, "data: {bad\n\n"]) assert.ok(readChat(stream).reader.failed);
+});
+test("chat format: the request keeps only what we allow", () => {
+  const body = toChatApi({ messages: [{ role: "system", content: "S" }, { role: "user", content: "U", name: "x" }, { role: "assistant", content: null, tool_calls: [{ id: "t", type: "function", function: { name: "a", arguments: "" }, extra_content: { anthropic: [] } }] }, { role: "tool", tool_call_id: "t", name: "a", content: "r" }, { role: "assistant", content: "" }] }, { model: "m", maxOutput: 5, extra: {} });
+  assert.deepEqual(body.messages, [{ role: "system", content: "S" }, { role: "user", content: "U" }, { role: "assistant", content: null, tool_calls: [{ id: "t", type: "function", function: { name: "a", arguments: "{}" } }] }, { role: "tool", content: "r", tool_call_id: "t" }]);
+});

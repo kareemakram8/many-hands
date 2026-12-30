@@ -4,8 +4,7 @@
 //   browser -> this service -> the spending ledger says yes -> the AI provider
 //
 // Rule: if anything is unclear, it asks nothing and spends nothing.
-import { AnswerReader } from "./messages-api.js";
-import { MOST_BYTES, SAY, cleanRequest, costOf, highestCost, settings } from "./rules.js";
+import { MOST_BYTES, SAY, cleanRequest, costOf, highestCost, readerFor, settings, usedUpToday } from "./rules.js";
 export { SpendingLedger } from "./ledger.js";
 
 const LEDGER_WAIT = 3_000;
@@ -83,7 +82,7 @@ export default {
     const clock = setTimeout(() => stop.abort(), config.seconds * 1000);
     let reply;
     try {
-      reply = await fetch(config.provider.url, { method: "POST", redirect: "manual", signal: stop.signal, body: sending, headers: config.provider.headers(env.PROVIDER_KEY, env.PROVIDER_WORKSPACE) });
+      reply = await fetch(config.provider.url, { method: "POST", redirect: "manual", signal: stop.signal, body: sending, headers: config.provider.headers(env.PROVIDER_KEY, config.provider.account) });
     } catch {
       clearTimeout(clock);
       settle(null, { result: "no answer" }); // It may have started to work, so count it all.
@@ -91,17 +90,19 @@ export default {
     }
     if (reply.status !== 200 || !reply.body) {
       clearTimeout(clock);
-      // Only the kind of error and Anthropic's request number go into the notes, never its words.
-      const kind = await reply.json().then((body) => String(body?.error?.type ?? "").slice(0, 40)).catch(() => "");
+      // Only the kind of error and the request number go into the notes, never the words.
+      const body = await reply.json().catch(() => null), daily = usedUpToday(reply.status, body);
+      const kind = daily ? "daily free amount used up" : String(body?.error?.type ?? body?.errors?.[0]?.code ?? body?.error?.code ?? "").slice(0, 40);
       // A refusal costs nothing. After a server error, nobody knows.
-      settle(reply.status >= 300 && reply.status < 500 ? 0 : null, { result: "refused", status: reply.status, kind, request: reply.headers.get("request-id") });
+      settle(reply.status >= 300 && reply.status < 500 ? 0 : null, { result: "refused", status: reply.status, kind, request: reply.headers.get("request-id") ?? reply.headers.get("cf-ray") });
+      if (daily) return answer(429, SAY.daily);
       return answer(reply.status === 429 || reply.status === 529 ? 503 : 502, SAY.provider);
     }
 
     // 3. Translate the answer piece by piece, and count its tokens.
     const { readable, writable } = new TransformStream();
     context.waitUntil((async () => {
-      const from = reply.body.getReader(), to = writable.getWriter(), reader = new AnswerReader(), encoder = new TextEncoder();
+      const from = reply.body.getReader(), to = writable.getWriter(), reader = readerFor(config.provider), encoder = new TextEncoder();
       let result = "complete";
       try {
         for (;;) {

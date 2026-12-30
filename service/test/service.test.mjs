@@ -284,7 +284,35 @@ test("switched off, or with any setting missing, it asks nothing", async () => {
   for (const name of ["constructor", "__proto__", "Anthropic", "openrouter"]) assert.equal(settings({ ...full, PROVIDER: name }).ready, false, name);
 });
 
-test("the real key can only go to Anthropic, and only to the agreed model", () => {
-  for (const TEST_PROVIDER_URL of ["https://evil.example/v1", "http://127.0.0.1:1@evil.example/"]) assert.equal(settings({ PROVIDER: "anthropic", TEST_PROVIDER_URL }).provider.url, "https://api.anthropic.com/v1/messages");
-  assert.deepEqual(Object.values(PROVIDERS).map((item) => [item.url, item.model]), [["https://api.anthropic.com/v1/messages", "claude-sonnet-5-6"]], "one provider, one model, no fallback");
+test("GLM on Cloudflare: the same rules, and a clear message when the free day is over", async () => {
+  const account = "0123456789abcdef0123456789abcdef", glm = PROVIDERS.cloudflare, body = (words) => bodyOf(words, { model: glm.model });
+  const service = await start({ PROVIDER: "cloudflare", PROVIDER_ACCOUNT: account, TEST_PROVIDER_URL: "http://127.0.0.1:9100/ai/v1/chat/completions" });
+  const without = await start({ PROVIDER: "cloudflare" });
+  try {
+    fresh();
+    const text = await (await ask(service, body("Hello"))).text();
+    assert.ok(text.includes("Hello ") && text.includes("there.") && text.includes("[DONE]") && !text.includes("secret detail"), "no hidden reasoning reaches the page");
+    await quiet(service);
+    assert.equal((await service.state()).spent, Math.ceil(1000 * 0.0605 + 200 * 0.4));
+    assert.deepEqual([ai.calls[0].headers.authorization, ai.calls[0].body.max_completion_tokens, Object.keys(ai.calls[0].body).sort()], [`Bearer ${KEY}`, 4096, ["max_completion_tokens", "messages", "model", "stream", "stream_options"]]);
+    fresh("used up");
+    const reply = await ask(service, body("Used up"));
+    assert.deepEqual([reply.status, await reply.text()], [429, SAY.daily]);
+    fresh("429");
+    assert.equal(await (await ask(service, body("Too fast"))).text(), SAY.provider);
+    fresh("cut");
+    assert.equal(await (await ask(service, body("Cut"))).text().then(() => true, () => false), false);
+    assert.equal((await ask(service, bodyOf("Claude, please"))).status, 400, "another model is refused");
+    for (const word of [KEY, "secret detail", "allocation"]) assert.ok(!service.log.includes(word), word);
+    fresh();
+    assert.deepEqual([(await ask(without, body("No account"))).status, ai.calls.length], [503, 0]);
+  } finally { await service.stop(); await without.stop(); }
+});
+
+test("the real key can only go to the chosen provider, and only to its agreed model", () => {
+  const account = "0123456789abcdef0123456789abcdef";
+  const real = { anthropic: "https://api.anthropic.com/v1/messages", cloudflare: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions` };
+  for (const [PROVIDER, url] of Object.entries(real)) for (const TEST_PROVIDER_URL of ["https://evil.example/v1", "http://127.0.0.1:1@evil.example/"]) assert.equal(settings({ PROVIDER, PROVIDER_ACCOUNT: account, TEST_PROVIDER_URL }).provider.url, url);
+  for (const PROVIDER_ACCOUNT of ["", "x", "../../evil", `${account}/../x`]) assert.ok(settings({ PROVIDER: "cloudflare", PROVIDER_ACCOUNT }).problems.includes("PROVIDER_ACCOUNT"));
+  assert.deepEqual(Object.entries(PROVIDERS).map(([name, item]) => [name, item.model]), [["cloudflare", "@cf/zai-org/glm-4.7-flash"], ["anthropic", "claude-sonnet-5-6"]], "two known models, and no fallback");
 });

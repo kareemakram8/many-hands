@@ -1,5 +1,6 @@
 // What the service accepts, what it costs and what it says. No network and no storage here.
-import { toMessagesApi } from "./messages-api.js";
+import { ChatReader, toChatApi } from "./chat-api.js";
+import { AnswerReader, toMessagesApi } from "./messages-api.js";
 import { PROVIDERS } from "./providers.js";
 
 // A request from our sites is about 10,000 characters. Long chats grow, so leave room.
@@ -17,6 +18,7 @@ export const SAY = {
   fast: "Too many AI requests in one minute. Wait a minute, then try again.",
   twice: "The same question is already being answered. Wait for that answer first.",
   ledger: "The free AI access cannot check its spending limit now, so it asked nothing and spent nothing. Try again in a minute.",
+  daily: "Today's free AI for this demo is used up. It starts again at midnight UTC. You can go on with your own key, under AI model settings.",
   provider: "The AI provider did not answer. Nothing on this page changed. Try again in a minute.",
   key: "This address never takes a key. Your own key goes only to your own AI provider.",
   wrong: "This service only answers the Many Hands demo.",
@@ -39,8 +41,10 @@ export function settings(env) {
     ...Object.entries(limits).map(([name, value]) => !above(value) && name),
   ].filter(Boolean);
   // Only a test on this computer may use another address, so a real key cannot be sent elsewhere.
+  const url = provider?.url(env.PROVIDER_ACCOUNT);
+  if (provider && !url) problems.push("PROVIDER_ACCOUNT");
   const local = /^http:\/\/127\.0\.0\.1:\d+\//.test(env.TEST_PROVIDER_URL ?? "") ? env.TEST_PROVIDER_URL : null;
-  return { on: env.SERVICE_ON === "yes", ready: problems.length === 0, problems, origins, provider: provider && { ...provider, url: local ?? provider.url }, ...limits };
+  return { on: env.SERVICE_ON === "yes", ready: problems.length === 0, problems, origins, provider: provider && { ...provider, url: local ?? url, account: env.PROVIDER_ACCOUNT }, ...limits };
 }
 
 const OUR_AGENTS = /^(You are the order desk of Three Needles Cooperative,|You contact partner workshops for Three Needles Cooperative's order desk\.|You are the assistant of (Three Needles Cooperative|Safsaf Stitch House|Blue Thimble|Corner Loom), a small workshop)/;
@@ -57,8 +61,12 @@ export function cleanRequest(text, { provider, maxOutput }) {
   if (!messages.every((item) => item && ["system", "user", "assistant", "tool"].includes(item.role) && isText(item.content))) return null;
   if (tools !== undefined && (!Array.isArray(tools) || tools.length > 12 || !tools.every((tool) => /^[a-zA-Z0-9_-]{1,128}$/.test(tool?.function?.name ?? "")))) return null;
   if (!messages.every((item) => item.tool_calls === undefined || (Array.isArray(item.tool_calls) && item.tool_calls.every((call) => typeof call?.id === "string" && typeof call.function?.name === "string" && isText(call.function.arguments))))) return null;
-  return toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput });
+  return provider.format === "messages" ? toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput }) : toChatApi({ messages, tools }, { model: provider.model, extra: provider.extra, maxOutput });
 }
+export const readerFor = (provider) => (provider.format === "messages" ? new AnswerReader() : new ChatReader());
+
+// Cloudflare says 429 both for "too fast" and for "today's free amount is used up" (3036).
+export const usedUpToday = (status, body) => status === 429 && (body?.errors?.some?.((item) => item?.code === 3036) || /\b3036\b|daily free allocation|neurons/i.test(JSON.stringify(body ?? "")));
 
 // All money is in whole millionths of a dollar.
 export const costOf = (price, { input = 0, cacheWrite = 0, cacheRead = 0, output = 0 }) => Math.ceil((input * price.input + cacheWrite * price.cacheWrite + cacheRead * price.cacheRead + output * price.output) * MICRO);

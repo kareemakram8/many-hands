@@ -22,7 +22,7 @@ run(async () => {
   check("the settings say that this site pays", /paid for by this site/i.test(await page.innerText("#agent-app")), (await page.innerText("#agent-app")).slice(0, 400));
   await page.click("#guide summary");
   const guide = await page.innerText("#guide");
-  check("the guide says that no key is needed, and where the messages go", guide.includes("You need no key") && /go to (Anthropic|OpenRouter)/.test(guide) && !guide.includes("What needs an AI key"), guide.slice(0, 900));
+  check("the guide says that no key is needed, and where the messages go", guide.includes("You need no key") && /go to (Anthropic|Cloudflare)/.test(guide) && !guide.includes("What needs an AI key"), guide.slice(0, 900));
   await page.click("#guide summary");
   await page.click("#ask");
 
