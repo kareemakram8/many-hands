@@ -116,3 +116,4 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-4); 
   .assistant-panels { grid-template-columns: minmax(0, 1fr); }
   .docked.assistant { inset: auto 0 0 0; width: auto; height: 82dvh; padding: 16px; border-left: 0; border-top: 6px solid var(--mark); } 
   .log thead { display: none; } .log tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); } .log td { display: grid; grid-template-columns: 64px 1fr; padding: 1px 0; border: 0; } .log td::before { content: attr(data-label); color: var(--soft); } .log td small { grid-column: 2; } }
+@media (max-width: 480px) { .top nav { gap: 0 clamp(8px, 2.8vw, 14px); } .top nav a { font-size: clamp(.76rem, 3.4vw, .84rem); } }
