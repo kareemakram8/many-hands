@@ -9,7 +9,7 @@
 summary { cursor: pointer; font-weight: 650; padding: 10px 0; width: fit-content; }
 .guide-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px 44px; padding: 8px 0 20px; } .guide-columns h2 { font-size: 1.1rem; margin-bottom: 6px; } .guide-columns p { margin-bottom: 8px; } .guide-columns ol { padding-left: 20px; }
 
-main { display: grid; gap: var(--gap-4); padding: 36px max(var(--edge), calc((100vw - var(--page)) / 2)) var(--gap-4); }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-4); padding: 36px max(var(--edge), calc((100vw - var(--page)) / 2)) var(--gap-4); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 26px 56px; min-width: 0; } .hero > :not(.hero-words, .order) { grid-column: 1 / -1; }
 #sub { max-width: none; }
 .hero-words { display: grid; align-content: center; gap: 16px; } .promise { font-size: 1.15rem; max-width: 56ch; }

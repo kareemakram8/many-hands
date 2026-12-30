@@ -48,7 +48,7 @@ class LeadPage {
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
     });
-    $("#dock-close").addEventListener("click", () => this.dock(false));
+    $("#dock-close").addEventListener("click", () => { const ready = !this.working && !this.getState().offer.missing; this.dock(false); if (ready) this.showOffer(); });
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
   dock(open) {
@@ -151,6 +151,10 @@ class LeadPage {
     this.renderLog();
   }
 
+  showOffer() {
+    const target = $("#change-box").hidden ? $("#offer") : $("#change-box");
+    target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });
+  }
   renderNext(step) {
     $("#next").dataset.step = step.id;
     if ($("#next-title").textContent !== step.title) $("#next-title").textContent = step.title;
@@ -163,8 +167,7 @@ class LeadPage {
       button.addEventListener("click", () => {
         if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
         if (kind !== "offer") return this.partnerWindow(id, kind);
-        const target = $("#change-box").hidden ? $("#offer") : $("#change-box");
-        target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });
+        this.showOffer();
       });
       return button;
     }));
