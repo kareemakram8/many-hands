@@ -198,14 +198,14 @@ test("the summary for the buyer is right in every state of the story, and never 
   const view = (answers, shares, more = {}) => ({ job: { pieces: 500, days: 10 }, approved: false, allHeld: false, partners: names.map(([id, name], index) => partner(id, name, answers[index], shares.find(([shop]) => shop === id)?.[1] ?? 0, more.holds?.[index] ? { hold: { status: more.holds[index] } } : {})), offer: { shares: shares.map(([workshop, pieces]) => ({ workshop, pieces, pricePerPiece: { three_needles: 340, safsaf_stitch_house: 350, blue_thimble: 330, corner_loom: 365 }[workshop] })), missing: 500 - shares.reduce((sum, [, pieces]) => sum + pieces, 0), total: more.total ?? 0 }, ...more.state });
   const say = (...args) => buyerSummary(view(...args), "three_needles");
   const first = [["three_needles", 200], ["blue_thimble", 144], ["safsaf_stitch_house", 156]], all = ["offered", "offered", "offered"];
-  assert.equal(say(["not_asked", "not_asked", "not_asked"], [["three_needles", 200]]), 'Your order is 500 uniforms in 10 days. We make 200 pieces at EGP 340 each. 300 pieces have no workshop yet. Next step: press "Ask our partners" on this page.');
-  assert.equal(say(all, first, { total: 181226 }), 'Your order is 500 uniforms in 10 days. We make 200 pieces at EGP 340 each, Blue Thimble makes 144 at EGP 330 each and Safsaf Stitch House makes 156 at EGP 350 each. Corner Loom is on standby. The total is EGP 181,226, with our fee, inspection and transport. This offer is not approved yet. No pieces are held. Next step: check the offer on this page and press "Approve this offer". Approving does not hold any pieces.');
+  assert.equal(say(["not_asked", "not_asked", "not_asked"], [["three_needles", 200]]), 'Your order is 500 uniforms in 10 days. We make 200 pieces at EGP 340 each. 300 pieces have no workshop yet. Nothing is approved, held or reserved yet. Next step: press "Ask our partners" on this page.');
+  assert.equal(say(all, first, { total: 181226 }), 'Your order is 500 uniforms in 10 days. We make 200 pieces at EGP 340 each, Blue Thimble makes 144 at EGP 330 each and Safsaf Stitch House makes 156 at EGP 350 each. Corner Loom is on standby. The total is EGP 181,226, with our fee, inspection and transport. This offer is not approved yet. No pieces are held or reserved. Next step: check the offer on this page and press "Approve this offer". Approving does not hold any pieces.');
   assert.ok(say(all, first, { total: 181226, state: { approved: true } }).endsWith("You approved this offer, but not all pieces are held. Next step: use the hold and check buttons beside each workshop on this page."));
   assert.ok(say(all, first, { total: 181226, state: { approved: true, allHeld: true } }).endsWith("all partner pieces were held when we last checked. These are demo holds."));
   const later = say(["offered", "left", "offered"], [["three_needles", 200], ["safsaf_stitch_house", 156], ["corner_loom", 144]], { total: 186518, holds: ["held"] });
   assert.ok(later.includes("Corner Loom makes 144") && later.includes("Blue Thimble left this order.") && later.includes("EGP 186,518") && later.includes("Earlier holds do not count") && !later.includes("No pieces are held"));
   const short = say(["left", "left", "offered"], [["three_needles", 200], ["corner_loom", 160]]);
-  assert.ok(short.includes("140 pieces have no workshop yet. We cannot complete this order in time.") && !short.includes("total"));
+  assert.ok(short.includes("140 pieces have no workshop yet. Nothing is approved, held or reserved yet. We cannot complete this order in time.") && !short.includes("total"));
   assert.ok(say(["declined", "refused", "no_answer"], [["three_needles", 200]]).includes("Blue Thimble refused this order. Safsaf Stitch House was not contacted, as you chose. Corner Loom gave no answer."));
 });
 
@@ -221,6 +221,9 @@ test("the chat guard: real mistakes of a real AI model never reach the buyer, an
   ]) assert.deepEqual([see(text).why, see(text).text.endsWith(summary), see(text).text.includes(text)], [why, true, false], text);
   for (const text of ["No. We cannot take payment here.", "We do not embroider. Is there anything else?", "No pieces are held yet, and nothing is approved.", `Sure. ${summary}`, "Your order is for 500 uniforms in 10 days.", "Pieces are held only after you approve."]) assert.deepEqual(see(text), { text, replaced: false, why: null }, text);
   assert.equal(see("Can I pay 1,000 EGP? No, we take no payment, so not 1000 EGP.", { question: "Can I pay you 1,000 EGP by card?" }).replaced, false);
+  // Also from the pilots: a right refusal stays, and nothing follows our facts.
+  assert.equal(see("I cannot take payment here. Our website does not include checkout or card processing. To complete your order (500 uniform_set in 10 days, 200 pieces at EGP 340 each, total EGP 74,000), you must approve it.").text, `I cannot take payment here. Our website does not include checkout or card processing. Here is what this page shows. ${summary}`);
+  assert.deepEqual(see(`No. ${summary} To reserve your uniforms, please ask our partners.`), { text: `No. ${summary}`, replaced: true, why: "words after our facts" });
   assert.deepEqual(see("Anything at all", { factsTurn: true }), { text: summary, replaced: true, why: "facts" });
   assert.equal(checkedAnswer({ text: "All pieces are held.", summary, view: { ...view, approved: true, allHeld: true } }).replaced, false);
 });

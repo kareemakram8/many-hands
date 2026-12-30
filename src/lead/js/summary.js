@@ -14,8 +14,9 @@ export function buyerSummary(view, leadId) {
   const waiting = named((partner) => partner.answer === "offered" && !partner.share);
   if (waiting.length && !offer.missing) say.push(`${list(waiting)} ${waiting.length > 1 ? "are" : "is"} on standby.`);
 
+  const earlier = partners.some((partner) => ["held", "different", "unknown"].includes(partner.hold?.status));
   if (offer.missing) {
-    say.push(`${offer.missing} pieces have no workshop yet.`);
+    say.push(`${offer.missing} pieces have no workshop yet.`, earlier ? "Nothing is approved. Earlier holds do not count for this order now." : "Nothing is approved, held or reserved yet.");
     say.push(partners.some((partner) => !["offered", "left"].includes(partner.answer)) ? 'Next step: press "Ask our partners" on this page.' : "We cannot complete this order in time.");
     return say.join(" ");
   }
@@ -24,6 +25,6 @@ export function buyerSummary(view, leadId) {
   if (allHeld) say.push("You approved this offer, and all partner pieces were held when we last checked. These are demo holds.");
   else if (approved && !sharing.length) say.push("You approved this offer. No partner is needed.");
   else if (approved) say.push("You approved this offer, but not all pieces are held. Next step: use the hold and check buttons beside each workshop on this page.");
-  else say.push(`This offer is not approved yet. ${partners.some((partner) => ["held", "different", "unknown"].includes(partner.hold?.status)) ? "Earlier holds do not count until you approve and check them again." : "No pieces are held."} Next step: check the offer on this page and press "Approve this offer". Approving does not hold any pieces.`);
+  else say.push(`This offer is not approved yet. ${earlier ? "Earlier holds do not count until you approve and check them again." : "No pieces are held or reserved."} Next step: check the offer on this page and press "Approve this offer". Approving does not hold any pieces.`);
   return say.join(" ");
 }
