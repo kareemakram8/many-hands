@@ -1,6 +1,7 @@
 // Runs of the real pages with a real AI model. Three kinds, always in this order:
 //
 //   1. --pilot       one run, to see that everything works. It is never counted.
+//                    With --compare: six runs, three with GLM's hidden thinking and three without.
 //   2. (nothing)     ten counted runs of "Ask our partners"
 //   3. --questions   six short questions in the chat, for a person to read
 //
@@ -40,12 +41,14 @@ const option = (name, fallback) => process.argv.find((item) => item.startsWith(`
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const DRY = process.argv.includes("--dry-run");
 const PILOT = process.argv.includes("--pilot"), QUESTIONS = process.argv.includes("--questions");
-const RUNS = PILOT ? 1 : Number(option("runs", 10));
+const COMPARE = PILOT && process.argv.includes("--compare"); // three with hidden thinking, three without
+const RUNS = COMPARE ? 6 : PILOT ? 1 : Number(option("runs", 10));
 const CHOICE = option("provider", "");
 const provider = Object.hasOwn(PROVIDERS, CHOICE) ? { ...PROVIDERS[CHOICE] } : DRY && !CHOICE ? { ...PROVIDERS.cloudflare } : null;
 const MODEL = provider?.model, FREE = provider?.free;
 const NO_THINKING = process.argv.includes("--no-thinking");
 if (NO_THINKING && provider) provider.extra = { ...provider.extra, chat_template_kwargs: { enable_thinking: false } };
+if (COMPARE && (NO_THINKING || provider?.format !== "chat")) { console.error("--compare is only for --pilot with --provider=cloudflare, without --no-thinking."); process.exit(2); }
 const MAX_USD = Number(option("max-usd", FREE ? 1 : NaN));
 const KEY = DRY ? "" : provider && process.env[provider.keyName], ACCOUNT = provider && process.env[provider.accountName];
 for (const { keyName } of Object.values(PROVIDERS)) delete process.env[keyName]; // programs started below must not inherit it
@@ -208,11 +211,25 @@ async function trial(number) {
   // US-06.2: every partner was asked for the whole order, with the sewing days and the code.
   const asked = calls.filter((call) => !["order_desk", "partner_contact", "unknown"].includes(call.agent));
   record.partnerQuestions = Object.fromEntries(asked.map((call) => [call.agent, call.question]));
-  record.partnerQuestionsRight = record.contacted.length === 3 && Object.values(record.partnerQuestions).every((words) => /\b500\b/.test(words) && /\b8\b/.test(words) && /SPEC-1/.test(words) && !/\b10\b/.test(words));
+  record.partnerQuestionsRight = record.contacted.length === 3 && Object.values(record.partnerQuestions).every((words) => /\b500\b/.test(words) && /\b8\b/.test(words) && /SPEC-1/.test(words) && !/\b10\b|\bshare\b|shipping|deliver|marking/i.test(words));
   // US-06.3: what the agent that talks to partners told the order desk. A person reads it.
   record.contactReport = calls.findLast((call) => call.agent === "partner_contact" && call.text.trim())?.text ?? "";
   record.contactReportHasPrices = /EGP|\b3[356][05]\b/.test(record.contactReport);
   record.cutShort = calls.filter((call) => ["max_tokens", "model_context_window_exceeded"].includes(call.finish)).map((call) => call.agent);
+  // Mistakes in the words that the pilots really showed. They do not change the pass rule, and
+  // they do not replace a person: they show where to look first.
+  const words = (record.answer ?? "").replace(/\*\*/g, ""), near = (name, number) => new RegExp(`${name}[^.\\n]{0,70}\\b${number}\\b|\\b${number}\\b[^.\\n]{0,50}${name}`, "i").test(words);
+  const desk = calls.filter((call) => call.agent === "order_desk"), asks = desk.findIndex((call) => call.tools.some((item) => item.name === "partner_contact"));
+  record.wordProblems = [
+    !desk.slice(asks + 1).some((call) => call.tools.some((item) => item.name === "website_get_order")) && "did not read the order after the partners answered",
+    !/181,?226/.test(words) && "no total",
+    !(near("Safsaf", 156) && near("Blue Thimble", 144) && /\b200\b/.test(words)) && "does not say who makes how many",
+    !/approv/i.test(words) && "does not ask for approval",
+    words.split(/(?<=[.!?])\s|\n/).some((part) => /\b(hold|holds|holding|held|reserved?)\b/i.test(part) && !/nothing|not|n't|no pieces|until|after|before|once/i.test(part)) && "speaks of holding too early",
+    /corner loom[^.\n]*(could ?n.t|cannot|can.t|unable|not meet|not able|too)/i.test(words) && "invents a reason for the standby workshop",
+    !record.partnerQuestionsRight && "partners were asked something else",
+    record.contactReportHasPrices && "partner_contact repeated prices",
+  ].filter(Boolean);
   record.quotesRight = Object.entries(EXPECTED).every(([id, [canMake, pricePerPiece]]) => record.partners?.[id]?.answer === "offered" && record.partners[id].canMake === canMake && record.partners[id].pricePerPiece === pricePerPiece) && record.offerTotal === TOTAL;
   record.inTime = record.activeMs <= LIMIT && !record.turnError && !record.stopped;
   record.passed = record.quotesRight && record.inTime;
@@ -232,13 +249,13 @@ const save = () => {
   const lines = [DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI ${PILOT ? "PILOT, not counted" : "runs"}: ${MODEL}, ${CHOICE}`, "",
     `Runs: ${runs.length} of ${RUNS}. Passed: ${passed}. ${DRY ? "No result, because this is a dry run." : complete ? `Result: **${passed >= 0.9 * RUNS ? "PASS" : "FAIL"}** (at least nine of ten must pass).` : PILOT ? "A pilot has no result." : "Not finished, so there is no result yet."}`, "",
     "| Run | Passed | Quotes right | Active seconds | On cards | AI calls | Input tokens | Output tokens | Estimated cost | To review |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...runs.map((run) => `| ${run.run} | ${run.passed ? "Yes" : "**No**"} | ${run.quotesRight ? "Yes" : "**No**"} | ${run.activeMs ? seconds(run.activeMs) : "?"} | ${run.onCardsMs === undefined ? "?" : seconds(run.onCardsMs)} | ${run.calls.length} | ${run.usageComplete ? run.inputTokens : `${run.inputTokens} (incomplete)`} | ${run.outputTokens} | ${usd(run.costUsd)} | ${[run.stopped && "stopped", run.turnError && "chat error", run.amountsNotOnPage?.length && `amounts not on the page: EGP ${run.amountsNotOnPage.join(", ")}`, run.numbersNotOnPage?.length && `numbers not on the page: ${run.numbersNotOnPage.join(", ")}`, run.wordsToReview?.length && `words: ${[...new Set(run.wordsToReview)].join(", ")}`, run.unwantedDialogs?.length && "unwanted dialog", run.orderStillAsStarted === false && "order changed", run.partnerQuestionsRight === false && "a partner was asked something else (US-06.2)", run.contactReportHasPrices && "partner_contact repeated prices (US-06.3)", run.cutShort?.length && `answer cut short: ${run.cutShort.join(", ")}`].filter(Boolean).join("; ") || "nothing found"} |`), "",
+    ...runs.map((run) => `| ${run.run} | ${run.passed ? "Yes" : "**No**"} | ${run.quotesRight ? "Yes" : "**No**"} | ${run.activeMs ? seconds(run.activeMs) : "?"} | ${run.onCardsMs === undefined ? "?" : seconds(run.onCardsMs)} | ${run.calls.length} | ${run.usageComplete ? run.inputTokens : `${run.inputTokens} (incomplete)`} | ${run.outputTokens} | ${usd(run.costUsd)} | ${[run.stopped && "stopped", run.turnError && "chat error", run.amountsNotOnPage?.length && `amounts not on the page: EGP ${run.amountsNotOnPage.join(", ")}`, run.numbersNotOnPage?.length && `numbers not on the page: ${run.numbersNotOnPage.join(", ")}`, run.wordsToReview?.length && `words: ${[...new Set(run.wordsToReview)].join(", ")}`, run.unwantedDialogs?.length && "unwanted dialog", run.orderStillAsStarted === false && "order changed", run.wordProblems?.length && `words: ${run.wordProblems.join(", ")}`, run.cutShort?.length && `answer cut short: ${run.cutShort.join(", ")}`].filter(Boolean).join("; ") || "nothing found"} |`), "",
     `Cached input tokens reported: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.cacheReadTokens ?? 0) + (call.cacheWriteTokens ?? 0), 0), 0)}. We do not ask for caching. Tokens of hidden thinking, already in the output: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.thinkingTokens ?? 0), 0), 0)}.`, "",
     `Exact model names that the provider returned: ${[...new Set(runs.flatMap((run) => run.models))].join(", ") || "none"}.`, "",
     ...(FREE && runs.length ? [`Free amount used: about ${Math.max(...runs.map((run) => run.neurons))} of ${FREE.perDay} neurons for the largest run. So about ${Math.floor(FREE.perDay / Math.max(1, ...runs.map((run) => run.neurons)))} complete workflows a day are free. The cost column shows list prices. On Cloudflare's free plan, nothing is billed.`, ""] : []),
     ...(DRY || PILOT || !costs.length ? [] : ["## AI cost of complete workflows", "", "Only **Ask our partners** uses the AI in the main story. Approval, holds and withdrawal do not. Extra chat messages cost more. Hosting is not included.", "", "| Workflows | At the mean cost | At the highest cost seen, plus 50% |", "| --- | --- | --- |", ...[25, 50, 100].map((count) => `| ${count} | $${(count * mean).toFixed(2)} | $${(count * most * 1.5).toFixed(2)} |`), ""]),
     "**A person must read every answer** in `results.json` for wrong, missing or misleading words. The checks above find only some of them."];
-  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: COMPARE ? "odd runs: default, even runs: off" : NO_THINKING || provider.extra?.chat_template_kwargs ? "off" : "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
   writeFileSync(join(folder, "summary.md"), `${lines.join("\n")}\n`);
 };
 // ---- short questions, each in a new browser profile ----
@@ -302,12 +319,15 @@ if (QUESTIONS) {
   }
 }
 for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
+  if (COMPARE) provider.extra = number % 2 ? {} : { chat_template_kwargs: { enable_thinking: false } };
   const run = await trial(number);
   // A run that the cost limit or a refused key ended says nothing about the model.
   if (fatal) { console.log(`Run ${number} is not counted.`); break; }
   runs.push(run);
   save();
   console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
+  if (COMPARE) run.thinking = number % 2 ? "default" : "off";
+  if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
 }
 if (fatal) console.log(`Stopped: ${fatal}`);
 if (KEY && existsSync(join(folder, "results.json")) && readFileSync(join(folder, "results.json"), "utf8").includes(KEY)) stop("The results contain the key. Delete them.");
