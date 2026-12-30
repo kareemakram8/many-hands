@@ -1,0 +1,57 @@
+# Tests the published sites in real browsers on GitHub's computers. Free for a public
+# repository. It uses a scripted AI inside its own browser: no key, no cost, and it changes
+# nothing on the sites. It runs when somebody starts it, or when this file changes.
+name: Public tests
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/public-tests.yml"]
+permissions:
+  contents: read
+concurrency: public-tests
+env:
+  NODE_NO_WARNINGS: "1"
+  KIT_COMMIT: b747a436d67a61ba09849e582977e732480575fd
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Published files", os: ubuntu-latest, run: "node deploy/check-hosting.mjs" }
+          - { name: "The full story in Chrome", os: ubuntu-latest, run: "node tests/story.mjs kit node_modules shots --published --slow", chrome: true }
+          - { name: "Seven steps in Chrome", os: ubuntu-latest, run: "node tests/browser-support.mjs kit node_modules --browser=chromium --published", chrome: true }
+          - { name: "Seven steps in Firefox", os: ubuntu-latest, run: "node tests/browser-support.mjs kit node_modules --browser=firefox --published", install: firefox }
+          - { name: "Seven steps in WebKit (close to Safari, but not Safari)", os: macos-latest, run: "node tests/browser-support.mjs kit node_modules --browser=webkit --published", install: webkit }
+          - { name: "The contest kit's own check", os: ubuntu-latest, run: "for host in three-needles-cooperative safsaf-stitch-house blue-thimble-uniforms corner-loom-workshop; do node kit/conformance/check_site.mjs https://$host.pages.dev/ --scripted-only || failed=1; done; test -z \"$failed\"", chrome: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: cognizant-ai-labs/agentic-web
+          ref: ${{ env.KIT_COMMIT }}
+          path: kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - if: matrix.install
+        run: npx playwright install --with-deps ${{ matrix.install }}
+      - if: matrix.chrome
+        run: google-chrome --version
+      - name: Build the same files as the published ones
+        run: node build.mjs kit --live > /dev/null
+      - name: Test
+        shell: bash
+        run: ${{ matrix.run }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ strategy.job-index }}
+          path: |
+            shots/
+            browser-results/
+          if-no-files-found: ignore

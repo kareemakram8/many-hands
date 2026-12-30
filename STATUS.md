@@ -18,8 +18,8 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | B-06a | The judges' service, with GLM or Claude | Done | Local: 32 of 32. Rehearsed in the browser | | B-06b |
 | B-06b | Publish the service | Blocked | None | B-03c, the owner's approval | B-08 |
 | B-07a | Prepare four sites for Cloudflare Pages | Done | Rehearsed: 37 of 37 hosting checks | | B-07b |
-| B-07b | Publish four sites | Blocked | None | A Cloudflare account and approval | B-08 |
-| B-08 | Test the published sites | Blocked | Tests ready | B-06b, B-07b | B-10 |
+| B-07b | Publish four sites | Done | Published December 30, 2026, from `ae157c8`: 29 of 29 hosting checks | | B-08 |
+| B-08 | Test the published sites | In progress | Started with a scripted AI on GitHub (`Public tests`) | B-06b, for the part with the hosted AI | B-10 |
 | B-09 | Safari and Firefox | Blocked | Not run. Chrome: 7 of 7 steps, local | B-07b, real devices | |
 | B-10 | A person who has never seen it | Blocked | None | B-08 | B-13b |
 | B-13a | Draft of the entry | Done | Draft only | | B-13b |
