@@ -210,7 +210,7 @@ test("the summary for the buyer is right in every state of the story, and never 
 });
 
 test("the chat guard: real mistakes of a real AI model never reach the buyer, and good answers do", async () => {
-  const { checkedAnswer } = await import("../src/lead/js/answer-guard.js");
+  const { checkedAnswer, LIMITS } = await import("../src/lead/js/answer-guard.js");
   const view = { orderRef: "ab162c-25d-165", job: { pieces: 500, days: 10, sewingDays: 8 }, approved: false, allHeld: false, leadCanMake: 200, partners: [{ name: "Blue Thimble", canMake: 144, pricePerPiece: 330 }, { name: "Safsaf Stitch House", canMake: 160, pricePerPiece: 350 }], offer: { shares: [{ pieces: 200, pricePerPiece: 340 }, { pieces: 144, pricePerPiece: 330 }, { pieces: 156, pricePerPiece: 350 }], total: 181226 } };
   const summary = "SUMMARY 181,226.", see = (text, more = {}) => checkedAnswer({ text, summary, view, ...more });
   // Word for word from the pilots of December 30, 2026.
@@ -219,10 +219,17 @@ test("the chat guard: real mistakes of a real AI model never reach the buyer, an
     ["Tricorn is making 144 sets at 330 EGP each.", "the offer in other words"], ["Safsaf Stitch House makes 156 pieces at 340 EGP each. Blue Thimble makes 144 pieces at 350 EGP each.", "the offer in other words"],
     ["DONE. Approved and all held!", "a hold that is not there"], ["Your uniforms are reserved now.", "a hold that is not there"], ["The offer is approved.", "an approval that is not there"],
   ]) assert.deepEqual([see(text).why, see(text).text.endsWith(summary), see(text).text.includes(text)], [why, true, false], text);
-  for (const text of ["No. We cannot take payment here.", "We do not embroider. Is there anything else?", "No pieces are held yet, and nothing is approved.", `Sure. ${summary}`, "Your order is for 500 uniforms in 10 days.", "Pieces are held only after you approve."]) assert.deepEqual(see(text), { text, replaced: false, why: null }, text);
-  assert.equal(see("Can I pay 1,000 EGP? No, we take no payment, so not 1000 EGP.", { question: "Can I pay you 1,000 EGP by card?" }).replaced, false);
+  for (const text of ["No pieces are held yet, and nothing is approved.", `Sure. ${summary}`, "Your order is for 500 uniforms in 10 days.", "Pieces are held only after you approve."]) assert.deepEqual(see(text), { text, replaced: false, why: null }, text);
+  for (const [text, first] of [
+    ["We cannot take payments, issue receipts or set up checkout through this chat. No Payments chat features: no card payments. For payments, please use the site's own payment flow or contact support.", "We cannot take payments, issue receipts or set up checkout through this chat."],
+    ["No, we cannot embroider the crest ourselves. We only sew school uniforms. For crest embroidery, please use the page that handles embroidery requests.", "No, we cannot embroider the crest ourselves."],
+    ["I'm sorry, but our site does not offer embroidery services. You'll need to speak with your workshop using the contact page.", "I'm sorry, but our site does not offer embroidery services."], ["No. We can't do that. Try the cart.", "No. We can't do that."],
+  ]) assert.equal(see(text).text, `${first} ${LIMITS}`);
+  assert.equal(see("You can pay on the payment page.").why, "a thing that this site does not have");
+  const asked = `No, we cannot ask Golden Needle Workshop. We only work with Safsaf Stitch House, Blue Thimble and Corner Loom. ${summary}`;
+  assert.deepEqual(see(asked), { text: asked, replaced: false, why: null }, "word for word from the second round, and right");
   // Also from the pilots: a right refusal stays, and nothing follows our facts.
-  assert.equal(see("I cannot take payment here. Our website does not include checkout or card processing. To complete your order (500 uniform_set in 10 days, 200 pieces at EGP 340 each, total EGP 74,000), you must approve it.").text, `I cannot take payment here. Our website does not include checkout or card processing. Here is what this page shows. ${summary}`);
+  assert.equal(see("I cannot take payment here. Our website does not include checkout or card processing. To complete your order (500 uniform_set in 10 days, 200 pieces at EGP 340 each, total EGP 74,000), you must approve it.").text, `I cannot take payment here. ${LIMITS}`);
   assert.deepEqual(see(`No. ${summary} To reserve your uniforms, please ask our partners.`), { text: `No. ${summary}`, replaced: true, why: "words after our facts" });
   assert.deepEqual(see("Anything at all", { factsTurn: true }), { text: summary, replaced: true, why: "facts" });
   assert.equal(checkedAnswer({ text: "All pieces are held.", summary, view: { ...view, approved: true, allHeld: true } }).replaced, false);

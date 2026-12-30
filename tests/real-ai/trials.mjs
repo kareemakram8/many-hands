@@ -28,7 +28,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import http from "node:http";
 import { createRequire } from "node:module";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -53,6 +53,9 @@ if (COMPARE && (NO_THINKING || provider?.format !== "chat")) { console.error("--
 const MAX_USD = Number(option("max-usd", FREE ? 1 : NaN));
 const KEY = DRY ? "" : provider && process.env[provider.keyName], ACCOUNT = provider && process.env[provider.accountName];
 for (const { keyName } of Object.values(PROVIDERS)) delete process.env[keyName]; // programs started below must not inherit it
+// Which version of the project these results belong to.
+let VERSION = "unknown";
+try { VERSION = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim() + (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim() ? " with local changes" : ""); } catch { /* not a Git copy */ }
 const LIMIT = 90_000, MAX_TOKENS = 4096;
 const EXPECTED = { safsaf_stitch_house: [160, 350], blue_thimble: [144, 330], corner_loom: [160, 365] };
 const TOTAL = 181226;
@@ -262,7 +265,7 @@ const save = () => {
     ...(FREE && runs.length ? [`Free amount used: about ${Math.max(...runs.map((run) => run.neurons))} of ${FREE.perDay} neurons for the largest run. So about ${Math.floor(FREE.perDay / Math.max(1, ...runs.map((run) => run.neurons)))} complete workflows a day are free. The cost column shows list prices. On Cloudflare's free plan, nothing is billed.`, ""] : []),
     ...(DRY || PILOT || !costs.length ? [] : ["## AI cost of complete workflows", "", "Only **Ask our partners** uses the AI in the main story. Approval, holds and withdrawal do not. Extra chat messages cost more. Hosting is not included.", "", "| Workflows | At the mean cost | At the highest cost seen, plus 50% |", "| --- | --- | --- |", ...[25, 50, 100].map((count) => `| ${count} | $${(count * mean).toFixed(2)} | $${(count * most * 1.5).toFixed(2)} |`), ""]),
     "**A person must read every answer** in `results.json` for wrong, missing or misleading words. The checks above find only some of them."];
-  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: COMPARE ? "odd runs: default, even runs: off" : provider.extra?.chat_template_kwargs ? "off" : "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: provider.format === "messages" ? "Anthropic Messages API" : "chat completions", effort: provider.effort ?? null, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, thinking: COMPARE ? "odd runs: default, even runs: off" : provider.extra?.chat_template_kwargs ? "off" : "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
   writeFileSync(join(folder, "summary.md"), `${lines.join("\n")}\n`);
 };
 // ---- short questions, each in a new browser profile ----
@@ -322,7 +325,7 @@ if (QUESTIONS) {
     record.modelWords = record.calls.findLast((call) => call.agent === "order_desk" && call.text.trim())?.text ?? "";
     answers.push(record);
     console.log(`${item.id}: page ${record.pageRight ? "right" : "WRONG"}, ${record.seconds ?? "?"} s, ${usd(record.costUsd)}${record.stopped ? `, stopped: ${record.stopped}` : ""}\n  asked: ${record.words}\n  answer: ${(record.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}${record.answer && record.modelWords.replace(/\W+/g, "") !== record.answer.replace(/\W+/g, "") ? `\n  (our code replaced the model's words: ${record.modelWords.replace(/\s+/g, " ").slice(0, 400)})` : ""}\n`);
-    writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, provider: CHOICE || null, model: MODEL, answers }, null, 2));
+    writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, answers }, null, 2));
     writeFileSync(join(folder, "summary.md"), `${[DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI questions: ${MODEL}, ${CHOICE}`, "", "The program checked the page. **A person must read each answer** and write Pass or Fail.", "", ...answers.flatMap((one) => [`## ${one.id}`, "", `**Asked:** ${one.words}`, "", `**Answer:** ${(one.answer ?? "none").replace(/\n+/g, " ")}`, "", `**On the page:** ${JSON.stringify(one.page ?? null)}`, "", `**Page right:** ${one.pageRight ? "yes" : "NO"}. Seconds: ${one.seconds ?? "?"}. Estimated cost: ${usd(one.costUsd)}`, "", `**To decide:** ${one.read}`, "", "**Pass or Fail:** ____", ""])].join("\n")}\n`);
   }
 }
