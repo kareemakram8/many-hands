@@ -45,6 +45,15 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Google Chr
 
 `story.mjs` is the full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits. `browser.mjs` tries many wrong and repeated messages on one partner link, and uses the two-site build. `key-isolation.mjs` contacts all three partners with an invented key, and shows that no partner receives it. Run the browser tests one at a time, then build all four sites again.
 
+### Runs with a real AI model
+
+These cost money. The key comes only from your terminal, and stays in a small gateway inside the test program. The browser and the four sites never receive it.
+
+    node build.mjs KIT
+    ANTHROPIC_API_KEY=... node tests/real-ai/trials.mjs KIT node_modules --max-usd=5
+
+It runs ten new browser profiles with Claude Sonnet 5.6 and stops near the cost limit. At least nine runs must give three right quotes within 90 seconds, not counting consent cards. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a key. A dry run says nothing about a real AI model.
+
 ## Where things are
 
 - `src/lead`: Three Needles. `js/lead-order.js` holds every rule about quotes, approval and holds. `js/planner.js` splits the order. `js/journey.js` works out the progress line.
