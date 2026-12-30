@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { cpSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { startModel } from "./mock-model.mjs";
+import { chromeIsReady } from "./stage.mjs";
 const [kit, tools] = process.argv.slice(2);
 const { chromium } = createRequire(`${tools}/`)("playwright");
 const LEAD = "http://127.0.0.1:8080", BLUE = "http://localhost:8082", EVIL = "http://localhost:8090";
@@ -30,6 +31,7 @@ const chrome = spawn("/usr/bin/google-chrome", ["--headless=new", "--no-sandbox"
 children.push(chrome);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await wait(3500);
+await chromeIsReady(9444);
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9444");
 const context = browser.contexts()[0];
 let failed = 0;

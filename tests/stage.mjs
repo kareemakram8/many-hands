@@ -16,6 +16,14 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 // Google Chrome's usual places on Linux, Windows and macOS. CHROME names another one.
 const { env } = process;
 export const CHROME = env.CHROME ?? ["/usr/bin/google-chrome", ...[env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA].filter(Boolean).map((base) => join(base, "Google/Chrome/Application/chrome.exe")), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((path) => existsSync(path)) ?? "/usr/bin/google-chrome";
+// Chrome starts in about a second here, and in much more on a busy computer. Ask it.
+export async function chromeIsReady(port, ms = 60000) {
+  for (const end = Date.now() + ms; ;) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/json/version`)).ok) return; } catch { /* not yet */ }
+    if (Date.now() > end) throw new Error(`Chrome did not start in ${ms / 1000} seconds.`);
+    await new Promise((done) => setTimeout(done, 200));
+  }
+}
 export const option = (name) => { const item = process.argv.find((word) => word === `--${name}` || word.startsWith(`--${name}=`)); return item === undefined ? null : item.slice(name.length + 3) || true; };
 const words = process.argv.slice(2).filter((item) => !item.startsWith("--"));
 
@@ -51,6 +59,7 @@ export async function openStage({ debugPort }) {
   // Started plainly: Playwright's own launch switches off the storage separation we depend on.
   children.push(spawn(CHROME, ["--headless=new", "--no-sandbox", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${join(work, "profile")}`, ...(process.env.CHROME_EXTRA?.split(";") ?? []), "about:blank"], { stdio: "ignore" }));
   await wait(3500);
+  await chromeIsReady(debugPort);
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
   const context = browser.contexts()[0];
   const score = { passed: 0, failed: 0 };

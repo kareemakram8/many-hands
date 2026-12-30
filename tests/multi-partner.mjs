@@ -23,6 +23,7 @@ children.push(spawn("/usr/bin/google-chrome", ["--headless=new", "--no-sandbox",
 process.on("exit", () => { for (const child of children) child.kill(); });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await wait(3500);
+await chromeIsReady(9445);
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9445");
 const context = browser.contexts()[0];
 let failed = 0;

@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startModel } from "./mock-model.mjs";
-import { CHROME, addresses, fromServer, replaceFile, scriptAI } from "./stage.mjs";
+import { CHROME, addresses, fromServer, replaceFile, scriptAI, chromeIsReady } from "./stage.mjs";
 const slow = process.argv.includes("--slow");
 const [kit, tools, shots = join(tmpdir(), "story-shots")] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const need = createRequire(`${tools}/`);
@@ -34,6 +34,7 @@ const model = startModel(9000);
 children.push(spawn(CHROME, ["--headless=new", "--no-sandbox", "--remote-debugging-port=9446", `--user-data-dir=${work}/profile`, ...(process.env.CHROME_EXTRA?.split(";") ?? []), "about:blank"], { stdio: "ignore" }));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await wait(3500);
+await chromeIsReady(9446);
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9446");
 const context = browser.contexts()[0];
 let failed = 0, passed = 0;
