@@ -25,6 +25,8 @@
 // of the button, with no second try, gives
 //   1. three quotes that the page accepted, with each workshop's right pieces and price, and
 //   2. a finished answer within 90 seconds, not counting the time on consent cards.
+// If the agents contact nobody, the page itself may start them one more time inside the same
+// press. The time still counts from the press, and the result says "started twice".
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -228,6 +230,7 @@ async function trial(number) {
   // they do not replace a person: they show where to look first.
   const words = (record.answer ?? "").replace(/\*\*/g, ""), near = (name, number) => new RegExp(`${name}[^.\\n]{0,70}\\b${number}\\b|\\b${number}\\b[^.\\n]{0,50}${name}`, "i").test(words);
   const desk = calls.filter((call) => call.agent === "order_desk"), asks = desk.findIndex((call) => call.tools.some((item) => item.name === "partner_contact"));
+  record.startedTwice = desk.filter((call) => call.question?.startsWith("Please ask your partner workshops") && call.inputTokens !== null).length > 1 && !desk[0]?.tools.length;
   record.wordProblems = [
     !desk.slice(asks + 1).some((call) => call.tools.some((item) => item.name === "website_get_order")) && "did not read the order after the partners answered",
     !/181,?226/.test(words) && "no total",
@@ -259,7 +262,7 @@ const save = () => {
   const lines = [DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI ${PILOT ? "PILOT, not counted" : "runs"}: ${MODEL}, ${CHOICE}`, "",
     `Runs: ${runs.length} of ${RUNS}. Passed: ${passed}. ${DRY ? "No result, because this is a dry run." : complete ? `Result: **${passed >= 0.9 * RUNS ? "PASS" : "FAIL"}** (at least nine of ten must pass).` : PILOT ? "A pilot has no result." : "Not finished, so there is no result yet."}`, "",
     "| Run | Passed | Quotes right | Active seconds | On cards | AI calls | Input tokens | Output tokens | Estimated cost | To review |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...runs.map((run) => `| ${run.run} | ${run.passed ? "Yes" : "**No**"} | ${run.quotesRight ? "Yes" : "**No**"} | ${run.activeMs ? seconds(run.activeMs) : "?"} | ${run.onCardsMs === undefined ? "?" : seconds(run.onCardsMs)} | ${run.calls.length} | ${run.usageComplete ? run.inputTokens : `${run.inputTokens} (incomplete)`} | ${run.outputTokens} | ${usd(run.costUsd)} | ${[run.stopped && "stopped", run.turnError && "chat error", run.amountsNotOnPage?.length && `amounts not on the page: EGP ${run.amountsNotOnPage.join(", ")}`, run.numbersNotOnPage?.length && `numbers not on the page: ${run.numbersNotOnPage.join(", ")}`, run.wordsToReview?.length && `words: ${[...new Set(run.wordsToReview)].join(", ")}`, run.unwantedDialogs?.length && "unwanted dialog", run.orderStillAsStarted === false && "order changed", run.wordProblems?.length && `words: ${run.wordProblems.join(", ")}`, run.cutShort?.length && `answer cut short: ${run.cutShort.join(", ")}`].filter(Boolean).join("; ") || "nothing found"} |`), "",
+    ...runs.map((run) => `| ${run.run} | ${run.passed ? "Yes" : "**No**"} | ${run.quotesRight ? "Yes" : "**No**"} | ${run.activeMs ? seconds(run.activeMs) : "?"} | ${run.onCardsMs === undefined ? "?" : seconds(run.onCardsMs)} | ${run.calls.length} | ${run.usageComplete ? run.inputTokens : `${run.inputTokens} (incomplete)`} | ${run.outputTokens} | ${usd(run.costUsd)} | ${[run.stopped && "stopped", run.turnError && "chat error", run.amountsNotOnPage?.length && `amounts not on the page: EGP ${run.amountsNotOnPage.join(", ")}`, run.numbersNotOnPage?.length && `numbers not on the page: ${run.numbersNotOnPage.join(", ")}`, run.wordsToReview?.length && `words: ${[...new Set(run.wordsToReview)].join(", ")}`, run.unwantedDialogs?.length && "unwanted dialog", run.orderStillAsStarted === false && "order changed", run.startedTwice && "started twice: nobody was contacted at first", run.wordProblems?.length && `words: ${run.wordProblems.join(", ")}`, run.cutShort?.length && `answer cut short: ${run.cutShort.join(", ")}`].filter(Boolean).join("; ") || "nothing found"} |`), "",
     `Cached input tokens reported: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.cacheReadTokens ?? 0) + (call.cacheWriteTokens ?? 0), 0), 0)}. We do not ask for caching. Tokens of hidden thinking, already in the output: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.thinkingTokens ?? 0), 0), 0)}.`, "",
     `Exact model names that the provider returned: ${[...new Set(runs.flatMap((run) => run.models))].join(", ") || "none"}.`, "",
     ...(FREE && runs.length ? [`Free amount used: about ${Math.max(...runs.map((run) => run.neurons))} of ${FREE.perDay} neurons for the largest run. So about ${Math.floor(FREE.perDay / Math.max(1, ...runs.map((run) => run.neurons)))} complete workflows a day are free. The cost column shows list prices. On Cloudflare's free plan, nothing is billed.`, ""] : []),
@@ -336,7 +339,7 @@ for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   if (fatal) { console.log(`Run ${number} is not counted.`); break; }
   runs.push(run);
   save();
-  console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
+  console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.startedTwice ? ", started twice" : ""}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
   if (COMPARE) run.thinking = number % 2 ? "default" : "off";
   if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  model's own words shown: ${run.modelWordsKept ? "yes" : "no, our code wrote the facts"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
 }

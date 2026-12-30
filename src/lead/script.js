@@ -3,6 +3,7 @@ import { CONFIG, LEAD, PARTNERS } from "./js/partners.js";
 import { quote } from "./js/workshop.js";
 import { money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
+import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -94,7 +95,7 @@ class LeadPage {
       this.render();
       return $("#agent-app").scrollIntoView({ block: "nearest" });
     }
-    box.value = `Please ask your partner workshops for quotes: ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`;
+    box.value = `${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`;
     box.dispatchEvent(new Event("input", { bubbles: true }));
     sendButton.click();
   }

@@ -13,6 +13,8 @@ const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => w
 
 const parts = (text) => text.split(/(?<=[.!?])\s+|\n+/).map((part) => part.trim()).filter(Boolean);
 const REFUSAL = /\b(cannot|can.?t|do(es)? not|don.?t|doesn.?t|unable|not able)\b/i;
+// The words that the button "Ask our partners" writes in the chat.
+export const ASK_WORDS = "Please ask your partner workshops for quotes:";
 export const LIMITS = "This site does not take payment, deliver or embroider. In this chat I can change your order, ask our partners for quotes and explain the offer.";
 const NOT_HERE = /\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // The first sentence, if it is a plain no without any number or promise.
@@ -21,10 +23,14 @@ function refusalOf(text) {
   return REFUSAL.test(whole) && whole.length < 220 && !numbers(whole).length && !claims(whole, /\b(held|reserved|booked|approved)\b/i) ? whole : "";
 }
 
-export function checkedAnswer({ text: given, summary, view, question = "", factsTurn = false }) {
+export function checkedAnswer({ text: given, summary, view, question = "", factsTurn = false, contacted = false, names = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const text = given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
-  if (factsTurn) return { text: summary, replaced: given.trim() !== summary, why: "facts" };
+  const button = question.startsWith(ASK_WORDS);
+  if (button && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
+  // The buyer may have named another workshop. This is true for every request in the chat.
+  if (contacted && !button) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };
+  if (factsTurn || contacted) return { text: summary, replaced: given.trim() !== summary, why: "facts" };
   // Not the codes and times in the order: their digits are no facts.
   const facts = JSON.stringify(view, (key, value) => (["orderRef", "holdRef", "at", "page", "nonce", "replaces"].includes(key) ? undefined : value));
   const known = new Set([...numbers(facts), ...numbers(summary), ...numbers(question)]);

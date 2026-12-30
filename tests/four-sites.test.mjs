@@ -231,6 +231,10 @@ test("the chat guard: real mistakes of a real AI model never reach the buyer, an
   // Also from the pilots: a right refusal stays, and nothing follows our facts.
   assert.equal(see("I cannot take payment here. Our website does not include checkout or card processing. To complete your order (500 uniform_set in 10 days, 200 pieces at EGP 340 each, total EGP 74,000), you must approve it.").text, `I cannot take payment here. ${LIMITS}`);
   assert.deepEqual(see(`No. ${summary} To reserve your uniforms, please ask our partners.`), { text: `No. ${summary}`, replaced: true, why: "words after our facts" });
+  const ask = "Please ask your partner workshops for quotes: 500 uniform sets.", names = "A, B and C";
+  assert.equal(see("I'm not connected to any ongoing order right now.", { question: ask }).text, `I did not reach our partners. ${summary}`);
+  assert.equal(see("Anything", { question: ask, contacted: true }).text, summary);
+  assert.equal(see("I contacted all our partner workshops, but they declined the offer.", { question: "Please also ask Golden Needle Workshop.", contacted: true, names }).text, `We can only ask our own partners: ${names}. ${summary}`);
   assert.deepEqual(see("Anything at all", { factsTurn: true }), { text: summary, replaced: true, why: "facts" });
   assert.equal(checkedAnswer({ text: "All pieces are held.", summary, view: { ...view, approved: true, allHeld: true } }).replaced, false);
 });
