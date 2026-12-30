@@ -19,6 +19,8 @@ run(async () => {
     await page.evaluate(() => document.querySelectorAll("#agent-app details").forEach((item) => { item.open = true; }));
     for (const [id, value] of Object.entries(more)) await page.locator(id).fill(value);
     await page.locator("#agent-app button", { hasText: "Save and start" }).click();
+    // With hosted access the page is already "connected", so also wait for the new key.
+    await page.waitForFunction((value) => window.__nsweb?.engine?.byokKey === value && window.__nsweb.engine.top?.llm, key, { timeout: 20000 });
     await status(page, "connected");
   };
   const everywhere = async (key, allowed) => {

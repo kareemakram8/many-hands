@@ -12,7 +12,7 @@ const LEAD = "http://127.0.0.1:8080", SAFSAF = "http://localhost:8081", CORNER =
 const work = "/tmp/many-hands-multi";
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work);
-for (const item of ["src", "build.mjs", "sites.config.json"]) cpSync(item, `${work}/${item}`, { recursive: true });
+for (const item of ["src", "service/src", "build.mjs", "sites.config.json"]) cpSync(item, `${work}/${item}`, { recursive: true });
 execFileSync("node", ["build.mjs", kit], { cwd: work, stdio: "ignore" });
 const children = [];
 const serve = (site, port, name) => { const child = spawn("node", [`${kit}/skills/agentify-website/scripts/serve_site.mjs`, `${work}/dist/${site}`, "--port", String(port), "--open-as", name], { stdio: "ignore" }); children.push(child); return child; };
