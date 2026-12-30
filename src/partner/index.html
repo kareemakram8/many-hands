@@ -1,19 +1,35 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{name}}</title><meta name="description" content="{{about}}"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css">
+<title>{{name}}: school uniforms</title><meta name="description" content="{{about}}"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css">
 <script type="module" src="script.js"></script><script type="module" src="site.js"></script></head>
 <body>
 <header class="top"><p class="brand">{{name}}</p><a href="#assistant">Ask our assistant</a></header>
 <main>
-  <section class="intro"><h1>{{tagline}}</h1><p>{{about}}</p><p class="rule">{{rule}}</p></section>
+  <section class="intro"><h1>{{tagline}}</h1><p>{{about}}</p>
+    <p class="demo">This invented workshop is a partner in the <b>Many Hands</b> demo. <a href="{{leadPage}}">{{leadName}}</a> asks it for help when an order is too big. This site decides what it offers, and keeps its own records.</p></section>
+  <section aria-labelledby="capacity-title"><h2 id="capacity-title">Eight sewing days at {{name}}</h2>
+    <div id="capacity" class="tape" role="img"></div><p id="capacity-text"></p></section>
   <div class="columns">
-    <section><h2>School uniform sets</h2><p class="big" id="price"></p><p>We sew {{perDay}} pieces a day and take up to {{freePieces}} at once.</p>
-      <h2>Demo holds in this browser</h2><p id="no-holds">None yet.</p><ul id="holds"></ul><button id="clear" class="plain">Clear demo holds</button></section>
-    <section><h2>Check an order</h2>
+    <section><h2>What we sew</h2>
+      <dl class="facts"><div><dt>Price for one set</dt><dd id="price"></dd></div><div><dt>Our pace</dt><dd>{{perDay}} pieces a day</dd></div><div><dt>Most at once</dt><dd>{{freePieces}} pieces</dd></div><div><dt>Smallest order</dt><dd>{{minimum}} pieces</dd></div></dl>
+      <p>{{spec}} ({{specVersion}}).</p>
+      <p class="rule">{{rule}}</p>
+      <h3>We say no to</h3><ul><li>fewer than {{minimum}} pieces</li><li>any other garment or specification</li><li>more pieces than we can sew in the time</li><li>a hold at a price that is not ours</li></ul></section>
+    <section><h2>Check an order</h2><p>Our own rules answer here. This needs no AI key, and it holds nothing.</p>
       <form id="quote-form" class="quote"><label>Pieces <input id="pieces" type="number" min="1" value="100" required></label><label>Sewing days <input id="days" type="number" min="1" max="365" value="8" required></label><div class="buttons"><button>Check</button></div></form>
       <p id="answer" role="status"></p></section>
   </div>
+  <section aria-labelledby="holds-title"><h2 id="holds-title">Demo holds in this browser</h2>
+    <p>{{name}} keeps these records itself. They are demo records in this browser only: other people and devices cannot see them, and no real owner has agreed.</p>
+    <p id="no-holds">None yet. A hold starts from {{leadName}}'s page, after you approve an offer there.</p>
+    <div class="scroll"><table id="holds-table" hidden><thead><tr><th scope="col">Pieces</th><th scope="col">State</th><th scope="col">Order</th><th scope="col">Made for</th><th scope="col">Made at</th><th scope="col">Ends</th></tr></thead><tbody id="holds"></tbody></table></div>
+    <button id="clear" class="plain" type="button">Clear demo holds</button></section>
+  {{network}}
   {{assistant}}
 </main>
 <footer>{{name}} is an invented workshop. One team built this site and its partner sites for a demonstration. No real orders are taken.</footer>
+<dialog id="clear-dialog" aria-labelledby="clear-title"><h2 id="clear-title">Clear the demo holds?</h2>
+  <p>This deletes every demo hold that {{name}} keeps <b>in this browser</b>. It does not change the order on {{leadName}}'s page, which will find no hold when it checks again.</p>
+  <p>Your AI key stays. Other sites, browsers and devices are not affected.</p>
+  <div class="buttons"><button id="clear-yes" type="button">Clear holds</button><button id="clear-no" type="button" class="plain" autofocus>Keep them</button></div></dialog>
 </body></html>

@@ -1,0 +1,184 @@
+// The four built sites and the newer rules, without a browser. Build all four sites first:
+//   node build.mjs KIT && KIT=<path to agentic-web> node --test tests/four-sites.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { LeadOrder } from "../dist/three-needles/js/lead-order.js";
+import { journey, changes } from "../dist/three-needles/js/journey.js";
+import { PARTNERS, CONFIG } from "../dist/three-needles/js/partners.js";
+import { quote as ownQuote } from "../dist/three-needles/js/workshop.js";
+import { HoldStore } from "../dist/safsaf-stitch-house/js/hold-store.js";
+
+const FOLDERS = { three_needles: "three-needles", safsaf_stitch_house: "safsaf-stitch-house", blue_thimble: "blue-thimble", corner_loom: "corner-loom" };
+const quotes = Object.fromEntries(await Promise.all(PARTNERS.map(async (partner) => [partner.id, (await import(`../dist/${FOLDERS[partner.id]}/js/workshop.js`)).quote])));
+const memory = (start) => { const map = new Map(start ? [["many-hands-order-v1", start]] : []); return { map, getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) }; };
+let clock = 9_000_000, count = 0;
+const make = (storage = memory()) => new LeadOrder({ lead: { id: "three_needles" }, partners: PARTNERS, ownQuote, storage, now: () => clock, id: () => `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`, config: CONFIG });
+const answer = (order, id, change = {}) => { const args = order.askTerms(); return { origin: PARTNERS.find((partner) => partner.id === id).origin, name: "get_quote", args, status: "succeeded", ticket: order.ticket(), result: quotes[id](args), ...change }; };
+const askAll = (order) => { for (const partner of PARTNERS) order.acceptQuote(answer(order, partner.id)); return order; };
+const read = (id, file) => readFileSync(new URL(`../dist/${FOLDERS[id]}/${file}`, import.meta.url), "utf8");
+const files = (folder, skip = []) => readdirSync(folder, { withFileTypes: true }).flatMap((item) => skip.includes(item.name) ? [] : item.isDirectory() ? files(`${folder}/${item.name}`, skip) : [`${folder}/${item.name}`]);
+const root = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+const words = (order) => journey(order.view(), order.s.log).map((step) => `${step.name}:${step.state}`);
+
+test("four sites have their own address, agents, files and rules", () => {
+  const data = Object.fromEntries(Object.keys(FOLDERS).map((id) => [id, { manifest: JSON.parse(read(id, "agent-manifest.json")), network: JSON.parse(read(id, `${id}.network.json`)) }]));
+  const agents = (id) => data[id].network.tools.filter((tool) => tool.instructions).map((tool) => tool.name);
+  assert.deepEqual(agents("three_needles"), ["order_desk", "partner_contact"]);
+  for (const partner of PARTNERS) assert.deepEqual(agents(partner.id), [`${partner.id}_assistant`]);
+  for (const id of Object.keys(FOLDERS)) { assert.equal(data[id].manifest.networks[0].name, id); assert.ok(existsSync(`${root}/dist/${FOLDERS[id]}/js/workshop-data.js`)); }
+  assert.equal(new Set([...PARTNERS.map((partner) => partner.origin), "http://127.0.0.1:8080"]).size, 4);
+  assert.deepEqual([...data.three_needles.manifest.allowed_peers].sort(), PARTNERS.map((partner) => partner.origin).sort());
+  for (const partner of PARTNERS) assert.deepEqual(data[partner.id].manifest.allowed_peers, []);
+});
+test("each agent has only the tools it needs, and none can record a price, hold or withdrawal", () => {
+  const tools = (id) => Object.fromEntries(JSON.parse(read(id, `${id}.network.json`)).tools.map((tool) => [tool.name, tool.tools ?? []]));
+  assert.deepEqual(tools("three_needles").order_desk, ["website_get_order", "website_set_order", "website_approve_offer", "partner_contact"]);
+  assert.deepEqual(tools("three_needles").partner_contact, ["website_get_order", ...PARTNERS.map((partner) => `${partner.origin}/${partner.id}`)]);
+  for (const partner of PARTNERS) {
+    assert.deepEqual(tools(partner.id)[`${partner.id}_assistant`], ["website_get_workshop", "website_get_quote"]);
+    assert.deepEqual(JSON.parse(read(partner.id, "agent-manifest.json")).actions.agentTools, ["get_workshop", "get_quote"]);
+  }
+});
+test("the kit's runtime files are unchanged on every site", { skip: !process.env.KIT && "set KIT to the agentic-web folder" }, () => {
+  for (const folder of Object.values(FOLDERS)) execFileSync("diff", ["-r", `${process.env.KIT}/skills/agentify-website/runtime`, `${root}/dist/${folder}/runtime`]);
+});
+test("no secret in any source or published file", () => {
+  const secret = /sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|gsk_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY/;
+  const all = [...files(`${root}/dist`, ["runtime", "fonts"]), ...files(`${root}/src`, ["fonts"]), ...files(`${root}/tests`), `${root}/build.mjs`, `${root}/sites.config.json`, `${root}/README.md`].filter((file) => !file.endsWith("four-sites.test.mjs"));
+  assert.ok(all.length > 60);
+  for (const file of all) { assert.doesNotMatch(readFileSync(file, "utf8"), secret, file); assert.doesNotMatch(file, /\.env|\.pem$|\.key$/); }
+});
+test("no published text of ours promises more than the demo does", () => {
+  const banned = /the owner confirmed|owners? confirmed|reserved for you|guaranteed|order is ready|on schedule|independent businesses/i;
+  for (const file of files(`${root}/dist`, ["runtime", "fonts"])) assert.doesNotMatch(readFileSync(file, "utf8"), banned, file);
+  for (const id of Object.keys(FOLDERS)) assert.match(read(id, "index.html"), /invented/);
+});
+test("the network section names the site's real agents and actions", () => {
+  for (const id of Object.keys(FOLDERS)) {
+    const html = read(id, "index.html");
+    for (const tool of JSON.parse(read(id, `${id}.network.json`)).tools.filter((item) => item.instructions)) assert.ok(html.includes(`<code>${tool.name}</code>`), `${id} ${tool.name}`);
+    for (const name of JSON.parse(read(id, "agent-manifest.json")).actions.agentTools) assert.ok(html.includes(`<code>${name}</code>`), `${id} ${name}`);
+  }
+  const bridge = read("blue_thimble", "bridge/bridge-actions.js");
+  for (const name of ["hold_pieces", "check_hold", "owner_desk"]) assert.ok(bridge.includes(`name: "${name}"`) && read("blue_thimble", "index.html").includes(`<code>${name}</code>`));
+});
+test("each partner's own code gives the agreed quote, and refuses what it does not do", () => {
+  const args = { garment: "uniform_set", pieces: 500, sewingDays: 8, specVersion: "SPEC-1" };
+  for (const [id, canMake, minimumPieces, pricePerPiece] of [["safsaf_stitch_house", 160, 50, 350], ["blue_thimble", 144, 40, 330], ["corner_loom", 160, 30, 365]]) {
+    const result = quotes[id](args);
+    assert.deepEqual([result.canMake, result.minimumPieces, result.pricePerPiece], [canMake, minimumPieces, pricePerPiece]);
+    for (const change of [{ garment: "polo" }, { specVersion: "SPEC-2" }, { pieces: 1.5 }, { pieces: minimumPieces - 1 }, { sewingDays: 1 }]) assert.equal(quotes[id]({ ...args, ...change }).ok, false, `${id} ${JSON.stringify(change)}`);
+  }
+});
+test("a quote for another garment or specification, or with broken numbers, is not used", () => {
+  const order = make();
+  const good = answer(order, "blue_thimble");
+  for (const args of [{ garment: "polo" }, { specVersion: "SPEC-2" }]) assert.equal(order.acceptQuote({ ...good, args: { ...good.args, ...args } }).code, "wrong_terms");
+  for (const result of [{ garment: "polo" }, { specVersion: "SPEC-2" }, { sewingDays: 10 }, { askedFor: 144 }, { canMake: 1.5 }, { canMake: "144" }, { pricePerPiece: 0 }, { pricePerPiece: 330.5 }, { minimumPieces: 145 }]) assert.equal(order.acceptQuote({ ...good, result: { ...good.result, ...result } }).code, "bad_quote", JSON.stringify(result));
+  assert.equal(order.s.offer.missing, 300);
+  assert.ok(order.s.log.some((item) => item.event === "quote_not_used"));
+});
+test("a workshop that left cannot come back with a new quote", () => {
+  const order = askAll(make());
+  order.partnerLeft("blue_thimble");
+  const { version } = order.s.offer;
+  assert.equal(order.acceptQuote(answer(order, "blue_thimble")).code, "left");
+  assert.equal(order.s.offer.version, version);
+});
+test("a refused change leaves the order, quotes and approval as they were", () => {
+  const order = askAll(make());
+  order.approve(order.s.offer.version);
+  const before = JSON.stringify(order.s);
+  for (const job of [{ pieces: 0, days: 10 }, { pieces: 1.5, days: 10 }, { pieces: 500, days: 2 }, { pieces: 500, days: 9.5 }]) assert.equal(order.startOrder(job).ok, false);
+  assert.equal(JSON.stringify(order.s), before);
+  assert.equal(order.startOrder({ pieces: 400, days: 10 }).ok, true);
+  assert.notEqual(order.s.orderRef, JSON.parse(before).orderRef);
+  assert.deepEqual([order.s.approved, order.s.holds, order.s.partners.blue_thimble.answer], [null, {}, "not_asked"]);
+});
+test("unknown is saved before a partner's window can open", () => {
+  const storage = memory();
+  const order = askAll(make(storage));
+  order.approve(order.s.offer.version);
+  order.beginRequest("blue_thimble", "hold");
+  assert.equal(JSON.parse(storage.getItem("many-hands-order-v1")).holds.blue_thimble.status, "unknown");
+});
+test("a blocked window is recorded as nothing asked, not as unknown", () => {
+  const order = askAll(make());
+  order.approve(order.s.offer.version);
+  const { request } = order.beginRequest("blue_thimble", "hold");
+  order.blocked("blue_thimble", request, "Blocked");
+  order.abandon("blue_thimble", request);
+  assert.equal(order.s.holds.blue_thimble.status, "not_held");
+  assert.deepEqual(order.s.log.slice(-1).map((item) => item.event), ["not_held"]);
+});
+test("unreadable saved data starts a new example order", () => {
+  for (const text of ["{broken", "null", '{"format":2}']) { const order = make(memory(text)); assert.deepEqual([order.s.job.pieces, order.s.offer.missing], [500, 300]); }
+});
+test("a page opened again never claims that a partner is still being asked", () => {
+  const storage = memory();
+  const order = make(storage);
+  order.consentGiven("blue_thimble", true);
+  assert.equal(order.s.partners.blue_thimble.answer, "asking");
+  assert.equal(make(storage).s.partners.blue_thimble.answer, "no_answer");
+});
+test("a day-old offer is refused, and the advice it gives works", () => {
+  const order = askAll(make());
+  clock += 24 * 60 * 60 * 1000 + 1;
+  const refused = order.approve(order.s.offer.version);
+  assert.equal(refused.code, "expired");
+  assert.match(refused.reason, /Start a new order/);
+  order.startOrder({ pieces: 500, days: 10 });
+  askAll(order);
+  assert.equal(order.approve(order.s.offer.version).ok, true);
+});
+test("the example prices hold for other orders, and the same quotes always give the same offer", () => {
+  for (const [pieces, total, missing] of [[150, 57000, 0], [500, 181226, 0], [664, null, 0], [665, null, 1]]) {
+    const order = make(); order.startOrder({ pieces, days: 10 }); askAll(order);
+    const other = make(); other.startOrder({ pieces, days: 10 }); for (const partner of [...PARTNERS].reverse()) other.acceptQuote(answer(other, partner.id));
+    if (total) assert.equal(order.s.offer.total, total);
+    assert.equal(order.s.offer.missing, missing);
+    assert.equal(order.s.offer.total, other.s.offer.total, "the order in which quotes arrive does not matter");
+  }
+});
+test("the journey follows the order, and never runs ahead of it", () => {
+  const order = make();
+  assert.deepEqual(words(order), ["Order:done", "Partner quotes:now", "Offer:next", "Your approval:next", "Holds:next", "All held:next"]);
+  order.consentGiven("blue_thimble", false);
+  assert.equal(words(order)[1], "Partner quotes:now", "nobody answered with a quote yet");
+  askAll(order);
+  assert.equal(words(order)[3], "Your approval:now");
+  order.approve(order.s.offer.version);
+  assert.equal(words(order)[4], "Holds:now");
+  order.partnerLeft("blue_thimble");
+  assert.deepEqual(words(order), ["Order:done", "Partner quotes:done", "First approval:ended", "Blue Thimble left:done", "Changed offer:done", "New approval:now", "Holds checked again:next", "All held:next"]);
+  order.partnerLeft("safsaf_stitch_house");
+  assert.equal(words(order).find((item) => item.startsWith("Changed offer")), "Changed offer:now", "140 pieces are missing");
+  assert.ok(!words(order).some((item) => item === "All held:done"));
+});
+test("only real changes are marked", () => {
+  const order = askAll(make());
+  assert.equal(changes(order.view()), null);
+  order.approve(order.s.offer.version);
+  order.partnerLeft("blue_thimble");
+  assert.deepEqual(changes(order.view()), { blue_thimble: { before: 144, now: 0 }, corner_loom: { before: 0, now: 144 } });
+});
+test("the log is saved with the order, stays short and starts again with a new order", () => {
+  const storage = memory();
+  const order = askAll(make(storage));
+  assert.deepEqual(JSON.parse(storage.getItem("many-hands-order-v1")).log, order.s.log);
+  for (let i = 0; i < 100; i += 1) order.acceptQuote(answer(order, "blue_thimble"));
+  assert.equal(order.s.log.length, 80);
+  assert.ok(!("log" in order.view()), "the log is not sent to the AI");
+  order.startOrder({ pieces: 500, days: 10 });
+  assert.deepEqual(order.s.log.map((item) => item.event), ["order"]);
+});
+test("a withdrawn hold uses no capacity for the next order", async () => {
+  const store = new HoldStore({ storage: memory(), locks: { request: async (_, work) => work() }, now: () => clock, id: () => String(++count) });
+  const ask = (orderRef) => ({ orderRef, offerVersion: 1, garment: "uniform_set", pieces: 156, sewingDays: 8, specVersion: "SPEC-1", pricePerPiece: 350 });
+  const first = await store.place("lead", ask("a"));
+  assert.equal((await store.place("lead", ask("b"))).code, "no_capacity");
+  await store.withdraw(first.hold.holdRef);
+  assert.equal((await store.place("lead", ask("b"))).ok, true);
+});

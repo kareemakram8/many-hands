@@ -1,0 +1,40 @@
+// The order's progress, worked out from the order itself. Nothing here is stored or guessed.
+// state: done, now, next or ended. "ended" means it happened, but no longer counts.
+export function journey(view, log) {
+  const { offer } = view;
+  const used = view.partners.filter((partner) => partner.share > 0);
+  const checked = used.filter((partner) => partner.hold?.verified).length;
+  const alone = offer.missing === 0 && used.length === 0;
+  const left = view.partners.filter((partner) => partner.answer === "left");
+  const asked = view.partners.some((partner) => !["not_asked", "asking"].includes(partner.answer));
+  const quotes = view.partners.filter((partner) => ["offered", "left"].includes(partner.answer)).length;
+  const steps = [{ id: "order", name: "Order", detail: `${view.job.pieces} in ${view.job.days} days`, done: true }];
+  if (!alone) steps.push({ id: "quotes", name: "Partner quotes", detail: asked ? `${quotes} of ${view.partners.length} answered with a quote` : "You allow each contact", done: !view.partners.some((partner) => partner.answer === "asking") && (offer.missing === 0 || view.partners.every((partner) => ["offered", "left", "refused"].includes(partner.answer))) });
+  for (const partner of left) {
+    const event = log.findLast((item) => item.event === "left" && item.by === partner.id);
+    const before = log.filter((item) => item.event === "approved" && (!event || item.at <= event.at)).at(-1);
+    if (before && !steps.some((step) => step.version === before.version)) steps.push({ id: "old-approval", version: before.version, name: "First approval", detail: "Ended when the offer changed", done: true, ended: true });
+    steps.push({ id: "left", name: `${partner.name} left`, detail: "Before sewing started", done: true });
+  }
+  steps.push({ id: "offer", name: left.length ? "Changed offer" : "Offer", detail: offer.missing ? `${offer.missing} pieces missing` : `EGP ${offer.total.toLocaleString("en-US")}`, done: offer.missing === 0 });
+  steps.push({ id: "approval", name: left.length ? "New approval" : "Your approval", detail: view.approved ? "Given. It holds nothing" : "Your decision", done: view.approved });
+  if (!alone) {
+    steps.push({ id: "holds", name: left.length ? "Holds checked again" : "Holds", detail: used.length ? `${checked} of ${used.length} checked` : "At each partner's own site", done: view.approved && used.length > 0 && checked === used.length });
+    steps.push({ id: "all-held", name: "All held", detail: view.allHeld ? "At the last checks" : "The only final state", done: view.allHeld });
+  }
+  const current = steps.findIndex((step) => !step.done);
+  return steps.map(({ done, ended, version, ...step }, index) => ({ ...step, state: ended ? "ended" : done && (current < 0 || index < current) ? "done" : index === current ? "now" : "next" }));
+}
+
+// What changed between the offer the buyer approved and the one on screen.
+export function changes(view) {
+  const { offer } = view;
+  if (!offer.replaces) return null;
+  const pieces = (shares, id) => shares.find((item) => item.workshop === id)?.pieces ?? 0;
+  const ids = [...new Set([...offer.replaces.shares, ...offer.shares].map((item) => item.workshop))];
+  return Object.fromEntries(ids.map((id) => [id, { before: pieces(offer.replaces.shares, id), now: pieces(offer.shares, id) }]).filter(([, item]) => item.before !== item.now));
+}
+
+const EVENTS = { order: "Order started", contact_allowed: "Contact allowed", contact_declined: "Contact declined", quote: "Quote received", quote_refused: "Order refused", quote_not_used: "Quote not used", no_answer: "No answer",
+  offer: "Offer calculated", approved: "Offer approved", approval_ended: "Approval ended", hold_answer: "Hold answer", hold_checked: "Hold checked", not_held: "Not held", no_reply: "No reply", left: "Workshop left" };
+export const eventName = (event) => EVENTS[event] ?? event;

@@ -60,6 +60,16 @@ function siteScript({ greeting, action, dialog, details }) {
   return text;
 }
 
+// What each site publishes, in plain words. Built from the same lists as its agent files.
+const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
+const networkSection = ({ role, address, name, agents, actions, limits }) => `<section class="network" id="network" aria-labelledby="network-title"><h2 id="network-title">This site on the agentic web</h2>
+    <p>${escape(role)} It has its own address: <code>${escape(address)}</code></p>
+    <div class="network-columns"><div><h3>${agents.length === 1 ? "Its agent" : "Its agents"}</h3>${list(agents.map((agent) => `<code>${agent.name}</code>: ${escape(agent.does)}`))}</div>
+      <div><h3>What it can do</h3>${list(actions.map((action) => `<code>${action.name}</code>: ${escape(action.does)}`))}</div>
+      <div><h3>What it cannot do</h3>${list(limits.map(escape))}</div></div>
+    <p>Public files: <a href="agent-manifest.json">manifest</a>, <a href="${name}.network.json">network</a>.</p></section>`;
+
 const assistant = (heading, sentence) => read(join(skill, "templates/assistant-section.html"))
   .replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("TODO: one sentence on what the assistant can do here.", sentence);
 
@@ -97,7 +107,12 @@ for (const shop of partners) {
   const out = join(dist, shop.folder);
   cpSync(join(here, "src/partner"), out, { recursive: true });
   writeData(out, data(shop, { leadOrigin: origin(config.lead), leadName: config.lead.name }));
-  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, assistant: assistant(`Ask ${shop.name}`, "Ask what we can sew, how long it takes and what it costs.") }));
+  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, spec: config.spec, specVersion: config.specVersion, leadName: config.lead.name, leadPage: `${base(config.lead)}/`,
+    network: networkSection({ role: `${shop.name} is a partner. It answers other sites' agents, and never calls them.`, address: origin(shop), name: shop.id,
+      agents: [{ name: `${shop.id}_assistant`, does: "answers questions about this workshop, from its own rules." }],
+      actions: [{ name: "get_workshop", does: "read our facts. For our own agent." }, { name: "get_quote", does: "work out a quote. Any site may ask. It holds nothing." }, { name: "hold_pieces", does: `hold pieces, in our own window, after a click. Only ${config.lead.name}'s page may ask.` }, { name: "check_hold", does: `read one hold in our own window. Only ${config.lead.name}'s page may ask.` }, { name: "owner_desk", does: "demo only: play the owner and withdraw, in our own window." }],
+      limits: ["Our agent cannot hold, withdraw or change a price.", "No other site can write in our records.", "Holds are not shared between browsers or devices."] }),
+    assistant: assistant(`Ask ${shop.name}`, "Ask what we can sew, how long it takes and what it costs.") }));
   writeFileSync(join(out, "styles.css"), fill(read(join(out, "styles.css")), shop.theme));
   const front = `${shop.id}_assistant`;
   const description = `Ask ${shop.name} what it can sew, how long it takes and what it costs.`;
@@ -117,7 +132,12 @@ cpSync(join(here, "src/lead"), out, { recursive: true });
 writeData(out, data(lead));
 const example = only ? { pieces: 300, days: 10 } : { pieces: 500, days: 10 };
 writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.config.json. A known list: nothing is discovered.\nexport const LEAD = ${JSON.stringify({ id: lead.id, name: lead.name, short: lead.short })};\nexport const PARTNERS = ${JSON.stringify(partners.map((shop) => ({ id: shop.id, name: shop.name, short: shop.short, origin: origin(shop) })), null, 2)};\nexport const CONFIG = ${JSON.stringify({ specVersion: config.specVersion, spec: config.spec, feeRate: config.feeRate, logistics: config.logistics, reserveDays: config.reserveDays, example }, null, 2)};\n`);
-writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { assistant: assistant("Ask Three Needles", "I can ask our partner workshops for quotes and explain the offer.") }));
+writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
+  network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
+    agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],
+    actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "set_order", does: "start a new order. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],
+    limits: ["No agent can enter a quote, price, hold or withdrawal.", "The chat can be wrong. If it disagrees with the page, the page is right.", `Only these partners can be asked: ${partners.map((shop) => shop.name).join(", ")}.`] }),
+  assistant: assistant("Ask Three Needles", "I can ask our partner workshops for quotes and explain the offer.") }));
 const urls = partners.map((shop) => `${base(shop)}/${shop.id}`);
 const names = partners.map((shop) => shop.id).join(", ");
 const description = "Order school uniforms from Three Needles, with help from partner workshops for large orders.";

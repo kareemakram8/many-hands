@@ -27,7 +27,7 @@ export async function askPartner(order, id, kind) {
     request = check.request;
     return order.acceptAnswer(id, request, origin, await run("check_hold", check.args));
   } catch (error) {
-    if (error.blocked && kind === "hold") { order.s.holds[id] = { status: "not_held", reason: error.message, at: order.now() }; order.save(); }
+    if (error.blocked) order.blocked(id, request, error.message);
     return { ok: false, code: error.blocked ? "blocked" : "unknown", reason: error.blocked ? error.message : "The window closed before we got an answer. Check with the workshop." };
   } finally {
     order.abandon(id, request);

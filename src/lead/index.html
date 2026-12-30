@@ -3,21 +3,56 @@
 <title>Three Needles Cooperative: school uniforms</title><meta name="description" content="A small sewing cooperative that takes large uniform orders with partner workshops.">
 <link rel="icon" href="favicon.svg"><link rel="stylesheet" href="styles.css"><script type="module" src="script.js"></script><script type="module" src="site.js"></script></head>
 <body>
+<a class="skip" href="#title">Skip to the order</a>
 <header class="top"><p class="brand">Three Needles Cooperative</p><p class="line">School uniforms, sewn by the people who own the workshop.</p></header>
+<section class="guide" aria-label="About this demo">
+  <p><strong>Many Hands</strong> lets a small workshop accept an order that is too big for it, with workshops it already trusts. Everyone here is invented, and no real order is made.</p>
+  <details id="guide"><summary>How this demo works</summary>
+    <div class="guide-columns">
+      <div><h2>What you will do</h2><ol>
+        <li>You are the buyer. Press <b>Ask our partners</b> and allow each contact.</li>
+        <li>Read the offer: who makes what, and every cost. Approve it.</li>
+        <li>Open Blue Thimble and Safsaf to hold their pieces.</li>
+        <li>Press <b>Demo: play their owner</b> beside Blue Thimble, and withdraw.</li>
+        <li>See the changed offer, approve again, and hold or check each workshop.</li></ol></div>
+      <div><h2>Why there are four websites</h2><p>Each workshop keeps its own site, rules, agent and records. No platform stands between them. A partner's quote comes from its own code, and its hold is stored on its own site.</p>
+        <p>To visit them: <span id="partner-links"></span>.</p></div>
+      <div><h2>What needs an AI key</h2><p>Only the agents: asking partners for quotes, and the chat. Add a key under <b>AI model settings</b> in the chat. The agents read your request and ask the partners. Code does every sum and check.</p>
+        <p>Without a key you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>
+    </div>
+  </details>
+  <button id="reset" type="button" class="quiet">Reset this demo</button>
+</section>
 <main>
-  <section class="work" aria-labelledby="title">
+  <section class="hero" aria-labelledby="title">
     <form id="order-form" class="order"><label>Uniforms <input id="pieces" type="number" min="1" max="5000" required></label><label>Needed in days <input id="days" type="number" min="3" max="365" required></label><button>Start a new order</button></form>
     <p id="message" role="alert"></p>
-    <h1 id="title"></h1><p id="sub"></p>
+    <h1 id="title" tabindex="-1"></h1><p id="sub"></p>
+    <p id="before-label" class="before-label" hidden></p><div id="before" class="tape before" aria-hidden="true" hidden></div>
     <div id="tape" class="tape" role="img"></div>
-    <button id="ask" type="button" class="main-button">Ask our partners</button>
+    <div id="ruler" class="ruler" aria-hidden="true"></div>
+    <div class="ask-row"><button id="ask" type="button" class="main-button">Ask our partners</button><p id="ask-note" hidden></p></div>
+    <ol id="journey" class="journey" aria-label="Progress of this order"></ol>
+  </section>
+  <section class="work" aria-label="Workshops and offer">
+    <div id="change-box" class="change" hidden><p id="change"></p><p id="change-why"></p></div>
+    <h2>Who makes what</h2>
     <ul id="shops" class="shops"></ul>
-    <p id="change" class="change" hidden></p>
-    <section id="offer" hidden><dl id="costs" class="costs"></dl><p id="unallocated"></p><p id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</p><button id="approve" type="button" class="main-button">Approve this offer</button></section>
+    <section id="offer" hidden aria-labelledby="offer-title"><h2 id="offer-title">The offer</h2><p id="spec"></p><table id="costs" class="costs"><tbody></tbody></table><p id="unallocated"></p><p id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</p><button id="approve" type="button" class="main-button">Approve this offer</button></section>
     <p id="state" class="state" role="status"></p>
     <p class="meaning">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p>
   </section>
   {{assistant}}
+  <details class="log" id="log"><summary>Activity log <span id="log-count"></span></summary>
+    <p>What this page recorded for this order, newest first. It is saved in this browser only.</p>
+    <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer</th><th scope="col">Result</th></tr></thead><tbody id="log-rows"></tbody></table>
+  </details>
+  {{network}}
 </main>
 <footer>Three Needles and its partners are invented workshops. One team built all of these sites for a demonstration. No real orders are taken.</footer>
+<dialog id="reset-dialog" aria-labelledby="reset-title"><h2 id="reset-title">Reset this demo?</h2>
+  <p>This deletes the order, approval and activity log that Three Needles saved <b>in this browser</b>, and starts again with <span id="reset-order"></span>.</p>
+  <p>It does not delete holds. Those belong to the partners, and each partner's site has its own reset: <span id="reset-links"></span>.</p>
+  <p>Your AI key stays. Other browsers and devices are not affected.</p>
+  <div class="dialog-buttons"><button id="reset-yes" type="button" class="main-button">Reset the order</button><button id="reset-no" type="button" class="quiet" autofocus>Keep it</button></div></dialog>
 </body></html>

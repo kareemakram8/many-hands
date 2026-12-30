@@ -10,6 +10,7 @@ import { GARMENT, sameTerms, isWhole } from "./garments.js";
 const KEY = "many-hands-order-v1";
 export const FRESH_FOR = 10 * 60 * 1000;
 const OFFER_LASTS = 24 * 60 * 60 * 1000;
+const LOG_KEEPS = 80;
 const no = (reason, code = "refused") => ({ ok: false, code, reason });
 
 export class LeadOrder {
@@ -19,12 +20,20 @@ export class LeadOrder {
     this.pending = new Map();
     this.load();
     if (!this.s) this.startOrder(config.example);
+    // A question that was still open when the page closed will never be answered.
+    for (const entry of Object.values(this.s.partners)) if (entry.answer === "asking") entry.answer = "no_answer";
   }
 
   load() {
     this.s = null;
     try { this.s = JSON.parse(this.storage.getItem(KEY)); } catch { /* unreadable: start again */ }
-    if (this.s && this.s.format !== 2) this.s = null;
+    if (this.s && this.s.format !== 3) this.s = null;
+  }
+  // The activity log. Written only here, by the rules below, when something really happened.
+  // by: "buyer", the lead's id or a partner's id.
+  note(event, by, result) {
+    this.s.log.push({ at: this.now(), event, by, version: this.s.offer?.version ?? null, result: String(result).slice(0, 200) });
+    if (this.s.log.length > LOG_KEEPS) this.s.log.splice(0, this.s.log.length - LOG_KEEPS);
   }
   save() { this.storage.setItem(KEY, JSON.stringify(this.s)); }
   // Another tab of this site changed the order: follow it and trust no earlier check.
@@ -35,8 +44,9 @@ export class LeadOrder {
     if (!isWhole(job.days, this.config.reserveDays + 1, 365)) return no(`We need at least ${this.config.reserveDays + 1} days, because we keep ${this.config.reserveDays} for checks and delivery.`);
     this.verified.clear();
     this.pending.clear();
-    this.s = { format: 2, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
-      partners: Object.fromEntries(this.partners.map((partner) => [partner.id, { answer: "not_asked" }])), holds: {}, offer: null, versions: 0, approved: null };
+    this.s = { format: 3, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
+      partners: Object.fromEntries(this.partners.map((partner) => [partner.id, { answer: "not_asked" }])), holds: {}, offer: null, versions: 0, approved: null, log: [] };
+    this.note("order", "buyer", `${job.pieces} uniforms in ${job.days} days`);
     this.makeOffer((offers) => planOrder(job.pieces, offers));
     return { ok: true };
   }
@@ -47,7 +57,15 @@ export class LeadOrder {
   // ---- quotes: only from a partner's own code, never from chat text ----
   // ticket: which order was open when the request left.
   ticket() { return this.s.orderRef; }
-  acceptQuote({ origin, name, args, status, result, ticket }) {
+  acceptQuote(answer) {
+    const before = this.s.offer?.version;
+    const outcome = this.readQuote(answer);
+    const partner = this.partners.find((item) => item.origin === answer.origin);
+    if (partner && !outcome.ok && !["wrong_order", "no_answer", "kept"].includes(outcome.code)) { this.note("quote_not_used", partner.id, outcome.reason); this.save(); }
+    if (outcome.ok && before === this.s.offer.version && this.s.partners[partner.id].answer === "offered") { this.note("quote", partner.id, "The same quote again. Nothing changed"); this.save(); }
+    return outcome;
+  }
+  readQuote({ origin, name, args, status, result, ticket }) {
     const partner = this.partners.find((item) => item.origin === origin);
     if (!partner || name !== "get_quote") return no("Not a quote from a listed partner.", "wrong_origin");
     if (ticket !== this.s.orderRef) return no("The order changed while the partner was answering.", "wrong_order");
@@ -59,6 +77,7 @@ export class LeadOrder {
     if (result.ok === false) {
       if (entry.answer === "offered") return no("Kept the earlier quote.", "kept");
       this.s.partners[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) };
+      this.note("quote_refused", partner.id, result.reason);
       this.save();
       return { ok: true };
     }
@@ -68,19 +87,21 @@ export class LeadOrder {
     const same = entry.answer === "offered" && entry.canMake === canMake && entry.minimumPieces === minimumPieces && entry.pricePerPiece === pricePerPiece;
     this.s.partners[partner.id] = { answer: "offered", canMake, minimumPieces, pricePerPiece, at: this.now() };
     if (same) this.save();
-    else this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
+    else this.note("quote", partner.id, `Can make ${canMake}, from ${minimumPieces}, at EGP ${pricePerPiece} each`);
+    if (!same) this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
     return { ok: true };
   }
   // The buyer's choice on the consent card, and what is left when the chat turn ends.
   consentGiven(id, allowed) {
     if (["offered", "left"].includes(this.s.partners[id]?.answer)) return;
     this.s.partners[id] = { answer: allowed ? "asking" : "declined" };
+    this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", this.partner(id).name);
     this.save();
   }
   turnEnded() { for (const partner of this.partners) if (this.s.partners[partner.id].answer === "asking") this.partnerSilent(partner.id); }
   partnerSilent(id) {
     const entry = this.s.partners[id];
-    if (entry && !["offered", "left"].includes(entry.answer)) { this.s.partners[id] = { answer: "no_answer" }; this.save(); }
+    if (entry && !["offered", "left"].includes(entry.answer)) { this.s.partners[id] = { answer: "no_answer" }; this.note("no_answer", id, "No quote. We plan without them"); this.save(); }
     return no("No answer.", "no_answer");
   }
 
@@ -103,8 +124,11 @@ export class LeadOrder {
     const fee = Math.round(partnersWork * this.config.feeRate);
     this.s.versions += 1;
     this.s.offer = { version: this.s.versions, shares: plan.shares, missing: this.s.job.pieces - plan.pieces, sewing: plan.sewing, fee, logistics: this.config.logistics, total: plan.sewing + fee + this.config.logistics,
-      unallocated: offers.filter((offer) => offer.workshop !== this.lead.id).reduce((sum, offer) => sum + offer.canMake - (plan.shares.find((item) => item.workshop === offer.workshop)?.pieces ?? 0), 0), at: this.now(), replaces: this.s.approved ? { total: before.total, shares: before.shares } : before?.replaces ?? null };
+      unallocated: offers.filter((offer) => offer.workshop !== this.lead.id).reduce((sum, offer) => sum + offer.canMake - (plan.shares.find((item) => item.workshop === offer.workshop)?.pieces ?? 0), 0), at: this.now(), replaces: this.s.approved ? { version: before.version, total: before.total, fee: before.fee, sewing: before.sewing, shares: before.shares } : before?.replaces ?? null };
+    const ended = this.s.approved;
     this.s.approved = null;
+    if (this.s.versions > 1) this.note("offer", this.lead.id, this.s.offer.missing ? `${this.s.offer.missing} pieces have no workshop` : `Total EGP ${this.s.offer.total.toLocaleString("en-US")}`);
+    if (ended) this.note("approval_ended", this.lead.id, `The approval of offer ${ended} ended, with every earlier check`);
     // An earlier hold can serve this offer only on exactly the same terms.
     for (const partner of this.partners) {
       const hold = this.s.holds[partner.id];
@@ -119,12 +143,12 @@ export class LeadOrder {
     if (version !== offer.version) return no("The offer has changed. Look at the new one first.", "old_offer");
     if (this.s.approved === offer.version) return no("This offer is already approved.", "already");
     if (offer.missing) return no(`${offer.missing} pieces still have no workshop.`, "incomplete");
-    if (this.now() - offer.at > OFFER_LASTS) return no("This offer is more than a day old. Ask the partners again.", "expired");
+    if (this.now() - offer.at > OFFER_LASTS) return no("This offer is more than a day old. Start a new order to get fresh quotes.", "expired");
     return { ok: true };
   }
   approve(version) {
     const check = this.checkApproval(version);
-    if (check.ok) { this.s.approved = version; this.save(); }
+    if (check.ok) { this.s.approved = version; this.note("approved", "buyer", `Total EGP ${this.s.offer.total.toLocaleString("en-US")}. Nothing held by this`); this.save(); }
     return check;
   }
 
@@ -148,10 +172,32 @@ export class LeadOrder {
     if (kind === "hold") { this.s.holds[id] = { ...this.s.holds[id], status: "unknown", at: this.now() }; this.save(); }
     return { ok: true, request, args: kind === "hold" ? { nonce: request.nonce, orderRef: request.orderRef, offerVersion: request.offerVersion, ...this.termsFor(id) } : { nonce: request.nonce, orderRef: request.orderRef } };
   }
-  abandon(id, request) { if (this.pending.get(id) === request) this.pending.delete(id); }
+  // The window never opened, so nothing can have happened at the partner.
+  blocked(id, request, reason) {
+    if (this.pending.get(id) !== request) return;
+    this.pending.delete(id);
+    if (request.kind === "hold") this.s.holds[id] = { status: "not_held", reason, at: this.now() };
+    this.note("not_held", id, "The browser blocked the window. Nothing was asked");
+    this.save();
+  }
+  abandon(id, request) {
+    if (this.pending.get(id) !== request) return;
+    this.pending.delete(id);
+    if (request.orderRef === this.s.orderRef) { this.note("no_reply", id, `No answer to our ${request.kind === "hold" ? "hold request. The result is unknown" : "check"}`); this.save(); }
+  }
 
   // A partner's answer counts only for the request it belongs to, on the terms we hold now.
   acceptAnswer(id, request, origin, answer) {
+    const mine = this.pending.get(id) === request;
+    const outcome = this.readAnswer(id, request, origin, answer);
+    // Leaving is noted where it is handled. An answer we were not waiting for changes nothing.
+    if (outcome.left || !mine) return outcome;
+    if (outcome.ok) this.note(request.kind === "hold" ? "hold_answer" : "hold_checked", id, request.kind === "hold" ? `Says it holds ${outcome.hold.pieces}. Not checked yet` : `Its own record holds ${outcome.hold.pieces}, made for offer ${outcome.hold.offerVersion}`);
+    else this.note("not_held", id, outcome.reason);
+    this.save();
+    return outcome;
+  }
+  readAnswer(id, request, origin, answer) {
     if (origin !== this.partner(id)?.origin) return no("The answer came from another site.", "wrong_origin");
     if (this.pending.get(id) !== request) return no("This answer was already used, or belongs to an earlier request.", "duplicate");
     if (answer?.nonce !== request.nonce) return no("The answer does not match the request.", "wrong_nonce");
@@ -191,6 +237,7 @@ export class LeadOrder {
   partnerLeft(id) {
     this.s.partners[id] = { answer: "left" };
     this.s.holds[id] = { status: "withdrawn", at: this.now() };
+    this.note("left", id, "Withdrew in its own window (demo owner)");
     const kept = this.s.offer.shares.filter((item) => item.workshop !== id);
     this.makeOffer((offers) => replaceShares(this.s.job.pieces, offers, kept));
     return { ok: true, left: true };
@@ -207,7 +254,8 @@ export class LeadOrder {
   }
   view() {
     const { job, offer, approved, orderRef } = this.s;
-    return { orderRef, job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: this.offers().find((item) => item.workshop === this.lead.id)?.canMake ?? 0,
+    const own = this.offers().find((item) => item.workshop === this.lead.id);
+    return { orderRef, job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: own?.canMake ?? 0, leadPrice: own?.pricePerPiece ?? null, perUniform: Math.round((offer.total / job.pieces) * 100) / 100,
       partners: this.partners.map((partner) => ({ id: partner.id, name: partner.name, page: `${partner.origin}/`, ...this.s.partners[partner.id], share: this.shareOf(partner.id)?.pieces ?? 0,
         hold: this.s.holds[partner.id] ? { ...this.s.holds[partner.id], verified: this.isVerified(partner.id), earlier: this.s.holds[partner.id].offerVersion < offer.version } : null, waiting: this.pending.has(partner.id) })) };
   }
