@@ -52,7 +52,7 @@ run(async () => {
   check("after Delete setup and a new tab, the key is gone", !(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie)).includes(KEY));
 
   // Another provider, typed by hand.
-  const OWN = "sk-ant-INVENTED-visitor-654321";
+  const OWN = "INVENTED-other-visitor-key-654321";
   await clean(); await page.reload();
   await status(page, service && published ? "connected" : "needs");
   await useKey(page, OWN, { "#ns-router": `${ANTHROPIC}/v1`, "#ns-model": "claude-sonnet-5-6" });
