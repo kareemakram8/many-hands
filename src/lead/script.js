@@ -48,7 +48,7 @@ class LeadPage {
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
     });
-    $("#dock-close").addEventListener("click", () => { const ready = !this.working && !this.getState().offer.missing; this.dock(false); if (ready) this.showOffer(); });
+    $("#dock-close").addEventListener("click", () => { const ready = !this.getState().offer.missing; this.dock(false); if (ready) this.showOffer(); });
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
   dock(open) {

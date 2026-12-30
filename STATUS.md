@@ -26,3 +26,4 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | B-13b | Video, screenshots and entry | Not started | None | B-08, B-09, B-10 | |
 | UP-1 | Automatic uptime check | In progress | Local: times and test alert. GitHub has not started any job yet: cause not known | GitHub's queue | Test the alert on GitHub |
 | UP-2 | Try a recovery on the published sites | Not started | None | | |
+| UX-1 | Design and buyer journey on all four sites | Local, waits for the owner's review | Branch `design/upgrade`, not published. Scripted AI: story 95 of 95, browser 41, multi 25, hostile 27, experience 50, official check PASS on four sites. Firefox 162 and WebKitGTK: the seven steps | The owner's review | Publish, then B-03c on this version |

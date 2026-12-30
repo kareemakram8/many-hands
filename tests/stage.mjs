@@ -99,7 +99,10 @@ export const scriptAI = (context, isIt, reply) => context.route(isIt, async (rou
 });
 
 // The same scripted model as in the other tests, through its own small server.
-export const fromServer = (port) => async (body) => (await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: "POST", body: JSON.stringify(body) })).text();
+// A model that never answers is part of the story. After five minutes Node gives up by itself:
+// that must stay "no answer", and not end the whole test.
+const never = (error) => { if (error.cause?.code === "UND_ERR_HEADERS_TIMEOUT") return new Promise(() => {}); throw error; };
+export const fromServer = (port) => async (body) => (await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: "POST", body: JSON.stringify(body) }).catch(never)).text();
 
 // One scripted answer in the shape that AI providers stream.
 export const stream = ({ text, calls }) => {

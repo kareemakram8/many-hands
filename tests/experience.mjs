@@ -52,7 +52,7 @@ run(async () => {
     await page.waitForFunction(() => document.querySelector("#dock-close").textContent === "See the offer", null, { timeout: 40000 });
     check(`${name}: the headline changes when every piece has a workshop`, (await text(page, "#title")) === "Together, we can make all 500 uniforms in time");
     await page.click("#dock-close"); await wait(400);
-    check(`${name}: the panel's own "See the offer" goes to the offer`, (await page.isHidden("#dock-head")) && (await page.evaluate(() => document.activeElement.id)) === "offer" && (await inView(page, "#offer-title")));
+    check(`${name}: the panel's own "See the offer" goes to the offer`, (await page.isHidden("#dock-head")) && (await page.evaluate(() => document.activeElement.id)) === "offer" && (await inView(page, "#offer-title")), await page.evaluate(() => [document.activeElement.id, document.querySelector("#offer-title").getBoundingClientRect().top, scrollY, document.elementFromPoint(900, 40)?.className]));
     await page.click("#title"); await page.click("#next-actions button"); await wait(600);
     check(`${name}: "See the offer" shows it and moves the focus there, and approves nothing`, (await page.evaluate(() => document.activeElement.id)) === "offer" && !(await view(page)).approved);
     await page.click("#approve");
