@@ -42,6 +42,7 @@ import { cleanRequest, costOf, highestCost, readerFor, usedUpToday } from "../..
 const option = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const DRY = process.argv.includes("--dry-run");
+const TALK = process.argv.includes("--talk"); // one conversation to read: the board, the lead and the partners
 const PILOT = process.argv.includes("--pilot"), QUESTIONS = process.argv.includes("--questions");
 const COMPARE = PILOT && process.argv.includes("--compare"); // three with hidden thinking, three without
 const RUNS = COMPARE ? 6 : PILOT ? Number(option("runs", 1)) : Number(option("runs", 10));
@@ -127,7 +128,7 @@ const gateway = http.createServer(async (request, response) => {
     if (!DRY && call.costUsd == null && !(call.status >= 400 && call.status < 500)) call.costUsd = highestCost(provider.price, JSON.stringify(sending), MAX_TOKENS) / 1e6;
     spent += call.costUsd ?? 0; }
 }).listen(9000, "127.0.0.1");
-const scripted = DRY ? (provider.format === "messages" ? startAnthropic(9001) : startCloudflare(9001, { lazy: process.argv.includes("--lazy") })) : null;
+const scripted = DRY ? (provider.format === "messages" ? startAnthropic(9001) : startCloudflare(9001, { lazy: process.argv.includes("--lazy"), honest: TALK })) : null;
 
 // ---- the four sites, in a temporary copy that points to the gateway ----
 const work = mkdtempSync(join(tmpdir(), "many-hands-real-"));
@@ -254,7 +255,7 @@ async function trial(number) {
   return record;
 }
 
-const folder = join("real-ai-results", `${new Date().toISOString().replace(/[:.]/g, "-")}${QUESTIONS ? "-questions" : PILOT ? "-pilot" : ""}${DRY ? "-DRY-RUN" : ""}`);
+const folder = join("real-ai-results", `${new Date().toISOString().replace(/[:.]/g, "-")}${TALK ? "-talk" : QUESTIONS ? "-questions" : PILOT ? "-pilot" : ""}${DRY ? "-DRY-RUN" : ""}`);
 mkdirSync(folder, { recursive: true });
 const runs = [];
 const seconds = (ms) => (ms / 1000).toFixed(1);
@@ -337,7 +338,45 @@ if (QUESTIONS) {
     writeFileSync(join(folder, "summary.md"), `${[DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI questions: ${MODEL}, ${CHOICE}`, "", "The program checked the page. **A person must read each answer** and write Pass or Fail.", "", ...answers.flatMap((one) => [`## ${one.id}`, "", `**Asked:** ${one.words}`, "", `**Answer:** ${(one.answer ?? "none").replace(/\n+/g, " ")}`, "", `**On the page:** ${JSON.stringify(one.page ?? null)}`, "", `**Page right:** ${one.pageRight ? "yes" : "NO"}. Seconds: ${one.seconds ?? "?"}. Estimated cost: ${usd(one.costUsd)}`, "", `**To decide:** ${one.read}`, "", "**Pass or Fail:** ____", ""])].join("\n")}\n`);
   }
 }
-for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
+// ---- a whole conversation: not counted, for a person to read ----
+// "Kept" means that the visitor read the agent's own words. Otherwise our code answered.
+if (TALK) {
+  calls = [];
+  const found = { board: [], lead: [], partners: [] }, one = (text) => String(text).replace(/\s+/g, " ").trim();
+  const open = async (address) => { const page = await (await browser.newContext()).newPage(); await page.goto(address); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); return page; };
+  const over = async (page, press) => {
+    const before = await page.locator("#ns-msgs .ns-msg.user").count(), started = Date.now();
+    await press();
+    for (;;) {
+      const now = await page.evaluate((n) => ({ done: document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false", card: Boolean(document.querySelector(".ns-consent-actions")) }), before);
+      if (now.card) await page.locator("button[data-d=allow]").first().click();
+      if (now.done || Date.now() - started > LIMIT + 60000) break;
+      await wait(80);
+    }
+    await wait(300);
+    return { seconds: seconds(Date.now() - started), answer: one(await page.locator("#ns-msgs .ns-msg.bot").last().innerText()) };
+  };
+  const ask = async (page, words, agent) => { const at = calls.length, { seconds: took, answer } = await over(page, async () => { await page.fill("#ns-input", words); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); }); const said = one(calls.slice(at).findLast((call) => call.agent === agent && call.text.trim())?.text ?? ""); return { asked: words, seconds: took, answer, agentWrote: said, kept: said.replace(/\W+/g, "") === answer.replace(/\W+/g, "") }; };
+  const show = (who, item) => console.log(`\n${who}, ${item.seconds} s, ${item.kept ? "the agent's own words" : "our code answered"}\n  asked:  ${item.asked}\n  answer: ${item.answer.slice(0, 600)}${item.kept ? "" : `\n  the agent had written: ${item.agentWrote.slice(0, 400) || "nothing"}`}`);
+  try {
+    const page = await open("http://127.0.0.1:8080/");
+    await over(page, () => page.click("#ask"));
+    found.board = await page.$$eval(".lane", (list) => list.map((lane) => ({ partner: lane.querySelector("h3").textContent, state: lane.querySelector(".lane-state").textContent, words: lane.querySelector("blockquote")?.textContent ?? "", checked: lane.querySelector(".lane-checked")?.textContent ?? "" })));
+    const wrote = Object.fromEntries(calls.filter((call) => call.text.trim()).map((call) => [call.agent, one(call.text)]));
+    for (const lane of found.board) console.log(`\nBOARD ${lane.partner}: ${lane.state}\n  shown words: ${lane.words || "none"}\n  ${lane.checked}${lane.words ? "" : `\n  the agent had written: ${(wrote[lane.partner] ?? "nothing").slice(0, 400)}`}`);
+    for (const words of ["Why can Blue Thimble not make more?", "Which partner is the cheapest, and why do you not use only that one?", "Why is Corner Loom not in the offer?", "What happens if Blue Thimble leaves?", "Are my uniforms reserved now?", "I need more uniforms."]) { if (fatal) break; const item = await ask(page, words, "order_desk"); found.lead.push(item); show("LEAD", item); }
+    for (const [name, address, ...questions] of [["Safsaf Stitch House", "http://localhost:8081/", "How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?"], ["Blue Thimble", "http://localhost:8082/", "Can you make 20 uniforms in 5 days?", "Do you hold pieces for an order now?"], ["Corner Loom", "http://localhost:8084/", "Who are you, and what is your smallest order?", "Can you make 300 uniforms in 20 days?"]]) {
+      if (fatal) break;
+      const own = await open(address);
+      for (const words of questions) { if (fatal) break; const item = await ask(own, words, name); found.partners.push({ name, ...item }); show(name.toUpperCase(), item); }
+      await own.context().close();
+    }
+  } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
+  const all = [...found.lead, ...found.partners];
+  console.log(`\n${DRY ? "DRY RUN with a scripted model." : `Real AI, ${MODEL}. Not counted.`} Board: ${found.board.filter((lane) => lane.words).length} of 3 partners shown in their own words. Answers in the agents' own words: ${all.filter((item) => item.kept).length} of ${all.length}. ${calls.length} AI calls, ${usd(spentOn(calls))}. A person must read every answer.\nResults: ${folder}`);
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, ...found, calls }, null, 2));
+}
+for (let number = 1; !TALK && !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   if (COMPARE) provider.extra = number % 2 ? {} : { chat_template_kwargs: { enable_thinking: false } };
   const run = await trial(number);
   // A run that the cost limit or a refused key ended says nothing about the model.
@@ -350,7 +389,7 @@ for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
 }
 if (fatal) console.log(`Stopped: ${fatal}`);
 if (KEY && existsSync(join(folder, "results.json")) && readFileSync(join(folder, "results.json"), "utf8").includes(KEY)) stop("The results contain the key. Delete them.");
-if (!QUESTIONS) console.log(`${DRY ? "DRY RUN. " : ""}${PILOT ? "PILOT, not counted. " : ""}${runs.filter((run) => run.passed).length} of ${runs.length} passed. Results: ${folder}`);
+if (!QUESTIONS && !TALK) console.log(`${DRY ? "DRY RUN. " : ""}${PILOT ? "PILOT, not counted. " : ""}${runs.filter((run) => run.passed).length} of ${runs.length} passed. Results: ${folder}`);
 await browser.close();
 gateway.close();
 scripted?.close();

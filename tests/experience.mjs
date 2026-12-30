@@ -6,12 +6,12 @@ import { openStage, wait } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
 const stage = await openStage({ debugPort: 9461 });
 const { sites, LEAD, PARTNERS, context, check, newPage, view, status, press, hold, clean, run, settled } = stage;
-const [SAFSAF, BLUE, CORNER] = PARTNERS, model = startModel(9000);
+const [SAFSAF, BLUE, CORNER] = PARTNERS, model = startModel(9000), honest = startModel(9002, { honest: true });
 let mode = "none"; // which AI the lead site has: none, works, fails, badkey
 await context.route((url) => url.origin === LEAD && url.pathname === "/agent-manifest.json", async (route) => {
   if (mode === "never") return; // a file that never comes
   const manifest = await (await route.fetch()).json();
-  if (mode !== "none") Object.assign(manifest.llm_router, { base_url: { works: "http://127.0.0.1:9000/v1", fails: "http://127.0.0.1:9000/broken", badkey: "http://127.0.0.1:9000/denied" }[mode], publisher_funded: true, mock: false });
+  if (mode !== "none") Object.assign(manifest.llm_router, { base_url: { works: "http://127.0.0.1:9000/v1", honest: "http://127.0.0.1:9002/v1", fails: "http://127.0.0.1:9000/broken", badkey: "http://127.0.0.1:9000/denied" }[mode], publisher_funded: true, mock: false });
   await route.fulfill({ json: manifest });
 });
 const broken = (url) => url.pathname.startsWith("/broken"), down = (route) => route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, json: { error: { message: "The provider is down." } } });
@@ -88,6 +88,44 @@ run(async () => {
   await page.click("#approve"); await wait(2500);
   check("after the third answer the approval is possible, and it stays", (await view(page)).approved && !(await view(page)).offer.replaces);
   await context.unroute(slow); await page.close();
+
+  // ---- the agents, as a visitor sees them ----
+  const QUOTE = "blockquote", laneOf = (id) => page.innerText(`.lane[data-shop=${id}]`), ask = async (words) => { const before = await page.locator("#ns-msgs .ns-msg.user").count(); await page.fill("#ns-input", words); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); await page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false" && !document.querySelector("#ns-msgs .ns-turn-status"), before, { timeout: 20000 }); await wait(150); return page.locator("#ns-msgs .ns-msg.bot").last().innerText(); };
+  mode = "honest"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected");
+  check("before anything happens, the board says that nobody was asked", (await text(page, "#lanes")).match(/Not asked yet/g)?.length === 3 && (await page.isHidden("#talk-sum")));
+  await page.click("#ask"); await page.locator(ALLOW).first().waitFor(); await wait(200);
+  check("the board shows the question and who waits for a permission", (await text(page, "#talk-question")).includes("500 uniform sets, 8 sewing days, SPEC-1") && (await laneOf(SAFSAF)).includes("Waits for your permission") && (await laneOf(BLUE)).includes("Not asked yet"), await text(page, "#talk"));
+  for (let i = 0; i < 3; i += 1) { await page.locator(ALLOW).first().click(); await wait(300); }
+  await page.waitForFunction(() => document.querySelectorAll(".lane blockquote").length === 3, null, { timeout: 40000 });
+  const lanes = await Promise.all([SAFSAF, BLUE, CORNER].map(laneOf));
+  check("each partner's agent speaks for itself, and its words agree with its own website's quote", [["160 of the 500", "20 pieces a day", "EGP 350"], ["144 of the 500", "18 pieces a day", "EGP 330"], ["160 of the 500", "20 pieces a day", "EGP 365"]].every((parts, index) => [...parts, "agree with the quote"].every((part) => lanes[index].includes(part))), lanes);
+  check("the board adds the answers up to the whole order", (await text(page, "#talk-sum")).includes("200 Three Needles + 144 Blue Thimble + 156 Safsaf = 500 uniforms, for EGP 181,226") && lanes[0].includes("Adds 156") && lanes[1].includes("Adds 144") && lanes[2].includes("On standby"));
+  await page.waitForFunction(() => document.querySelector("#assistant-activity").dataset.state === "answered", null, { timeout: 20000 });
+  for (const [words, ...parts] of [["Why can Blue Thimble not make more?", "18 pieces a day"], ["Which partner is the cheapest?", "Blue Thimble EGP 330"], ["What happens if Blue Thimble leaves?", "its 144 pieces", "approve the new offer"], ["Are my uniforms reserved now?", "No. Nothing is approved"]]) { const reply = await ask(words); check(`the lead answers the question itself: ${words}`, parts.every((part) => reply.includes(part)) && !reply.startsWith("Your order is"), reply); }
+  check("the ready questions fit the offer", (await text(page, "#questions")).includes("Why is Corner Loom not in the offer?") && (await text(page, "#questions")).includes("leaves?"));
+  await page.reload(); await status(page, "connected");
+  check("after a refresh, the board still shows who said what", (await page.locator(`.lane ${QUOTE}`).count()) === 3);
+  await page.click("#order-form button"); await wait(300);
+  check("a new order starts an empty board", (await page.locator(`.lane ${QUOTE}`).count()) === 0 && (await text(page, "#lanes")).match(/Not asked yet/g)?.length === 3);
+  await context.route(slow, (route) => route.abort()); // Corner Loom's site cannot be reached
+  await page.click("#ask");
+  await page.locator(ALLOW).first().click(); await wait(300); await page.locator(DECLINE).first().click(); await wait(300); await page.locator(ALLOW).first().click();
+  await page.locator(".ns-action-window button").first().waitFor({ timeout: 60000 }); await wait(200);
+  check("a partner that needs its own window: the board and the assistant say that they wait for the visitor", (await laneOf(CORNER)).includes("Waits for you") && (await page.getAttribute("#assistant-activity", "data-state")) === "permission", await laneOf(CORNER));
+  await page.locator(".ns-action-window button", { hasText: "Cancel" }).click();
+  await page.waitForFunction(() => document.querySelector("#assistant-activity").dataset.state === "answered", null, { timeout: 60000 }); await wait(300);
+  const partial = await Promise.all([SAFSAF, BLUE, CORNER].map(laneOf));
+  check("partial failure: one answered, one not asked, one without a usable answer, and the board says what is missing", partial[0].includes("Answered with a quote") && partial[1].includes("You chose not to ask") && /No usable answer|Could not be reached/.test(partial[2]) && !partial[2].includes("EGP") && (await text(page, "#talk-sum")).includes("140 pieces are still missing") && (await page.isVisible("#ask")), [partial, await text(page, "#talk-sum")]);
+  await context.unroute(slow);
+  await page.close();
+  { // A partner's own agent, for a visitor of its own site.
+    const own = async (route) => { const manifest = await (await route.fetch()).json(); Object.assign(manifest.llm_router, { base_url: "http://127.0.0.1:9000/v1", publisher_funded: true, mock: false }); await route.fulfill({ json: manifest }); }, at = (url) => url.origin === sites[BLUE][1] && url.pathname === "/agent-manifest.json";
+    await context.route(at, own); page = await newPage(`${sites[BLUE][1]}/`); await status(page, "connected"); await page.locator("#questions button").first().click();
+    await page.waitForFunction(() => document.querySelector("#assistant-activity").dataset.state === "answered", null, { timeout: 20000 });
+    const reply = await page.locator("#ns-msgs .ns-msg.bot").last().innerText();
+    check("a partner's agent that lies to its own visitor is corrected by its own rules", reply.includes("at EGP 330 each") && !/EGP 1\b/.test(reply), reply);
+    await context.unroute(at); await page.close();
+  }
 
   mode = "fails"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
   await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
@@ -171,5 +209,5 @@ run(async () => {
     const files = [...html.matchAll(/<p class="files">([\s\S]*?)<\/p>/g)].flatMap((item) => [...item[1].matchAll(/href="([^"]+)"/g)].map((link) => link[1]));
     check(`${id}: every public file for agents opens`, files.length === 4 && (await Promise.all(files.map(async (file) => (await fetch(`${origin}/${file}`)).ok))).every(Boolean), files);
   }
-  model.close();
+  model.close(); honest.close();
 });

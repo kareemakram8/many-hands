@@ -29,14 +29,14 @@ function lazyDecide(body) {
   const args = name === "website_get_quote" ? { garment: "uniform_set", pieces: Number(pieces), sewingDays: Number(days), specVersion: "SPEC-1" } : name === "website_set_order" ? { pieces: Number(pieces), days: Number(days) } : { request: `${pieces} uniform_set, ${days} sewing days, SPEC-1` };
   return { calls: [[name, args]], text: "" };
 }
-export function startCloudflare(port, { lazy = false } = {}) {
+export function startCloudflare(port, { lazy = false, honest = false } = {}) {
   const server = http.createServer(async (request, response) => {
     let text = "";
     for await (const part of request) text += part;
     const body = JSON.parse(text), problem = problemWith(body, request.headers);
     server.seen.push({ body, problem });
     if (problem) { response.writeHead(400, { "Content-Type": "application/json" }); return response.end(JSON.stringify({ success: false, errors: [{ code: 5006, message: problem }] })); }
-    const { calls, text: words } = lazy ? lazyDecide(body) : decide(body);
+    const { calls, text: words } = lazy ? lazyDecide(body) : decide(body, honest);
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id: `chatcmpl-${server.seen.length}`, object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
     let stream = chunk({ role: "assistant", content: "" }) + chunk({ reasoning_content: "Hidden reasoning, EGP 1." });

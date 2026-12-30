@@ -19,7 +19,7 @@ for (const site of sites) {
   const { port, hostname } = new URL(site.local);
   children.push(spawn(process.execPath, [server, join(work, site.folder), "--port", port, "--open-as", hostname], { stdio: "ignore" }));
 }
-startModel(9000);
+startModel(9000, { honest: true });
 process.on("exit", () => children.forEach((child) => child.kill()));
 for (const name of ["SIGINT", "SIGTERM"]) process.on(name, () => process.exit(0));
 console.log(`The AI here is scripted. Start with ${config.lead.name}.\n\n${sites.map((site) => `  ${site.name.padEnd(26)}${site.local}`).join("\n")}\n\nPress Ctrl+C to stop.`);
