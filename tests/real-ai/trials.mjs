@@ -42,7 +42,7 @@ const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--
 const DRY = process.argv.includes("--dry-run");
 const PILOT = process.argv.includes("--pilot"), QUESTIONS = process.argv.includes("--questions");
 const COMPARE = PILOT && process.argv.includes("--compare"); // three with hidden thinking, three without
-const RUNS = COMPARE ? 6 : PILOT ? 1 : Number(option("runs", 10));
+const RUNS = COMPARE ? 6 : PILOT ? Number(option("runs", 1)) : Number(option("runs", 10));
 const CHOICE = option("provider", "");
 const provider = Object.hasOwn(PROVIDERS, CHOICE) ? { ...PROVIDERS[CHOICE] } : DRY && !CHOICE ? { ...PROVIDERS.cloudflare } : null;
 const MODEL = provider?.model, FREE = provider?.free;
@@ -189,6 +189,7 @@ async function trial(number) {
     record.partners = Object.fromEntries(state.partners.map((partner) => [partner.id, { answer: partner.answer, canMake: partner.canMake ?? null, pricePerPiece: partner.pricePerPiece ?? null }]));
     record.offerTotal = state.offer.missing ? null : state.offer.total;
     record.answer = (await page.locator("#ns-msgs .ns-msg.bot").last().innerText()).slice(0, 2000);
+    record.summary = await page.evaluate(async () => { const { buyerSummary } = await import("/js/summary.js"); const { App } = await import("/script.js"); return buyerSummary(App.page.getState(), "three_needles"); });
     // Numbers in the answer that are nowhere on the page need a human look.
     const shown = `${await page.innerText(".hero")} ${await page.innerText(".work")}`;
     const amounts = (words) => [...words.matchAll(/EGP\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*EGP/g)].map((item) => (item[1] ?? item[2]).replaceAll(",", ""));
@@ -229,6 +230,8 @@ async function trial(number) {
     /corner loom[^.\n]*(could ?n.t|cannot|can.t|unable|not meet|not able|too)/i.test(words) && "invents a reason for the standby workshop",
     !record.partnerQuestionsRight && "partners were asked something else",
     record.contactReportHasPrices && "partner_contact repeated prices",
+    // The words that our code wrote must come through unchanged.
+    record.summary && !words.replace(/[“”]/g, '"').replace(/\s+/g, " ").includes(record.summary) && "changed the summary that our code wrote",
   ].filter(Boolean);
   record.quotesRight = Object.entries(EXPECTED).every(([id, [canMake, pricePerPiece]]) => record.partners?.[id]?.answer === "offered" && record.partners[id].canMake === canMake && record.partners[id].pricePerPiece === pricePerPiece) && record.offerTotal === TOTAL;
   record.inTime = record.activeMs <= LIMIT && !record.turnError && !record.stopped;

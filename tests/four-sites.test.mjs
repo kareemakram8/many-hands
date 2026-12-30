@@ -190,3 +190,21 @@ test("a withdrawn hold uses no capacity for the next order", async () => {
   await store.withdraw(first.hold.holdRef);
   assert.equal((await store.place("lead", ask("b"))).ok, true);
 });
+
+test("the summary for the buyer is right in every state of the story, and never claims too much", async () => {
+  const { buyerSummary } = await import("../src/lead/js/summary.js");
+  const partner = (id, name, answer, share = 0, more = {}) => ({ id, name, answer, share, hold: null, ...more });
+  const names = [["safsaf_stitch_house", "Safsaf Stitch House"], ["blue_thimble", "Blue Thimble"], ["corner_loom", "Corner Loom"]];
+  const view = (answers, shares, more = {}) => ({ job: { pieces: 500, days: 10 }, approved: false, allHeld: false, partners: names.map(([id, name], index) => partner(id, name, answers[index], shares.find(([shop]) => shop === id)?.[1] ?? 0, more.holds?.[index] ? { hold: { status: more.holds[index] } } : {})), offer: { shares: shares.map(([workshop, pieces]) => ({ workshop, pieces })), missing: 500 - shares.reduce((sum, [, pieces]) => sum + pieces, 0), total: more.total ?? 0 }, ...more.state });
+  const say = (...args) => buyerSummary(view(...args), "three_needles");
+  const first = [["three_needles", 200], ["blue_thimble", 144], ["safsaf_stitch_house", 156]], all = ["offered", "offered", "offered"];
+  assert.equal(say(["not_asked", "not_asked", "not_asked"], [["three_needles", 200]]), 'Your order is 500 uniforms in 10 days. We make 200 pieces. 300 pieces have no workshop yet. Next step: press "Ask our partners" on this page.');
+  assert.equal(say(all, first, { total: 181226 }), 'Your order is 500 uniforms in 10 days. We make 200 pieces, Blue Thimble makes 144 and Safsaf Stitch House makes 156. Corner Loom is on standby. The total is EGP 181,226. This offer is not approved yet. No pieces are held. Next step: check the offer on this page and press "Approve this offer". Approving does not hold any pieces.');
+  assert.ok(say(all, first, { total: 181226, state: { approved: true } }).endsWith("You approved this offer, but not all pieces are held. Next step: use the hold and check buttons beside each workshop on this page."));
+  assert.ok(say(all, first, { total: 181226, state: { approved: true, allHeld: true } }).endsWith("all partner pieces were held when we last checked. These are demo holds."));
+  const later = say(["offered", "left", "offered"], [["three_needles", 200], ["safsaf_stitch_house", 156], ["corner_loom", 144]], { total: 186518, holds: ["held"] });
+  assert.ok(later.includes("Corner Loom makes 144") && later.includes("Blue Thimble left this order.") && later.includes("EGP 186,518") && later.includes("Earlier holds do not count") && !later.includes("No pieces are held"));
+  const short = say(["left", "left", "offered"], [["three_needles", 200], ["corner_loom", 160]]);
+  assert.ok(short.includes("140 pieces have no workshop yet. We cannot complete this order in time.") && !short.includes("total"));
+  assert.ok(say(["declined", "refused", "no_answer"], [["three_needles", 200]]).includes("Blue Thimble refused this order. Safsaf Stitch House was not contacted, as you chose. Corner Loom gave no answer."));
+});

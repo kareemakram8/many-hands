@@ -12,7 +12,8 @@ export const PROVIDERS = {
     price: { input: 0.0605, cacheWrite: 0.0605, cacheRead: 0.0605, output: 0.4 },
     free: { input: 5500, output: 36400, perDay: 10000 }, // neurons for one million tokens
     keyName: "CLOUDFLARE_API_TOKEN", accountName: "CLOUDFLARE_ACCOUNT_ID",
-    extra: {},
+    // Without hidden reasoning it answered twice as fast in the pilots, and not worse.
+    extra: { chat_template_kwargs: { enable_thinking: false } },
     headers: (key) => ({ "Content-Type": "application/json", Authorization: `Bearer ${key}` }),
   },
   // Claude, directly from Anthropic, with its own Messages API. This one costs money.
