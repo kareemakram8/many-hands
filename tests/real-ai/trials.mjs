@@ -7,7 +7,7 @@
 //
 //   node build.mjs KIT
 //   node tests/real-ai/trials.mjs KIT node_modules --provider=NAME --max-usd=5 [--pilot | --questions]
-//   node tests/real-ai/trials.mjs KIT node_modules --dry-run [--pilot | --questions]
+//   node tests/real-ai/trials.mjs KIT node_modules --dry-run [--pilot | --questions] [--lazy]
 //
 // NAME is "cloudflare" (GLM-4.7-Flash on Cloudflare's free plan) or "anthropic" (Claude, which
 // costs money and needs --max-usd). You must write it. The dry run uses the scripted model,
@@ -126,7 +126,7 @@ const gateway = http.createServer(async (request, response) => {
     if (!DRY && call.costUsd == null && !(call.status >= 400 && call.status < 500)) call.costUsd = highestCost(provider.price, JSON.stringify(sending), MAX_TOKENS) / 1e6;
     spent += call.costUsd ?? 0; }
 }).listen(9000, "127.0.0.1");
-const scripted = DRY ? (provider.format === "messages" ? startAnthropic : startCloudflare)(9001) : null;
+const scripted = DRY ? (provider.format === "messages" ? startAnthropic(9001) : startCloudflare(9001, { lazy: process.argv.includes("--lazy") })) : null;
 
 // ---- the four sites, in a temporary copy that points to the gateway ----
 const work = mkdtempSync(join(tmpdir(), "many-hands-real-"));

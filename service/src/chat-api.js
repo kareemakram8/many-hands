@@ -3,11 +3,11 @@
 // unknown fields and half answers never reach the page.
 import { ENDINGS } from "./messages-api.js";
 
-export function toChatApi({ messages, tools }, { model, maxOutput, extra }) {
+export function toChatApi({ messages, tools, choice = "auto" }, { model, maxOutput, extra }) {
   return {
     model, stream: true, stream_options: { include_usage: true }, max_completion_tokens: maxOutput, ...extra,
     messages: messages.filter((item) => item.role !== "assistant" || item.content?.trim() || item.tool_calls?.length).map(({ role, content, tool_calls: calls, tool_call_id: id }) => ({ role, content: content ?? (role === "assistant" ? null : ""), ...(calls?.length ? { tool_calls: calls.map((call) => ({ id: call.id, type: "function", function: { name: call.function.name, arguments: call.function.arguments || "{}" } })) } : {}), ...(role === "tool" ? { tool_call_id: id } : {}) })),
-    ...(tools?.length ? { tools: tools.map(({ function: tool }) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.parameters ?? { type: "object", properties: {} } } })), tool_choice: "auto" } : {}),
+    ...(tools?.length ? { tools: tools.map(({ function: tool }) => ({ type: "function", function: { name: tool.name, description: tool.description ?? "", parameters: tool.parameters ?? { type: "object", properties: {} } } })), tool_choice: choice } : {}),
   };
 }
 

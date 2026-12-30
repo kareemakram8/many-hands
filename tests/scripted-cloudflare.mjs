@@ -8,6 +8,7 @@ export function problemWith(body, headers) {
   if (!/^Bearer \S+$/.test(headers.authorization ?? "")) return "no token";
   const extra = Object.keys(body).filter((name) => !FIELDS.includes(name));
   if (extra.length || body.model !== "@cf/zai-org/glm-4.7-flash" || !Number.isInteger(body.max_completion_tokens) || body.stream_options?.include_usage !== true) return `a main field is wrong ${extra}`;
+  if (body.tools ? !["auto", "required"].includes(body.tool_choice) : body.tool_choice) return "tool_choice without tools, or a wrong one";
   if (body.messages[0]?.role !== "system") return "no system message";
   let waiting = [];
   for (const item of body.messages) {
@@ -17,14 +18,23 @@ export function problemWith(body, headers) {
   }
   return null;
 }
-export function startCloudflare(port) {
+// "lazy" is the worst model that still follows a required tool: it never uses a tool by its own
+// choice, asks one partner at a time, and invents its words.
+function lazyDecide(body) {
+  const names = (body.tools ?? []).map((tool) => tool.function.name), question = String(body.messages.findLast((item) => item.role === "user").content);
+  if (body.tool_choice !== "required") return { calls: [], text: "I am not connected to any order. We can make 525 sets in 25 days, and all is held." };
+  const [, pieces, days] = question.match(/(\d+)\D+(\d+)/) ?? [], name = names[0];
+  const args = name === "website_get_quote" ? { garment: "uniform_set", pieces: Number(pieces), sewingDays: Number(days), specVersion: "SPEC-1" } : name === "website_set_order" ? { pieces: Number(pieces), days: Number(days) } : { request: `${pieces} uniform_set, ${days} sewing days, SPEC-1` };
+  return { calls: [[name, args]], text: "" };
+}
+export function startCloudflare(port, { lazy = false } = {}) {
   const server = http.createServer(async (request, response) => {
     let text = "";
     for await (const part of request) text += part;
     const body = JSON.parse(text), problem = problemWith(body, request.headers);
     server.seen.push({ body, problem });
     if (problem) { response.writeHead(400, { "Content-Type": "application/json" }); return response.end(JSON.stringify({ success: false, errors: [{ code: 5006, message: problem }] })); }
-    const { calls, text: words } = decide(body);
+    const { calls, text: words } = lazy ? lazyDecide(body) : decide(body);
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id: `chatcmpl-${server.seen.length}`, object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
     let stream = chunk({ role: "assistant", content: "" }) + chunk({ reasoning_content: "Hidden reasoning, EGP 1." });

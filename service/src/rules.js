@@ -2,6 +2,7 @@
 import { ChatReader, toChatApi } from "./chat-api.js";
 import { AnswerReader, toMessagesApi } from "./messages-api.js";
 import { PROVIDERS } from "./providers.js";
+import { steer } from "./steer.js";
 
 // A request from our sites is about 10,000 characters. Long chats grow, so leave room.
 export const MOST_BYTES = 120_000;
@@ -61,7 +62,10 @@ export function cleanRequest(text, { provider, maxOutput }) {
   if (!messages.every((item) => item && ["system", "user", "assistant", "tool"].includes(item.role) && isText(item.content))) return null;
   if (tools !== undefined && (!Array.isArray(tools) || tools.length > 12 || !tools.every((tool) => /^[a-zA-Z0-9_-]{1,128}$/.test(tool?.function?.name ?? "")))) return null;
   if (!messages.every((item) => item.tool_calls === undefined || (Array.isArray(item.tool_calls) && item.tool_calls.every((call) => typeof call?.id === "string" && typeof call.function?.name === "string" && isText(call.function.arguments))))) return null;
-  return provider.format === "messages" ? toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput }) : toChatApi({ messages, tools }, { model: provider.model, extra: provider.extra, maxOutput });
+  // Claude needs the same tools in every step, because its hidden thinking is signed with them.
+  if (provider.format === "messages") return toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput });
+  const next = steer({ messages, tools });
+  return toChatApi({ messages, tools: next.tools, choice: next.choice }, { model: provider.model, extra: provider.extra, maxOutput });
 }
 export const readerFor = (provider) => (provider.format === "messages" ? new AnswerReader() : new ChatReader());
 

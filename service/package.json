@@ -11,6 +11,6 @@
     "wrangler": "4.177.0"
   },
   "scripts": {
-    "test": "node --test test/messages-api.test.mjs test/service.test.mjs"
+    "test": "node --test test/messages-api.test.mjs test/steer.test.mjs test/service.test.mjs"
   }
 }
