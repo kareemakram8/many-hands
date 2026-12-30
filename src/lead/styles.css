@@ -80,7 +80,7 @@ main { display: grid; gap: var(--gap-4); padding: 36px max(var(--edge), calc((10
 .docked #agent-app .ns-inputbar button:not(.ns-send), .docked #agent-app .ns-chat > details { display: none; } .docked .assistant-panels { grid-template-columns: minmax(0, 1fr); margin: 0; }
 .docked #agent-app { flex: 1; display: flex; flex-direction: column; min-height: 0; } .docked .assistant-panels { flex: 1; min-height: 240px; } .docked #agent-app.ns-composed-app [data-ns-slot="chat"], .docked #agent-app.ns-composed-app:has(.ns-llmbadge.error) [data-ns-slot="chat"] { height: 100%; }
 #dock-close { justify-self: start; }
-@media (min-width: 1100px) { .has-dock { padding-right: 440px; } .has-dock main, .has-dock .top, .has-dock .guide { padding-inline: 32px; } .has-dock .hero, .has-dock .work, .has-dock .change { grid-template-columns: minmax(0, 1fr); } .has-dock .order { order: 9; } .has-dock .hero-words { padding-block: 6px; } }
+@media (min-width: 1100px) { .has-dock { padding-right: 440px; } .has-dock main, .has-dock .top, .has-dock .guide { padding-inline: 32px; } .has-dock .developers { --side: 32px; } .has-dock .hero, .has-dock .work, .has-dock .change { grid-template-columns: minmax(0, 1fr); } .has-dock .order { order: 9; } .has-dock .hero-words { padding-block: 6px; } }
 
 .log { border-top: 1.5px solid var(--line); padding-top: 8px; } .log summary { font: 700 1.3rem var(--display); } .log p { margin-bottom: 8px; } .log th, .log td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .log small { display: block; color: var(--soft); }
 
