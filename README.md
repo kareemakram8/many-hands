@@ -53,6 +53,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `browser` | Wrong, late and repeated messages on one partner link. It uses the two-site build |
 | `hostile-partner` | A partner that sends orders, false quotes and code, with an AI model that obeys it |
 | `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
+| `webdriver-steps` | The seven main steps in an installed Safari, Firefox or WebKitGTK |
 | `lazy-model` | An AI model that does not do its work, as a real one did once in ten runs |
 | `key-isolation`, `byok` | A visitor's own key goes only to the visitor's own AI provider |
 | `browser-support` | What works in one browser: works, limitation, failed or not run |

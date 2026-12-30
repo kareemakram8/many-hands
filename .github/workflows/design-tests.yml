@@ -1,0 +1,58 @@
+# Tests this branch on GitHub's computers before it is published. Local addresses and a
+# scripted AI: no key, no cost, and the published sites are not touched.
+name: Tests before publishing
+on:
+  workflow_dispatch:
+  push:
+    branches: [design/upgrade]
+permissions:
+  contents: read
+concurrency:
+  group: before-publishing-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NODE_NO_WARNINGS: "1"
+  KIT_COMMIT: b747a436d67a61ba09849e582977e732480575fd
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Rules and calculations", os: ubuntu-latest, run: "KIT=$KIT node --test tests/*.test.mjs" }
+          - { name: "The full story in Chrome", os: ubuntu-latest, run: "node tests/story.mjs $KIT $MODULES shots --slow" }
+          - { name: "The new design, laptop and phone", os: ubuntu-latest, run: "node tests/experience.mjs $KIT $MODULES shots" }
+          - { name: "Several partners, and a dishonest one", os: ubuntu-latest, run: "node tests/multi-partner.mjs $KIT $MODULES && node tests/hostile-partner.mjs $KIT $MODULES && node tests/lazy-model.mjs $KIT $MODULES" }
+          - { name: "Seven steps in Firefox", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=firefox", install: firefox }
+          - { name: "Seven steps in WebKit", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=webkit", install: webkit }
+          - { name: "Seven steps in the real Safari", os: macos-latest, run: "sudo safaridriver --enable; node tests/webdriver-steps.mjs $KIT --browser=safari" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: cognizant-ai-labs/agentic-web
+          ref: ${{ env.KIT_COMMIT }}
+          path: kit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - if: matrix.install
+        run: npx playwright install --with-deps ${{ matrix.install }}
+      - run: echo "KIT=$PWD/kit" >> "$GITHUB_ENV"; echo "MODULES=$PWD/node_modules" >> "$GITHUB_ENV"
+      - name: Build
+        run: node build.mjs kit > /dev/null
+      - name: Test
+        shell: bash
+        run: ${{ matrix.run }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ strategy.job-index }}
+          path: |
+            shots/
+            browser-results/
+          if-no-files-found: ignore
