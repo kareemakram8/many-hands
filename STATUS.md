@@ -20,7 +20,7 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | B-07a | Prepare four sites for Cloudflare Pages | Done | Rehearsed: 37 of 37 hosting checks | | B-07b |
 | B-07b | Publish four sites | Done | Published December 30, 2026, from `ae157c8`: 29 of 29 hosting checks | | B-08 |
 | B-08 | Test the published sites | In progress | Published sites, Chrome on Windows, scripted AI, December 30: 90 of 90 in the full story | B-06b, for the part with the hosted AI | B-10 |
-| B-09 | Safari and Firefox | In progress | Published sites, December 30, scripted AI: WebKit on Windows 7 of 7. Firefox: 3 of 7, then the test itself disturbed the page; corrected, to be run again. Firefox 162 on Linux, local addresses: 7 of 7. Safari: not run | A real iPhone or Mac | |
+| B-09 | Safari and Firefox | In progress | Published sites, December 30, scripted AI, on Windows: Firefox 155 7 of 7, WebKit 7 of 7. Firefox's first run stopped after 3 steps, because the test itself disturbed the page; the sites did not change. Safari: not run | A real iPhone or Mac | |
 | B-10 | A person who has never seen it | Blocked | None | B-08 | B-13b |
 | B-13a | Draft of the entry | Done | Draft only | | B-13b |
 | B-13b | Video, screenshots and entry | Not started | None | B-08, B-09, B-10 | |
