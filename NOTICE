@@ -14,6 +14,9 @@ assistant section, its styles, the manifest and the bridge page are made from th
 templates, with changes. The src/ folder follows the kit's structure for site actions and
 bridge actions.
 
-Fonts, in src/shared/fonts/ and in every built site:
+Fonts, in src/shared/fonts/. Each built site has only the ones it uses:
   Bricolage Grotesque: SIL Open Font License 1.1, see LICENSE-bricolage.txt
   Figtree: SIL Open Font License 1.1, see LICENSE-figtree.txt
+  Young Serif: SIL Open Font License 1.1, see LICENSE-youngserif.txt
+  Archivo: SIL Open Font License 1.1, see LICENSE-archivo.txt
+  Hepta Slab: SIL Open Font License 1.1, see LICENSE-heptaslab.txt

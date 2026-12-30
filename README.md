@@ -28,6 +28,8 @@ Add your key on the page, under **AI model settings**, with a low spending limit
 
 ## Test
 
+To click through the demo by hand with a scripted AI: `node build.mjs KIT`, then `node tests/preview.mjs KIT`.
+
 `KIT` is the agentic-web folder. Run `npm install` first: `MODULES` is then `node_modules`. The browser tests need Google Chrome at `/usr/bin/google-chrome`. They use a scripted AI model that lies on purpose, so they need no key and cost nothing. **They do not show how a real AI model behaves.**
 
 Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4.177.0, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
