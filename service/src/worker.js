@@ -4,7 +4,8 @@
 //   browser -> this service -> the spending ledger says yes -> the AI provider
 //
 // Rule: if anything is unclear, it asks nothing and spends nothing.
-import { MOST_BYTES, SAY, UsageReader, cleanRequest, costOf, highestCost, settings } from "./rules.js";
+import { AnswerReader } from "./messages-api.js";
+import { MOST_BYTES, SAY, cleanRequest, costOf, highestCost, settings } from "./rules.js";
 export { SpendingLedger } from "./ledger.js";
 
 const LEDGER_WAIT = 3_000;
@@ -82,7 +83,7 @@ export default {
     const clock = setTimeout(() => stop.abort(), config.seconds * 1000);
     let reply;
     try {
-      reply = await fetch(config.provider.url, { method: "POST", redirect: "manual", signal: stop.signal, body: sending, headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.PROVIDER_KEY}`, ...config.provider.headers(env.PROVIDER_WORKSPACE) } });
+      reply = await fetch(config.provider.url, { method: "POST", redirect: "manual", signal: stop.signal, body: sending, headers: config.provider.headers(env.PROVIDER_KEY, env.PROVIDER_WORKSPACE) });
     } catch {
       clearTimeout(clock);
       settle(null, { result: "no answer" }); // It may have started to work, so count it all.
@@ -90,25 +91,31 @@ export default {
     }
     if (reply.status !== 200 || !reply.body) {
       clearTimeout(clock);
-      context.waitUntil(reply.body?.cancel().catch(() => {}) ?? Promise.resolve());
+      // Only the kind of error and Anthropic's request number go into the notes, never its words.
+      const kind = await reply.json().then((body) => String(body?.error?.type ?? "").slice(0, 40)).catch(() => "");
       // A refusal costs nothing. After a server error, nobody knows.
-      settle(reply.status >= 300 && reply.status < 500 ? 0 : null, { result: "refused", status: reply.status });
+      settle(reply.status >= 300 && reply.status < 500 ? 0 : null, { result: "refused", status: reply.status, kind, request: reply.headers.get("request-id") });
       return answer(reply.status === 429 || reply.status === 529 ? 503 : 502, SAY.provider);
     }
 
-    // 3. Pass the answer on, and read only the token counts.
+    // 3. Translate the answer piece by piece, and count its tokens.
     const { readable, writable } = new TransformStream();
     context.waitUntil((async () => {
-      const from = reply.body.getReader(), to = writable.getWriter(), counts = new UsageReader();
+      const from = reply.body.getReader(), to = writable.getWriter(), reader = new AnswerReader(), encoder = new TextEncoder();
       let result = "complete";
       try {
         for (;;) {
           const { done, value } = await from.read();
           if (done) break;
-          counts.read(value);
-          await to.write(value);
+          const words = reader.read(value);
+          if (words) await to.write(encoder.encode(words));
+          // An error can come after a good start. Cut the stream, so that the page does not
+          // take half an answer for a whole one.
+          if (reader.failed) throw new Error(reader.failed);
         }
-        counts.end();
+        const last = reader.end();
+        if (reader.failed) throw new Error(reader.failed);
+        if (last) await to.write(encoder.encode(last));
         await to.close();
       } catch {
         result = "cut short";
@@ -117,8 +124,8 @@ export default {
         to.abort().catch(() => {});
       }
       clearTimeout(clock);
-      const { usage } = counts;
-      settle(usage && counts.finished && result === "complete" ? costOf(price, usage.input, usage.output) : null, { result, ...(usage ?? { input: null, output: null }) });
+      const { usage, stop: ending, model } = reader;
+      settle(usage && reader.finished && result === "complete" ? costOf(price, usage) : null, { result, ending, model, why: reader.failed ?? undefined, ...(usage ?? { input: null, output: null }) });
     })());
     return new Response(readable, { headers: { ...cors, "Content-Type": "text/event-stream" } });
   },

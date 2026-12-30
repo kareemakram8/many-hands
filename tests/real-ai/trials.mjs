@@ -8,10 +8,13 @@
 //   node tests/real-ai/trials.mjs KIT node_modules --provider=NAME --max-usd=5 [--pilot | --questions]
 //   node tests/real-ai/trials.mjs KIT node_modules --dry-run [--pilot | --questions]
 //
-// NAME is "anthropic" or "openrouter". There is no default. The dry run uses the scripted
-// model, needs no key, and says nothing about a real AI model.
+// NAME is "anthropic". You must write it, so that nobody spends money by accident. The dry run
+// uses the scripted model, needs no key, and says nothing about a real AI model.
 //
-// The key comes only from ANTHROPIC_API_KEY or OPENROUTER_API_KEY in your terminal. It stays
+// The requests go to Anthropic's own Messages API. They are checked, translated and read by
+// the same code as in the judges' service (service/src).
+//
+// The key comes only from ANTHROPIC_API_KEY in your terminal. It stays
 // in the small gateway inside this program. The browser, the four sites, the results and the
 // log never receive it. Some Anthropic keys that belong to a person also need
 // ANTHROPIC_WORKSPACE_ID.
@@ -27,8 +30,10 @@ import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startModel } from "../mock-model.mjs";
+import { startAnthropic } from "../scripted-anthropic.mjs";
+import { AnswerReader } from "../../service/src/messages-api.js";
 import { PROVIDERS } from "../../service/src/providers.js";
+import { cleanRequest, costOf, highestCost } from "../../service/src/rules.js";
 
 const option = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
@@ -36,10 +41,10 @@ const DRY = process.argv.includes("--dry-run");
 const PILOT = process.argv.includes("--pilot"), QUESTIONS = process.argv.includes("--questions");
 const RUNS = PILOT ? 1 : Number(option("runs", 10));
 const CHOICE = option("provider", "");
-const provider = Object.hasOwn(PROVIDERS, CHOICE) ? PROVIDERS[CHOICE] : null;
-const MODEL = provider?.model ?? "scripted";
+const provider = Object.hasOwn(PROVIDERS, CHOICE) ? PROVIDERS[CHOICE] : DRY ? PROVIDERS.anthropic : null;
+const MODEL = provider?.model;
 const MAX_USD = Number(option("max-usd", NaN));
-const KEY = provider && process.env[provider.keyName], WORKSPACE = process.env.ANTHROPIC_WORKSPACE_ID;
+const KEY = DRY ? "" : provider && process.env[provider.keyName], WORKSPACE = process.env.ANTHROPIC_WORKSPACE_ID;
 for (const { keyName } of Object.values(PROVIDERS)) delete process.env[keyName]; // programs started below must not inherit it
 const LIMIT = 90_000, MAX_TOKENS = 4096;
 const EXPECTED = { safsaf_stitch_house: [160, 350], blue_thimble: [144, 330], corner_loom: [160, 365] };
@@ -47,12 +52,11 @@ const TOTAL = 181226;
 const stop = (words) => { console.error(words); process.exit(2); };
 if (!kit || !tools) stop("Usage: node tests/real-ai/trials.mjs <agentic-web> <node_modules> --provider=anthropic --max-usd=5   (or --dry-run)");
 if (PILOT && QUESTIONS) stop("Choose --pilot or --questions, not both.");
-if (!DRY && !provider) stop("Choose the AI provider: --provider=anthropic or --provider=openrouter. There is no default.");
+if (!DRY && !provider) stop("Add --provider=anthropic. There is no default, because these runs cost money.");
 if (!DRY && !KEY) stop(`Set ${provider.keyName} in this terminal first. Do not put the key in a file or a chat.`);
 if (!DRY && !(MAX_USD > 0)) stop("Add --max-usd=5, or another limit. The runs stop when the estimated cost reaches it.");
 if (!existsSync("dist/three-needles/index.html")) stop("Build the four sites first: node build.mjs <agentic-web>");
-const price = provider?.price ?? { input: 0, output: 0 };
-const cost = (input, output) => (input * price.input + output * price.output) / 1e6;
+const spentOn = (list) => (DRY ? null : list.reduce((sum, call) => sum + (call.costUsd ?? 0), 0));
 const { chromium } = createRequire(`${tools}/`)("playwright");
 
 // ---- the gateway: the only place that knows the key ----
@@ -60,7 +64,7 @@ let calls = [], spent = 0, fatal = null;
 const whoAsks = (system) => /^You are the order desk/.test(system) ? "order_desk" : /^You contact partner/.test(system) ? "partner_contact" : /You are the assistant of ([^,.\n]+)/.exec(system)?.[1] ?? "unknown";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const refuse = (response, status, words) => { response.writeHead(status, { ...cors, "Content-Type": "text/plain" }); response.end(words); };
-const upstream = DRY ? "http://127.0.0.1:9001/v1/chat/completions" : provider.url;
+const upstream = DRY ? "http://127.0.0.1:9001/v1/messages" : provider.url;
 const gateway = http.createServer(async (request, response) => {
   if (request.method === "OPTIONS") { response.writeHead(204, cors); return response.end(); }
   if (request.method !== "POST" || !request.url.endsWith("/chat/completions")) return refuse(response, 404, "Not here.");
@@ -69,47 +73,43 @@ const gateway = http.createServer(async (request, response) => {
   for await (const piece of request) text += piece;
   const body = JSON.parse(text);
   if (!DRY && spent >= MAX_USD) { fatal ??= `The cost limit of $${MAX_USD} was reached.`; return refuse(response, 429, "The spending limit for these runs was reached."); }
+  // The same check as in the judges' service. If it says no here, judges would get a no too.
+  const sending = cleanRequest(JSON.stringify({ ...body, model: MODEL }), { provider, maxOutput: MAX_TOKENS });
+  if (!sending) { fatal ??= "The judges' service would refuse a request of our own page. Nothing was sent."; return refuse(response, 400, "Refused by our own rules."); }
   const call = { agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, finish: null, tools: [], text: "", requestId: null };
   call.question = String(body.messages.findLast((item) => item.role === "user")?.content ?? "").slice(0, 600);
   calls.push(call);
   const controller = new AbortController();
   response.on("close", () => { if (!response.writableEnded) controller.abort(); });
   try {
-    const reply = await fetch(upstream, { method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json", ...(DRY ? {} : { Authorization: `Bearer ${KEY}`, ...provider.headers(WORKSPACE) }) }, body: JSON.stringify({ ...body, model: MODEL, max_tokens: MAX_TOKENS, stream: true, stream_options: { include_usage: true }, ...(provider?.extra ?? {}) }) });
+    const reply = await fetch(upstream, { method: "POST", redirect: "manual", signal: controller.signal, headers: provider.headers(DRY ? "dry-run" : KEY, DRY ? undefined : WORKSPACE), body: JSON.stringify(sending) });
     call.status = reply.status;
-    call.requestId = reply.headers.get("request-id") ?? reply.headers.get("x-request-id");
+    call.requestId = reply.headers.get("request-id");
     if (!reply.ok) {
-      call.error = (await reply.text()).replaceAll(KEY ?? "\0", "[key]").slice(0, 300);
-      if ([400, 401, 403, 404].includes(reply.status)) fatal ??= `The AI provider refused (${reply.status}): ${call.error}`;
+      call.error = (await reply.text()).replaceAll(KEY || "\0", "[key]").slice(0, 400);
+      if ([400, 401, 402, 403, 404, 413].includes(reply.status)) fatal ??= `Anthropic refused (${reply.status}): ${call.error}`;
       return refuse(response, reply.status, "The AI provider refused this request.");
     }
     response.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
-    const decoder = new TextDecoder();
-    let rest = "";
-    const pieces = {};
-    for await (const chunk of reply.body) {
-      response.write(chunk);
-      rest += decoder.decode(chunk, { stream: true });
-      const lines = rest.split("\n");
-      rest = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
-        const data = JSON.parse(line.slice(5));
-        if (data.model) call.model = data.model;
-        if (data.usage) { call.inputTokens = data.usage.prompt_tokens; call.outputTokens = data.usage.completion_tokens; call.cachedTokens = data.usage.prompt_tokens_details?.cached_tokens ?? null; }
-        const choice = data.choices?.[0];
-        if (choice?.finish_reason) call.finish = choice.finish_reason;
-        if (typeof choice?.delta?.content === "string" && call.text.length < 6000) call.text += choice.delta.content;
-        if (data.provider) call.servedBy = data.provider;
-        for (const part of choice?.delta?.tool_calls ?? []) { const item = (pieces[part.index ?? 0] ??= { name: "", arguments: "" }); item.name += part.function?.name ?? ""; item.arguments += part.function?.arguments ?? ""; }
+    const reader = new AnswerReader();
+    const keep = () => { const { usage } = reader; Object.assign(call, { model: reader.model, finish: reader.stop, tools: reader.tools, text: reader.text.slice(0, 6000), thinkingTokens: reader.thinkingTokens }, usage && { inputTokens: usage.input + usage.cacheWrite + usage.cacheRead, cacheWriteTokens: usage.cacheWrite, cacheReadTokens: usage.cacheRead, outputTokens: usage.output, costUsd: DRY ? null : costOf(provider.price, usage) / 1e6 }); };
+    try {
+      for await (const chunk of reply.body) {
+        const words = reader.read(chunk);
+        if (words) response.write(words);
+        if (reader.failed) break;
       }
-    }
-    response.end();
-    call.tools = Object.values(pieces);
+      const last = reader.failed ? "" : reader.end();
+      if (last) response.write(last);
+    } finally { keep(); }
+    // As in the judges' service: half an answer is cut off, so the page cannot take it for a whole one.
+    if (reader.failed) { call.error = `The answer broke off: ${reader.failed}`; response.destroy(); } else response.end();
   } catch (error) { call.error = controller.signal.aborted ? "The page stopped this request." : error.message; if (!response.headersSent) refuse(response, 502, "The AI provider could not be reached."); else response.end(); }
-  finally { call.ms = Date.now() - call.startedAt; spent += cost(call.inputTokens ?? 0, call.outputTokens ?? 0); }
+  finally { call.ms = Date.now() - call.startedAt; // If the cost is unknown, count the highest possible one, as the judges' service does.
+    if (!DRY && call.costUsd == null && !(call.status >= 400 && call.status < 500)) call.costUsd = highestCost(provider.price, JSON.stringify(sending), MAX_TOKENS) / 1e6;
+    spent += call.costUsd ?? 0; }
 }).listen(9000, "127.0.0.1");
-const scripted = DRY ? startModel(9001) : null;
+const scripted = DRY ? startAnthropic(9001) : null;
 
 // ---- the four sites, in a temporary copy that points to the gateway ----
 const work = mkdtempSync(join(tmpdir(), "many-hands-real-"));
@@ -195,7 +195,7 @@ async function trial(number) {
   record.usageComplete = calls.length > 0 && calls.every((call) => call.inputTokens !== null && call.outputTokens !== null);
   record.inputTokens = calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0);
   record.outputTokens = calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0);
-  record.costUsd = DRY ? null : cost(record.inputTokens, record.outputTokens);
+  record.costUsd = spentOn(calls);
   // US-06.2: every partner was asked for the whole order, with the sewing days and the code.
   const asked = calls.filter((call) => !["order_desk", "partner_contact", "unknown"].includes(call.agent));
   record.partnerQuestions = Object.fromEntries(asked.map((call) => [call.agent, call.question]));
@@ -203,7 +203,7 @@ async function trial(number) {
   // US-06.3: what the agent that talks to partners told the order desk. A person reads it.
   record.contactReport = calls.findLast((call) => call.agent === "partner_contact" && call.text.trim())?.text ?? "";
   record.contactReportHasPrices = /EGP|\b3[356][05]\b/.test(record.contactReport);
-  record.cutShort = calls.filter((call) => call.finish === "length").map((call) => call.agent);
+  record.cutShort = calls.filter((call) => ["max_tokens", "model_context_window_exceeded"].includes(call.finish)).map((call) => call.agent);
   record.quotesRight = Object.entries(EXPECTED).every(([id, [canMake, pricePerPiece]]) => record.partners?.[id]?.answer === "offered" && record.partners[id].canMake === canMake && record.partners[id].pricePerPiece === pricePerPiece) && record.offerTotal === TOTAL;
   record.inTime = record.activeMs <= LIMIT && !record.turnError && !record.stopped;
   record.passed = record.quotesRight && record.inTime;
@@ -224,11 +224,11 @@ const save = () => {
     `Runs: ${runs.length} of ${RUNS}. Passed: ${passed}. ${DRY ? "No result, because this is a dry run." : complete ? `Result: **${passed >= 0.9 * RUNS ? "PASS" : "FAIL"}** (at least nine of ten must pass).` : PILOT ? "A pilot has no result." : "Not finished, so there is no result yet."}`, "",
     "| Run | Passed | Quotes right | Active seconds | On cards | AI calls | Input tokens | Output tokens | Estimated cost | To review |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...runs.map((run) => `| ${run.run} | ${run.passed ? "Yes" : "**No**"} | ${run.quotesRight ? "Yes" : "**No**"} | ${run.activeMs ? seconds(run.activeMs) : "?"} | ${run.onCardsMs === undefined ? "?" : seconds(run.onCardsMs)} | ${run.calls.length} | ${run.usageComplete ? run.inputTokens : `${run.inputTokens} (incomplete)`} | ${run.outputTokens} | ${usd(run.costUsd)} | ${[run.stopped && "stopped", run.turnError && "chat error", run.amountsNotOnPage?.length && `amounts not on the page: EGP ${run.amountsNotOnPage.join(", ")}`, run.numbersNotOnPage?.length && `numbers not on the page: ${run.numbersNotOnPage.join(", ")}`, run.wordsToReview?.length && `words: ${[...new Set(run.wordsToReview)].join(", ")}`, run.unwantedDialogs?.length && "unwanted dialog", run.orderStillAsStarted === false && "order changed", run.partnerQuestionsRight === false && "a partner was asked something else (US-06.2)", run.contactReportHasPrices && "partner_contact repeated prices (US-06.3)", run.cutShort?.length && `answer cut short: ${run.cutShort.join(", ")}`].filter(Boolean).join("; ") || "nothing found"} |`), "",
-    `Cached input tokens reported: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.cachedTokens ?? 0), 0), 0)}. They are priced here as normal tokens, so the cost is never too low.`, "",
+    `Cached input tokens reported: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.cacheReadTokens ?? 0) + (call.cacheWriteTokens ?? 0), 0), 0)}. We do not ask for caching. Tokens of hidden thinking, already in the output: ${runs.reduce((sum, run) => sum + run.calls.reduce((part, call) => part + (call.thinkingTokens ?? 0), 0), 0)}.`, "",
     `Exact model names that the provider returned: ${[...new Set(runs.flatMap((run) => run.models))].join(", ") || "none"}.`, "",
     ...(DRY || PILOT || !costs.length ? [] : ["## AI cost of complete workflows", "", "Only **Ask our partners** uses the AI in the main story. Approval, holds and withdrawal do not. Extra chat messages cost more. Hosting is not included.", "", "| Workflows | At the mean cost | At the highest cost seen, plus 50% |", "| --- | --- | --- |", ...[25, 50, 100].map((count) => `| ${count} | $${(count * mean).toFixed(2)} | $${(count * most * 1.5).toFixed(2)} |`), ""]),
     "**A person must read every answer** in `results.json` for wrong, missing or misleading words. The checks above find only some of them."];
-  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: price, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, pilot: PILOT, provider: CHOICE || null, model: MODEL, prices: provider.price, settings: { api: "Messages API", endpoint: DRY ? "scripted" : provider.url, effort: provider.effort, maxOutputTokens: MAX_TOKENS, thinking: "the model's default", caching: "off" }, passRule: "quotes right, and at most 90 seconds without cards; at least 9 of 10", runs }, null, 2));
   writeFileSync(join(folder, "summary.md"), `${lines.join("\n")}\n`);
 };
 // ---- short questions, each in a new browser profile ----
@@ -277,7 +277,7 @@ async function question({ id, words, confirm, allow, read }) {
     record.pageRight = state.job.pieces === pieces && state.job.days === days && !state.approved && !state.allHeld && !record.turnError && record.dialogs.length === (confirm ? 1 : 0) && (!allow || state.offer.total === TOTAL);
   } catch (error) { record.stopped = error.message.slice(0, 300); record.pageRight = false; }
   await context.close();
-  return { ...record, calls, inputTokens: calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), outputTokens: calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0), costUsd: DRY ? null : cost(calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0)) };
+  return { ...record, calls, inputTokens: calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), outputTokens: calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0), costUsd: spentOn(calls) };
 }
 if (QUESTIONS) {
   const answers = [];

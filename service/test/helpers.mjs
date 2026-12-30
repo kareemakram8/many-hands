@@ -10,29 +10,34 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // A scripted AI provider. `mode` says how it behaves for the next requests.
 export async function startProvider(port) {
-  const provider = { calls: [], mode: "good", delay: 0, usage: { prompt_tokens: 1000, completion_tokens: 200 } };
+  const provider = { calls: [], mode: "good", delay: 0, usage: { input_tokens: 700, cache_creation_input_tokens: 100, cache_read_input_tokens: 200, output_tokens: 200 } };
   provider.server = http.createServer(async (request, response) => {
     let text = "";
     for await (const part of request) text += part;
-    const call = { headers: request.headers, body: JSON.parse(text), closed: false };
+    const call = { path: request.url, headers: request.headers, body: JSON.parse(text), closed: false };
     provider.calls.push(call);
     response.on("close", () => { call.closed = !response.writableEnded; });
     const { mode, usage } = provider;
     await wait(provider.delay);
     if (mode === "drop") return request.socket.destroy();
     if (mode === "hang") return;
-    if (Number(mode)) { response.writeHead(Number(mode), { "Content-Type": "application/json" }); return response.end(`{"error":{"message":"secret detail ${KEY}"}}`); }
+    if (Number(mode)) { response.writeHead(Number(mode), { "Content-Type": "application/json" }); return response.end(`{"type":"error","error":{"type":"some_error","message":"secret detail ${KEY}"}}`); }
     response.writeHead(200, { "Content-Type": "text/event-stream" });
-    const send = (data) => response.write(`data: ${JSON.stringify(data)}\n\n`);
-    send({ model: "scripted", choices: [{ index: 0, delta: { role: "assistant", content: "Hello " } }] });
+    const send = (type, data = {}) => response.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    send("message_start", { message: { id: "msg_1", role: "assistant", content: [], model: "claude-sonnet-5-6", usage: { ...usage, output_tokens: 1 } } });
+    send("ping");
+    if (mode === "refusal") { send("message_delta", { delta: { stop_reason: "refusal" }, usage: { output_tokens: usage.output_tokens } }); send("message_stop"); return response.end(); }
+    send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+    send("content_block_delta", { index: 0, delta: { type: "text_delta", text: "Hello " } });
     if (mode === "cut") { await wait(50); return request.socket.destroy(); }
-    if (mode === "endless") { const timer = setInterval(() => send({ choices: [{ index: 0, delta: { content: "more " } }] }), 30); response.on("close", () => clearInterval(timer)); return; }
-    send({ choices: [{ index: 0, delta: { content: "there." }, finish_reason: "stop" }] });
-    if (mode === "no usage") return response.end("data: [DONE]\n\n");
-    if (mode === "ends early") { send({ choices: [], usage }); return response.end(); }
-    // The counts arrive in two pieces, as they can on a real network.
-    const last = `data: ${JSON.stringify({ choices: [], usage })}\n\ndata: [DONE]\n\n`;
-    response.write(last.slice(0, 25)); await wait(20); response.end(last.slice(25));
+    if (mode === "error later") { send("error", { error: { type: "overloaded_error", message: `Overloaded ${KEY}` } }); return response.end(); }
+    if (mode === "endless") { const timer = setInterval(() => send("content_block_delta", { index: 0, delta: { type: "text_delta", text: "more " } }), 30); response.on("close", () => clearInterval(timer)); return; }
+    send("content_block_delta", { index: 0, delta: { type: "text_delta", text: "there." } });
+    send("content_block_stop", { index: 0 });
+    if (mode === "ends early") { send("message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: usage.output_tokens } }); return response.end(); }
+    // The end arrives in two pieces, as it can on a real network.
+    const last = `event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: usage.output_tokens } })}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n\n`;
+    response.write(last.slice(0, 45)); await wait(20); response.end(last.slice(45));
   });
   await new Promise((ready) => provider.server.listen(port, "127.0.0.1", ready));
   return provider;
@@ -44,7 +49,7 @@ export async function startService({ port, vars = {}, folder = mkdtempSync(join(
   writeFileSync(config, JSON.stringify({
     name: "judges-test", main: join(here, entry), compatibility_date: "2026-12-01",
     durable_objects: { bindings: [{ name: "LEDGER", class_name: "SpendingLedger" }] }, migrations: [{ tag: "v1", new_sqlite_classes: ["SpendingLedger"] }],
-    vars: { SERVICE_ON: "yes", PROVIDER: "anthropic", SPENDING_CAP_USD: "100", ALLOWED_ORIGINS: `${ORIGIN},http://localhost:8082`, VISITOR_WORKFLOWS_PER_DAY: "1000", REQUESTS_PER_WORKFLOW: "12", VISITOR_REQUESTS_PER_MINUTE: "1000", MAX_OUTPUT_TOKENS: "4096", PROVIDER_SECONDS: "95", TEST_PROVIDER_URL: "http://127.0.0.1:9100/v1/chat/completions", ...vars },
+    vars: { SERVICE_ON: "yes", PROVIDER: "anthropic", SPENDING_CAP_USD: "100", ALLOWED_ORIGINS: `${ORIGIN},http://localhost:8082`, VISITOR_WORKFLOWS_PER_DAY: "1000", REQUESTS_PER_WORKFLOW: "12", VISITOR_REQUESTS_PER_MINUTE: "1000", MAX_OUTPUT_TOKENS: "4096", PROVIDER_SECONDS: "95", TEST_PROVIDER_URL: "http://127.0.0.1:9100/v1/messages", ...vars },
   }));
   // Secrets live apart from the settings, as in real use, and wrangler does not print them.
   writeFileSync(join(folder, ".dev.vars"), `PROVIDER_KEY=${KEY}\nVISITOR_SALT=salt\n`);

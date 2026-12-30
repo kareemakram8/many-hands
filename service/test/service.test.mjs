@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import { KEY, ORIGIN, ask, bodyOf, startProvider, startService, until, wait } from "./helpers.mjs";
 import { SAY, cleanRequest, costOf, highestCost, settings } from "../src/rules.js";
 import { PROVIDERS } from "../src/providers.js";
+import { ENDINGS } from "../src/messages-api.js";
 
 const { provider: chosen } = { provider: PROVIDERS.anthropic };
 const most = (body, maxOutput = 4096) => highestCost(chosen.price, JSON.stringify(cleanRequest(body, { provider: chosen, maxOutput })), maxOutput);
-const REAL = costOf(chosen.price, 1000, 200); // what the scripted provider reports
+const REAL = 700 * 2 + 100 * 2.5 + 200 * 0.1 + 200 * 10; // what the scripted provider reports
 let ai, port = 8800;
 const start = (vars, more) => startService({ port: (port += 1), vars, ...more });
 const quiet = (service) => until(async () => (await service.state()).reserved === 0);
@@ -35,7 +36,8 @@ describe("one normal service", () => {
     await quiet(service);
     assert.equal((await service.state()).spent - spent, REAL);
     const { headers, body } = ai.calls[0];
-    assert.equal(headers.authorization, `Bearer ${KEY}`);
+    assert.deepEqual([ai.calls[0].path, headers["x-api-key"], headers["anthropic-version"], headers.authorization], ["/v1/messages", KEY, "2023-06-01", undefined], "Anthropic's own API, with the key only here");
+    assert.deepEqual([body.system, body.messages, body.output_config], ["You are the order desk of Three Needles Cooperative, a small workshop.", [{ role: "user", content: [{ type: "text", text: "Hello" }] }], { effort: "medium" }]);
     assert.equal(body.model, "claude-sonnet-5-6");
     assert.equal(body.max_tokens, 4096);
     assert.ok(!headers.origin && !headers.cookie && !headers["cf-connecting-ip"], "nothing about the visitor goes to the provider");
@@ -44,7 +46,7 @@ describe("one normal service", () => {
   test("the browser cannot choose the model, the length or other settings", async () => {
     fresh();
     await (await ask(service, bodyOf("Settings", { max_tokens: 100000, temperature: 0.1, metadata: { a: 1 }, provider: { order: ["x"] }, n: 5 }))).text();
-    assert.deepEqual(Object.keys(ai.calls[0].body).sort(), ["max_tokens", "messages", "model", "stream", "stream_options"]);
+    assert.deepEqual(Object.keys(ai.calls[0].body).sort(), ["max_tokens", "messages", "model", "output_config", "stream", "system"]);
     assert.equal(ai.calls[0].body.max_tokens, 4096);
     assert.equal((await ask(service, bodyOf("Other model", { model: "claude-opus-5-6" }))).status, 400);
     assert.equal(ai.calls.length, 1);
@@ -96,15 +98,25 @@ describe("one normal service", () => {
     }
   });
 
-  test("an answer that breaks off, has no counts or ends too early counts in full", async () => {
-    for (const mode of ["cut", "no usage", "ends early"]) {
+  test("an answer that breaks off, fails later or ends too early is cut for the page too, and counts in full", async () => {
+    for (const mode of ["cut", "error later", "ends early"]) {
       fresh(mode);
       const { spent } = await service.state();
       const body = bodyOf(`Broken ${mode}`);
-      await (await ask(service, body)).text().catch(() => {});
+      const whole = await (await ask(service, body)).text().then(() => true, () => false);
+      assert.equal(whole, false, `${mode}: the page must see a broken answer, not a short one`);
       await quiet(service);
       assert.equal((await service.state()).spent - spent, most(body), mode);
     }
+  });
+
+  test("when Claude declines, the visitor reads why, and the real cost counts", async () => {
+    fresh("refusal");
+    const { spent } = await service.state();
+    const text = await (await ask(service, bodyOf("Refuse me"))).text();
+    assert.ok(text.includes(ENDINGS.refusal) && text.includes('"finish_reason":"content_filter"') && text.includes("[DONE]"));
+    await quiet(service);
+    assert.equal((await service.state()).spent - spent, REAL);
   });
 
   test("when the visitor leaves, the provider is stopped and the request counts in full", async () => {
@@ -149,9 +161,9 @@ describe("one normal service", () => {
     await (await ask(service, bodyOf("My secret order"), { "x-test-address": "203.0.113.77" })).text();
     await until(() => service.notes().some((item) => item.event === "answered"));
     await wait(300);
-    for (const word of ["My secret order", "203.0.113.77", KEY, "secret detail"]) assert.ok(!service.log.includes(word), word);
-    const { event, visitor, ms, micros, result, input, output } = service.notes().findLast((item) => item.event === "answered");
-    assert.deepEqual([event, visitor.length, ms > 0, micros, result, input, output], ["answered", 8, true, REAL, "complete", 1000, 200]);
+    for (const word of ["My secret order", "203.0.113.77", KEY, "secret detail", "Overloaded"]) assert.ok(!service.log.includes(word), word);
+    const { event, visitor, ms, micros, result, ending, input, output } = service.notes().findLast((item) => item.event === "answered");
+    assert.deepEqual([event, visitor.length, ms > 0, micros, result, ending, input, output], ["answered", 8, true, REAL, "complete", "end_turn", 700, 200]);
   });
 
   test("the health page says ready, without amounts", async () => {
@@ -187,8 +199,8 @@ test("the cap holds after a restart, and the health page says so", async () => {
   const each = most(bodyOf("A"));
   const vars = { SPENDING_CAP_USD: String((each * 1.5) / 1e6) };
   let service = await start(vars);
-  fresh("no usage"); // unknown cost, so it counts in full
-  await (await ask(service, bodyOf("A"))).text();
+  fresh("cut"); // unknown cost, so it counts in full
+  await (await ask(service, bodyOf("A"))).text().catch(() => {});
   await quiet(service);
   await service.stop({ keep: true });
   service = await start(vars, { folder: service.folder });
@@ -266,17 +278,13 @@ test("switched off, or with any setting missing, it asks nothing", async () => {
     assert.deepEqual([other.status, await other.text(), (await (await fetch(`${without.url}/health`)).json()).state], [503, SAY.setup, "not ready"]);
     assert.equal(ai.calls.length, 0);
   } finally { await off.stop(); await without.stop(); }
-  const full = { SERVICE_ON: "yes", PROVIDER: "openrouter", PROVIDER_KEY: "k", VISITOR_SALT: "s", ALLOWED_ORIGINS: "https://a.example", SPENDING_CAP_USD: "1", VISITOR_WORKFLOWS_PER_DAY: "1", REQUESTS_PER_WORKFLOW: "12", VISITOR_REQUESTS_PER_MINUTE: "4", MAX_OUTPUT_TOKENS: "10", PROVIDER_SECONDS: "9" };
+  const full = { SERVICE_ON: "yes", PROVIDER: "anthropic", PROVIDER_KEY: "k", VISITOR_SALT: "s", ALLOWED_ORIGINS: "https://a.example", SPENDING_CAP_USD: "1", VISITOR_WORKFLOWS_PER_DAY: "1", REQUESTS_PER_WORKFLOW: "12", VISITOR_REQUESTS_PER_MINUTE: "4", MAX_OUTPUT_TOKENS: "10", PROVIDER_SECONDS: "9" };
   assert.equal(settings(full).ready, true);
   for (const name of Object.keys(full).filter((item) => item !== "SERVICE_ON")) for (const value of [undefined, "", ...(/USD|_PER_|TOKENS|SECONDS/.test(name) ? ["0", "-1", "abc", "Infinity"] : [])]) assert.equal(settings({ ...full, [name]: value }).ready, false, `${name}=${value}`);
-  for (const name of ["constructor", "__proto__", "Anthropic"]) assert.equal(settings({ ...full, PROVIDER: name }).ready, false, name);
+  for (const name of ["constructor", "__proto__", "Anthropic", "openrouter"]) assert.equal(settings({ ...full, PROVIDER: name }).ready, false, name);
 });
 
-test("the real key can only go to the chosen provider, and OpenRouter is fixed to Anthropic without a fallback", () => {
-  const base = { PROVIDER: "openrouter" };
-  assert.equal(settings({ ...base, TEST_PROVIDER_URL: "https://evil.example/v1" }).provider.url, PROVIDERS.openrouter.url);
-  assert.equal(settings({ ...base, TEST_PROVIDER_URL: "http://127.0.0.1:1@evil.example/" }).provider.url, PROVIDERS.openrouter.url);
-  const sent = cleanRequest(bodyOf("x", { model: "anthropic/claude-sonnet-5.6" }), { provider: PROVIDERS.openrouter, maxOutput: 5 });
-  assert.deepEqual(sent.provider, { only: ["anthropic"], allow_fallbacks: false, data_collection: "deny" });
-  assert.deepEqual(Object.values(PROVIDERS).map((item) => item.model), ["claude-sonnet-5-6", "anthropic/claude-sonnet-5.6"], "the agreed model, and no other");
+test("the real key can only go to Anthropic, and only to the agreed model", () => {
+  for (const TEST_PROVIDER_URL of ["https://evil.example/v1", "http://127.0.0.1:1@evil.example/"]) assert.equal(settings({ PROVIDER: "anthropic", TEST_PROVIDER_URL }).provider.url, "https://api.anthropic.com/v1/messages");
+  assert.deepEqual(Object.values(PROVIDERS).map((item) => [item.url, item.model]), [["https://api.anthropic.com/v1/messages", "claude-sonnet-5-6"]], "one provider, one model, no fallback");
 });

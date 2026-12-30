@@ -1,4 +1,5 @@
 // What the service accepts, what it costs and what it says. No network and no storage here.
+import { toMessagesApi } from "./messages-api.js";
 import { PROVIDERS } from "./providers.js";
 
 // A request from our sites is about 10,000 characters. Long chats grow, so leave room.
@@ -45,7 +46,7 @@ export function settings(env) {
 const OUR_AGENTS = /^(You are the order desk of Three Needles Cooperative,|You contact partner workshops for Three Needles Cooperative's order desk\.|You are the assistant of (Three Needles Cooperative|Safsaf Stitch House|Blue Thimble|Corner Loom), a small workshop)/;
 const isText = (value) => value === null || value === undefined || typeof value === "string";
 
-// Returns the request to send on, built again from the parts we allow, or null.
+// Returns the request for the provider, built again from the parts we allow, or null.
 export function cleanRequest(text, { provider, maxOutput }) {
   let body;
   try { body = JSON.parse(text); } catch { return null; }
@@ -54,36 +55,13 @@ export function cleanRequest(text, { provider, maxOutput }) {
   if (!Array.isArray(messages) || !messages.length || messages.length > MOST_MESSAGES) return null;
   if (messages[0]?.role !== "system" || !OUR_AGENTS.test(String(messages[0].content))) return null;
   if (!messages.every((item) => item && ["system", "user", "assistant", "tool"].includes(item.role) && isText(item.content))) return null;
-  if (tools !== undefined && (!Array.isArray(tools) || tools.length > 12)) return null;
-  return {
-    model: provider.model,
-    messages: messages.map(({ role, content, tool_calls, tool_call_id, name }) => ({ role, content, ...(tool_calls ? { tool_calls } : {}), ...(tool_call_id ? { tool_call_id } : {}), ...(name ? { name } : {}) })),
-    ...(tools?.length ? { tools, tool_choice: "auto" } : {}),
-    max_tokens: maxOutput, stream: true, stream_options: { include_usage: true }, ...provider.extra,
-  };
+  if (tools !== undefined && (!Array.isArray(tools) || tools.length > 12 || !tools.every((tool) => /^[a-zA-Z0-9_-]{1,128}$/.test(tool?.function?.name ?? "")))) return null;
+  if (!messages.every((item) => item.tool_calls === undefined || (Array.isArray(item.tool_calls) && item.tool_calls.every((call) => typeof call?.id === "string" && typeof call.function?.name === "string" && isText(call.function.arguments))))) return null;
+  return toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput });
 }
 
 // All money is in whole millionths of a dollar.
-export const costOf = (price, input, output) => Math.ceil((input * price.input + output * price.output) * MICRO);
-// One token is at least one byte, so the number of bytes is never too low.
-export const highestCost = (price, sent, maxOutput) => costOf(price, new TextEncoder().encode(sent).length + EXTRA_TOKENS, maxOutput);
-
-// Reads the token counts from the provider's stream as it passes, and nothing else.
-export class UsageReader {
-  #rest = ""; #decoder = new TextDecoder(); usage = null; finished = false;
-  read(bytes) {
-    this.#rest += this.#decoder.decode(bytes, { stream: true });
-    const lines = this.#rest.split("\n");
-    this.#rest = lines.pop();
-    for (const line of lines) this.#line(line.trim());
-  }
-  end() { this.#line(this.#rest.trim()); this.#rest = ""; }
-  #line(line) {
-    if (line === "data: [DONE]") { this.finished = true; return; }
-    if (!line.startsWith("data:") || !line.includes('"usage"')) return;
-    try {
-      const { usage } = JSON.parse(line.slice(5));
-      if (Number.isInteger(usage?.prompt_tokens) && Number.isInteger(usage?.completion_tokens)) this.usage = { input: usage.prompt_tokens, output: usage.completion_tokens };
-    } catch { /* not a full line of JSON: no usage in it */ }
-  }
-}
+export const costOf = (price, { input = 0, cacheWrite = 0, cacheRead = 0, output = 0 }) => Math.ceil((input * price.input + cacheWrite * price.cacheWrite + cacheRead * price.cacheRead + output * price.output) * MICRO);
+// One token is at least one byte, so the number of bytes is never too low. The dearest input
+// price is used, although the service does not use the cache.
+export const highestCost = (price, sent, maxOutput) => costOf(price, { cacheWrite: new TextEncoder().encode(sent).length + EXTRA_TOKENS, output: maxOutput });

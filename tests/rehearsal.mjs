@@ -10,7 +10,7 @@ import { spawn, execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startModel } from "./mock-model.mjs";
+import { startAnthropic } from "./scripted-anthropic.mjs";
 import { startService } from "../service/test/helpers.mjs";
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const only = process.argv.find((item) => item.startsWith("--only="))?.slice(7).split(",");
@@ -58,7 +58,7 @@ https.createServer({ key: readFileSync(join(work, "key")), cert: readFileSync(jo
 }).listen(Number(PORT), "127.0.0.1");
 
 // ---- the judges' service ----
-const model = startModel(9100);
+const model = startAnthropic(9100);
 let service;
 const useService = async (vars = {}) => { await service?.stop(); await wait(300); service = await startService({ port: 8820, vars: { ALLOWED_ORIGINS: sites.map((site) => site.live).join(","), ...vars } }); };
 await useService();
@@ -96,7 +96,7 @@ if (wants("hosting")) {
   ports[`corner-loom.${ZONE}`] = keep;
 }
 if (wants("hosted")) await run("hosted AI access, no key", ["tests/hosted-access.mjs", kit, tools, at]);
-if (wants("limits")) for (const [name, vars] of [["off", { SERVICE_ON: "no" }], ["cap", { SPENDING_CAP_USD: "0.01" }], ["visitor", { VISITOR_WORKFLOWS_PER_DAY: "0.01" }], ["ledger", { TEST_BREAK: "reserve" }], ["provider", { TEST_PROVIDER_URL: "http://127.0.0.1:9199/v1/chat/completions" }]]) {
+if (wants("limits")) for (const [name, vars] of [["off", { SERVICE_ON: "no" }], ["cap", { SPENDING_CAP_USD: "0.01" }], ["visitor", { VISITOR_WORKFLOWS_PER_DAY: "0.01" }], ["ledger", { TEST_BREAK: "reserve" }], ["provider", { TEST_PROVIDER_URL: "http://127.0.0.1:9199/v1/messages" }]]) {
   await useService(vars);
   await run(`hosted AI access when it cannot answer: ${name}`, ["tests/hosted-access.mjs", kit, tools, at, `--expect=${name}`]);
   if (name === "cap") await run("uptime check at the spending limit", ["deploy/check-hosting.mjs", at, "--quick"], { fails: /spending limit reached/ });

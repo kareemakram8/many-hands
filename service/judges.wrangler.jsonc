@@ -14,7 +14,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpendingLedger"] }],
   "vars": {
     "SERVICE_ON": "no",
-    "PROVIDER": "",                   // "anthropic" or "openrouter"
+    "PROVIDER": "",                   // "anthropic", when the owner is ready
     "SPENDING_CAP_USD": "",           // for the whole contest. It never starts again by itself
     "ALLOWED_ORIGINS": "",            // the four https addresses, with commas
     "VISITOR_WORKFLOWS_PER_DAY": "",  // for one network address: judges in one office share it
