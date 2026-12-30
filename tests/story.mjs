@@ -103,6 +103,9 @@ try {
 
   // ---- the story ----
   let sent = requests.length;
+  await page.reload(); await ready(); await wait(1500);
+  check("with a working model, the page still calls no model and no partner by itself", requests.slice(sent).length > 0 && !requests.slice(sent).some((item) => /:(9000|808[124])\//.test(item.url())), requests.slice(sent).map((item) => item.url()).filter((url) => !url.startsWith(LEAD)));
+  sent = requests.length;
   const cards = await ask();
   check("each consent card names the partner, its address and the request", cards.length === 3 && new Set(cards.map((card) => card.id)).size === 3 && cards.every((card) => /Contact .+ on your behalf/.test(card.words) && card.words.includes("SPEC-1")), cards);
   check("no partner's agent files were read before its card was allowed", cards.every((card) => !requests.slice(sent, card.asked).some((item) => item.url().startsWith(SITES[card.id][1]))));
@@ -178,11 +181,13 @@ try {
   const twin = await newPage(`${LEAD}/`);
   await ready(twin);
   check("a second tab shows the same order and trusts no check", (await view(twin)).offer.version === (await view()).offer.version && !(await view(twin)).allHeld);
+  await twin.evaluate(async () => { const { order } = (await import("/script.js")).App.page; for (const partner of order.partners) order.verified.set(partner.id, { at: Date.now(), offerVersion: order.s.offer.version }); });
+  check("the second tab can have checks of its own", (await view(twin)).allHeld);
   await withdraw(SAFSAF);
   state = await view();
   check("Safsaf leaves too: 140 missing, approval blocked", state.offer.missing === 140 && !state.approved && !(await page.isVisible("#approve")) && (await text("#state")).includes("140 pieces still need") && (await text("#change")).includes("cannot be completed"), state.offer);
   await wait(400);
-  check("the second tab follows", (await view(twin)).offer.missing === 140);
+  check("the second tab follows, and drops its own checks", (await view(twin)).offer.missing === 140 && (await twin.evaluate(async () => (await import("/script.js")).App.page.order.verified.size)) === 0);
   await twin.close();
   await shot("11-cannot-complete", page, true);
 
@@ -275,6 +280,14 @@ try {
   check("after a refresh the buyer is asked again", true);
   await fresh();
 
+  // ---- two browsers ----
+  const hold144 = async (place) => { const tab = await place.newPage(); await tab.goto(`${SITES[BLUE][1]}/`); const result = await tab.evaluate(async () => { const { HoldStore } = await import("/js/hold-store.js"); return new HoldStore().place("test", { orderRef: crypto.randomUUID(), offerVersion: 1, garment: "uniform_set", pieces: 144, sewingDays: 8, specVersion: "SPEC-1", pricePerPiece: 330 }); }); await tab.close(); return result.ok; };
+  const elsewhere = await browser.newContext();
+  const both = [await hold144(context), await hold144(elsewhere), await hold144(elsewhere)];
+  check("two browsers can each hold the same 144 pieces, as every page says; one browser cannot hold them twice", both.join() === "true,true,false", both);
+  await elsewhere.close();
+  await fresh();
+
   // ---- the kit's time limits ----
   if (slow) {
     model.stuck = true;
@@ -296,6 +309,13 @@ try {
     await recheck(BLUE);
     await hold(BLUE);
     check("and the buyer can recover and hold again", of(await view(), BLUE).hold.verified === true);
+    await hold(SAFSAF);
+    const shown = (await text("#state")).startsWith("All held");
+    await page.evaluate(async () => { const { order } = (await import("/script.js")).App.page; order.now = () => Date.now() + 10 * 60 * 1000; });
+    started = Date.now();
+    while ((await text("#state")).startsWith("All held") && Date.now() - started < 60000) await wait(500);
+    console.log(`      after ten minutes, All held left the screen by itself in ${Math.round((Date.now() - started) / 1000)} seconds`);
+    check("ten minutes after the checks, All held leaves the screen within 30 seconds, with no click", shown && Date.now() - started < 31500 && (await row(BLUE).innerText()).includes("Last known"));
   }
 
   // ---- what leaves the page ----
