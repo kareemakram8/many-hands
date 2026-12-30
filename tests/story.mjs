@@ -94,7 +94,7 @@ try {
     await tab.fill("#pieces", "500"); await tab.click("#quote-form button");
     const answer = await tab.innerText("#answer");
     const can = { safsaf_stitch_house: 160, blue_thimble: 144, corner_loom: 160 }[id];
-    check(`no key: ${id} explains itself and answers from its own rules`, ["Many Hands", "What we sew", "We say no to", "This site on the agentic web", `${id}_assistant`, "SPEC-1", SITES[id][1]].every((item) => words.includes(item)) && answer.includes(`${can} of 500`) && (await tab.innerText("footer")).includes("invented"), answer);
+    check(`no key: ${id} explains itself and answers from its own rules`, ["Many Hands", "What we sew", "pieces a day", "Smallest order", "Price for one set", "We say no to", "This site on the agentic web", `${id}_assistant`, "SPEC-1", SITES[id][1]].every((item) => words.includes(item)) && answer.includes(`${can} of 500`) && (await tab.innerText("footer")).includes("invented"), answer);
     if (id === BLUE) await shot("03-partner-site", tab);
     await tab.close();
   }
@@ -116,8 +116,8 @@ try {
   check("a quote holds nothing", (await Promise.all(PARTNERS.map(recordsAt))).every((list) => list.length === 0));
   check("no hold can be opened before approval", (await page.locator("button[data-kind]").count()) === 0);
   await shot("04-first-offer", page, true);
-  await page.click("#approve");
-  check("approval holds nothing", (await view()).approved && !(await view()).allHeld && (await recordsAt(BLUE)).length === 0 && (await text("#state")).includes("not every workshop"));
+  await page.dblclick("#approve");
+  check("approval, even with a double click, is one approval and holds nothing", (await view()).approved && !(await view()).allHeld && (await recordsAt(BLUE)).length === 0 && (await text("#state")).includes("not every workshop"));
   const win = await press(BLUE, "hold");
   await win.getByRole("button", { name: "Hold 144 pieces" }).waitFor();
   check("the hold window is Blue Thimble's own page", new URL(win.url()).origin === SITES[BLUE][1] && (await win.innerText("main")).includes("no real owner has agreed"));
@@ -150,7 +150,7 @@ try {
   const why = await text("#change-box");
   check("the page explains the gap, the replacement and the price", ["EGP 5,292 more", "needs your approval again", "Blue Thimble left, so its 144 pieces lost their workshop", "Corner Loom can make 144 more"].every((item) => why.includes(item)), why);
   offer = await text("#offer");
-  check("changed offer: new costs beside the old ones", ["EGP 5,358", "was EGP 5,106", "EGP 186,518", "was EGP 181,226", "EGP 373.04", "20 pieces (Safsaf 4, Corner Loom 16)"].every((item) => offer.includes(item)), offer);
+  check("changed offer: new costs beside the old ones", ["EGP 5,358", "was EGP 5,106", "EGP 186,518", "was EGP 181,226", "EGP 373.04", "20 pieces (Safsaf 4, Corner Loom 16)", "Leaving after sewing starts may delay or stop this order", "not made, held or reserved"].every((item) => offer.includes(item)), offer);
   const marked = await page.$$eval("#costs tr", (list) => list.map((line) => `${line.querySelector("th").textContent.split(":")[0].slice(0, 16)}=${line.dataset.changed ?? "no"}`));
   check("only the changed lines are marked", marked.join() === "Three Needles=no,Safsaf=no,Corner Loom=yes,Blue Thimble=yes,Our coordination=yes,Inspection and t=no,Total=yes,For each uniform=no", marked);
   const line = await steps();
@@ -210,7 +210,8 @@ try {
   await ask({ [SAFSAF]: "Decline" });
   state = await view();
   check("one partner declined: the others fill what they can", of(state, SAFSAF).answer === "declined" && state.offer.missing === 0 && [share("three_needles"), share(BLUE), share(CORNER)].join() === "200,144,156", state.offer);
-  check("after declining, the buyer can still ask", await page.isVisible("#ask"));
+  await ask();
+  check("after declining, the buyer can ask again and get the full offer, without a new order", (await view()).offer.total === 181226 && (await view()).orderRef === state.orderRef);
   await fresh();
   servers[CORNER].kill(); await wait(400);
   await ask();
@@ -302,6 +303,7 @@ try {
   check("partners receive only plain file requests: no data in any address or body", toPartners.length > 0 && toPartners.every((item) => item.method() === "GET" && !item.postData() && !new URL(item.url()).search), toPartners.filter((item) => item.method() !== "GET" || new URL(item.url()).search).map((item) => item.url()));
   check("no form asks for a name, email, phone or payment", (await page.locator("input[type=email], input[type=tel], input[name*=name], input[autocomplete*=cc]").count()) === 0);
   const page1 = (await text("body")).toLowerCase();
+  check("the page always says what held means", (await text(".meaning")).includes("No real owner has agreed") && page1.includes("saved in this browser only") === (await page.locator("#log").evaluate((item) => item.open)));
   check("no misleading words on the lead page", ["guaranteed", "owner confirmed", "reserved for you", "order confirmed", "order is ready"].every((item) => !page1.includes(item)));
 
   // ---- phone, keyboard, accessibility ----

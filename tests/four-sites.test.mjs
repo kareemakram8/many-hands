@@ -134,7 +134,7 @@ test("a day-old offer is refused, and the advice it gives works", () => {
   assert.equal(order.approve(order.s.offer.version).ok, true);
 });
 test("the example prices hold for other orders, and the same quotes always give the same offer", () => {
-  for (const [pieces, total, missing] of [[150, 57000, 0], [500, 181226, 0], [664, null, 0], [665, null, 1]]) {
+  for (const [pieces, total, missing] of [[150, 57000, 0], [230, 84460, 0], [300, 108650, 0], [344, 123896, 0], [500, 181226, 0], [664, null, 0], [665, null, 1]]) {
     const order = make(); order.startOrder({ pieces, days: 10 }); askAll(order);
     const other = make(); other.startOrder({ pieces, days: 10 }); for (const partner of [...PARTNERS].reverse()) other.acceptQuote(answer(other, partner.id));
     if (total) assert.equal(order.s.offer.total, total);
