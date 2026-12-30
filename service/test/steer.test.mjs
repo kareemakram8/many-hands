@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { steer } from "../src/steer.js";
+import { MOST, steer } from "../src/steer.js";
 const tools = (...names) => names.map((name) => ({ type: "function", function: { name } }));
 const call = (...names) => ({ role: "assistant", content: null, tool_calls: names.map((name) => ({ id: name, function: { name, arguments: "{}" } })) });
 const answer = { role: "tool", content: "x" };
@@ -40,5 +40,9 @@ test("other questions: a new order opens the change, and partners are contacted 
 });
 test("nothing new is ever offered, and nothing is required that is not there", () => {
   assert.deepEqual(see(DESK, ["website_get_order"], BUTTON), [["website_get_order"], "auto"]);
-  assert.deepEqual(steer({ messages: [{ role: "system", content: DESK }, BUTTON], tools: [] }), { tools: [], choice: "auto" });
+  assert.deepEqual(steer({ messages: [{ role: "system", content: DESK }, BUTTON], tools: [] }), { tools: [], choice: "auto", most: MOST.free });
+});
+test("each step has its own short limit", () => {
+  const limit = (...more) => steer({ messages: [{ role: "system", content: DESK }, ...more], tools: tools(...DESK_TOOLS) }).most;
+  assert.deepEqual([limit(BUTTON), limit(BUTTON, call("partner_contact"), answer), limit(user("Why?"))], [500, 160, 900]);
 });

@@ -112,6 +112,7 @@ const gateway = http.createServer(async (request, response) => {
     const keep = () => { const { usage } = reader; Object.assign(call, { model: reader.model, finish: reader.stop, tools: reader.tools, text: reader.text.slice(0, 6000), thinkingTokens: reader.thinkingTokens }, usage && { inputTokens: usage.input + usage.cacheWrite + usage.cacheRead, cacheWriteTokens: usage.cacheWrite, cacheReadTokens: usage.cacheRead, outputTokens: usage.output, costUsd: DRY ? null : costOf(provider.price, usage) / 1e6 }); };
     try {
       for await (const chunk of reply.body) {
+        call.firstByteMs ??= Date.now() - call.startedAt;
         const words = reader.read(chunk);
         if (words) response.write(words);
         if (reader.failed) break;
@@ -230,6 +231,10 @@ async function trial(number) {
   // they do not replace a person: they show where to look first.
   const words = (record.answer ?? "").replace(/\*\*/g, ""), near = (name, number) => new RegExp(`${name}[^.\\n]{0,70}\\b${number}\\b|\\b${number}\\b[^.\\n]{0,50}${name}`, "i").test(words);
   const desk = calls.filter((call) => call.agent === "order_desk"), asks = desk.findIndex((call) => call.tools.some((item) => item.name === "partner_contact"));
+  // Where the time went: when the page had all quotes, and the slowest single request.
+  const quoted = calls.filter((call) => !["order_desk", "partner_contact", "unknown"].includes(call.agent) && call.tools.length).map((call) => call.startedAt + call.ms);
+  record.quotesAfterMs = quoted.length ? Math.max(...quoted) - calls[0].startedAt : null;
+  record.slowest = calls.reduce((worst, call) => ((call.ms ?? 0) > (worst?.ms ?? -1) ? { agent: call.agent, ms: call.ms, firstByteMs: call.firstByteMs ?? null, outputTokens: call.outputTokens } : worst), null);
   record.startedTwice = desk.filter((call) => call.question?.startsWith("Please ask your partner workshops") && call.inputTokens !== null).length > 1 && !desk[0]?.tools.length;
   record.wordProblems = [
     !desk.slice(asks + 1).some((call) => call.tools.some((item) => item.name === "website_get_order")) && "did not read the order after the partners answered",
@@ -339,7 +344,7 @@ for (let number = 1; !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   if (fatal) { console.log(`Run ${number} is not counted.`); break; }
   runs.push(run);
   save();
-  console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.startedTwice ? ", started twice" : ""}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
+  console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.startedTwice ? ", started twice" : ""}${run.quotesAfterMs ? `, quotes on the page after ${seconds(run.quotesAfterMs)} s, slowest request ${seconds(run.slowest.ms)} s` : ""}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
   if (COMPARE) run.thinking = number % 2 ? "default" : "off";
   if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  model's own words shown: ${run.modelWordsKept ? "yes" : "no, our code wrote the facts"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
 }

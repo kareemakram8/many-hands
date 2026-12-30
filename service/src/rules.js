@@ -65,7 +65,7 @@ export function cleanRequest(text, { provider, maxOutput }) {
   // Claude needs the same tools in every step, because its hidden thinking is signed with them.
   if (provider.format === "messages") return toMessagesApi({ messages, tools }, { model: provider.model, effort: provider.effort, maxOutput });
   const next = steer({ messages, tools });
-  return toChatApi({ messages, tools: next.tools, choice: next.choice }, { model: provider.model, extra: provider.extra, maxOutput });
+  return toChatApi({ messages, tools: next.tools, choice: next.choice }, { model: provider.model, extra: provider.extra, maxOutput: Math.min(maxOutput, next.most) });
 }
 export const readerFor = (provider) => (provider.format === "messages" ? new AnswerReader() : new ChatReader());
 

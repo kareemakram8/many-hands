@@ -294,7 +294,7 @@ test("GLM on Cloudflare: the same rules, and a clear message when the free day i
     assert.ok(text.includes("Hello ") && text.includes("there.") && text.includes("[DONE]") && !text.includes("secret detail"), "no hidden reasoning reaches the page");
     await quiet(service);
     assert.equal((await service.state()).spent, Math.ceil(1000 * 0.0605 + 200 * 0.4));
-    assert.deepEqual([ai.calls[0].headers.authorization, ai.calls[0].body.max_completion_tokens, Object.keys(ai.calls[0].body).sort()], [`Bearer ${KEY}`, 4096, ["chat_template_kwargs", "max_completion_tokens", "messages", "model", "stream", "stream_options"]]);
+    assert.deepEqual([ai.calls[0].headers.authorization, ai.calls[0].body.max_completion_tokens, Object.keys(ai.calls[0].body).sort()], [`Bearer ${KEY}`, 900, ["chat_template_kwargs", "max_completion_tokens", "messages", "model", "stream", "stream_options"]]);
     fresh("used up");
     const reply = await ask(service, body("Used up"));
     assert.deepEqual([reply.status, await reply.text()], [429, SAY.daily]);

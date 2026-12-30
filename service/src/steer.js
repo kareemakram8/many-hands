@@ -6,7 +6,13 @@
 const ASK_WORDS = "Please ask your partner workshops for quotes:"; // the page's button
 const isPartner = (name) => !name.startsWith("website_") && name !== "render_cruse" && name !== "partner_contact";
 
-export function steer({ messages, tools = [] }) {
+// A step needs few words: a tool call about 100 tokens, a report about 60. A small model
+// sometimes goes on and on, and one real run took 79 seconds. These limits stop that.
+export const MOST = { tool: 500, talk: 160, free: 900 };
+
+export function steer(request) { const next = choose(request); return { ...next, most: next.choice === "required" ? MOST.tool : next.choice === "none" ? MOST.talk : MOST.free }; }
+
+function choose({ messages, tools = [] }) {
   const free = { tools, choice: "auto" };
   if (!tools.length) return free;
   const system = String(messages[0].content), from = messages.findLastIndex((item) => item.role === "user");
