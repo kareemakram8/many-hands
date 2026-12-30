@@ -41,6 +41,7 @@ run(async () => {
     await clean();
     page = await newPage(`${LEAD}/`); await page.setViewportSize({ width, height });
     await status(page, "connected");
+    check(`${name}: every word in the cloth bar is whole`, await page.evaluate(() => { const tape = document.querySelector("#tape").getBoundingClientRect(); return [...document.querySelectorAll("#tape strong, #tape span, #tape .could")].filter((item) => item.offsetParent).every((item) => { const box = item.getBoundingClientRect(); return box.height > 10 && box.top >= tape.top && box.bottom <= tape.bottom && box.right <= tape.right + 1; }); }));
     if (name === "laptop") check("laptop: the main button is on the first screen without scrolling", await inView(page, "#ask"));
     await page.click("#ask");
     for (const [index, id] of [SAFSAF, BLUE, CORNER].entries()) {
@@ -111,9 +112,13 @@ run(async () => {
   await page.close();
   await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.locator("#questions button").first().click();
   await page.waitForFunction(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length === 1);
+  await page.locator(ALLOW).first().waitFor(); await wait(100);
+  check("the assistant says when it waits for a permission", (await page.getAttribute("#assistant-activity", "data-state")) === "permission");
+  await page.close(); await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.route((url) => url.port === "9000", async (route) => { await wait(400); await route.continue(); }); // as slow as a real one
+  await page.locator("#questions button", { hasText: "reserved" }).click();
   const states = new Set(); for (let i = 0; i < 60; i += 1) { states.add(await page.getAttribute("#assistant-activity", "data-state")); if (states.has("answered")) break; await wait(50); }
   check("the assistant says when it is working and when it has answered", states.has("working") && states.has("answered") && (await text(page, "#assistant-activity")).startsWith("Answered"), [...states]);
-  check("a ready question is sent as it is written, and contacts nobody by itself", (await text(page, "#ns-msgs .ns-msg.user")) === "Why do you need partner workshops?" && (await page.isHidden("#dock-head")));
+  check("a ready question is sent as it is written, and contacts nobody by itself", (await text(page, "#ns-msgs .ns-msg.user")) === "Are my uniforms reserved now?" && (await view(page)).partners.every((item) => item.answer === "not_asked") && (await page.isHidden("#dock-head")));
   await page.close();
 
   mode = "never"; page = await newPage(`${LEAD}/`);

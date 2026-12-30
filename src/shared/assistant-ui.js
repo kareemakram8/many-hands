@@ -30,6 +30,7 @@ const ACTIVITY = {
   key: "Without a key, everything else on this page still works.",
   ready: "Ready. Ask your own question, or start with one of these.",
   working: "Working on your request…",
+  permission: "Waiting for your permission. Answer the question in the chat.",
   answered: "Answered. You can ask something else.",
   error: "That request did not finish. The chat says why.",
 };
@@ -52,7 +53,7 @@ export function watchAssistant(questions, onChange = () => {}, again = sayInChat
   const update = () => {
     const loaded = Boolean(sendButton() || isWorking()), failed = /could not load|did not start/.test(status.textContent), key = needsKey();
     const state = failed ? "failed" : !loaded ? "loading" : key ? "key" : "ready";
-    const doing = state !== "ready" ? state : isWorking() ? "working" : !said("user") ? "ready" : said("bot").startsWith("⚠️") ? "error" : "answered";
+    const doing = state !== "ready" ? state : document.querySelector("#ns-msgs .ns-consent-actions") ? "permission" : isWorking() ? "working" : !said("user") ? "ready" : said("bot").startsWith("⚠️") ? "error" : "answered";
     if (status.dataset.state !== state) status.dataset.state = state;
     if (activity.dataset.state !== doing) { activity.dataset.state = doing; activity.textContent = ACTIVITY[doing]; }
     reload.hidden = !failed;
