@@ -6,6 +6,7 @@
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chromeIsReady } from "./stage.mjs";
 const [kit, tools] = process.argv.slice(2);
 const { chromium } = createRequire(`${tools}/`)("playwright");
 const LEAD = "http://127.0.0.1:8080", SAFSAF = "http://localhost:8081", CORNER = "http://localhost:8084";
