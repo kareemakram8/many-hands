@@ -33,7 +33,7 @@ Add your key on the page, under **AI model settings**, with a low spending limit
 Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4.177.0, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
 
     node build.mjs KIT
-    KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs
+    KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs tests/monitor.test.mjs
     node tests/story.mjs KIT MODULES screenshots --slow
     node tests/multi-partner.mjs KIT MODULES
     node tests/key-isolation.mjs KIT MODULES
@@ -55,7 +55,7 @@ Run the browser tests one at a time, then build all four sites again.
 
 ### The judges' service and the published sites
 
-`service/` is a small Cloudflare Worker that pays for the AI, so that visitors need no key. It is not published yet. Before each request it reserves the highest possible cost, and it stops at a fixed amount of money. If anything is unclear, it asks nothing.
+`service/` is a small Cloudflare Worker that pays for the AI, so that visitors need no key. It uses Anthropic's own Messages API, and only the model Claude Sonnet 5.6. It is not published yet. Before each request it reserves the highest possible cost, and it stops at a fixed amount of money. If anything is unclear, it asks nothing.
 
     cd service && npm install && npm test && cd ..
     node tests/rehearsal.mjs KIT MODULES
@@ -67,7 +67,7 @@ To publish, fill in `live` for each site in `sites.config.json`, then:
     node deploy/prepare.mjs KIT
     node deploy/check-hosting.mjs
 
-`prepare` builds, saves a copy in `releases/` and prints the commands for the owner. `check-hosting` compares the published sites with the build, and checks their headers. `check-hosting --quick` is the uptime check. `story`, `byok` and `hostile-partner` also run on the published addresses with `--published`: they play the AI inside their own browser, so they change nothing there and cost nothing. `hosted-access` uses the real AI, and needs `--spend`.
+`prepare` builds, saves a copy in `releases/` and prints the commands for the owner. `check-hosting` compares the published sites with the build, and checks their headers. `check-hosting --quick` is the uptime check. `.github/workflows/uptime.yml` runs it until judging ends. `story`, `byok` and `hostile-partner` also run on the published addresses with `--published`: they play the AI inside their own browser, so they change nothing there and cost nothing. `hosted-access` uses the real AI, and needs `--spend`.
 
 ### Runs with a real AI model
 
@@ -78,7 +78,7 @@ These cost money. The key comes only from your terminal, and stays in a small ga
     node tests/real-ai/trials.mjs KIT node_modules --provider=anthropic --max-usd=5
     node tests/real-ai/trials.mjs KIT node_modules --provider=anthropic --max-usd=5 --questions
 
-The model is Claude Sonnet 5.6. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. Each command stops near its own cost limit. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a key.
+The model is Claude Sonnet 5.6, through the same code as in the judges' service. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. Each command stops near its own cost limit. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a key.
 
 ## Where things are
 
@@ -86,10 +86,14 @@ The model is Claude Sonnet 5.6. First one pilot run, which is never counted. The
 - `src/partner`: the template for partner sites. `js/hold-store.js` keeps a workshop's own holds.
 - `src/shared`: quote rules used by all workshops.
 - `sites.config.json`: all invented data and the site addresses.
-- `service`: the judges' service, with its own tests.
+- `service`: the judges' service, with its own tests. `src/messages-api.js` translates between the starter kit and Anthropic's Messages API.
 - `deploy`: preparing and checking the published sites.
 - `dist`: built sites, not in Git. Do not edit.
 - `archive`: an earlier prototype, kept for history. It is not used.
+
+## Progress
+
+`STATUS.md` says what is done, what was really tested, and what is still open.
 
 ## Licence
 

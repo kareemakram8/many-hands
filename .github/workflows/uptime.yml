@@ -1,0 +1,33 @@
+# Checks the published sites until January 19, 2027, 3:00 am Cairo time. Free for a public
+# repository. When a check fails, GitHub sends its normal "workflow failed" message.
+# GitHub runs a schedule only from the repository's default branch.
+name: Uptime
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Fail on purpose, to test the warning"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: uptime
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check now, or fail on purpose
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TEST_ALERT: ${{ inputs.test_alert }}
+        run: if [ "$TEST_ALERT" = "true" ]; then node deploy/monitor.mjs --test-alert; else node deploy/monitor.mjs --force; fi
+      - name: Check if it is time
+        if: github.event_name == 'schedule'
+        run: node deploy/monitor.mjs
