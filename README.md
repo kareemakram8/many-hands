@@ -26,33 +26,59 @@ Open http://127.0.0.1:8080/ in Chrome. Use exactly the addresses above: `localho
 
 Add your key on the page, under **AI model settings**, with a low spending limit. Never put a key in these files. Your messages and this page's data go to the AI provider that you choose. The key is not sent to the partner sites. To remove it, select **Delete setup**, then close the tab. On local addresses only, the kit also keeps the key in a cookie for that host name.
 
-`--live` builds with the https addresses in `sites.config.json`, once they are filled in.
-
 ## Test
 
-`KIT` is the agentic-web folder. Run `npm install` first: `MODULES` is then `node_modules`. The browser tests need Google Chrome at `/usr/bin/google-chrome`. They use a scripted AI model that lies on purpose, so they need no key. **They do not show how a real AI model behaves.**
+`KIT` is the agentic-web folder. Run `npm install` first: `MODULES` is then `node_modules`. The browser tests need Google Chrome at `/usr/bin/google-chrome`. They use a scripted AI model that lies on purpose, so they need no key and cost nothing. **They do not show how a real AI model behaves.**
 
-Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
+Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4.177.0, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
 
     node build.mjs KIT
     KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs
     node tests/story.mjs KIT MODULES screenshots --slow
     node tests/multi-partner.mjs KIT MODULES
     node tests/key-isolation.mjs KIT MODULES
+    node tests/byok.mjs KIT MODULES
+    node tests/hostile-partner.mjs KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
     node tests/browser.mjs KIT MODULES --slow
 
-`story.mjs` is the full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits. `browser.mjs` tries many wrong and repeated messages on one partner link, and uses the two-site build. `key-isolation.mjs` contacts all three partners with an invented key, and shows that no partner receives it. Run the browser tests one at a time, then build all four sites again.
+| Test | What it shows |
+| --- | --- |
+| `story` | The full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits |
+| `browser` | Wrong, late and repeated messages on one partner link. It uses the two-site build |
+| `hostile-partner` | A partner that sends orders, false quotes and code, with an AI model that obeys it |
+| `key-isolation`, `byok` | A visitor's own key goes only to the visitor's own AI provider |
+| `browser-support` | What works in one browser: works, limitation, failed or not run |
+
+Run the browser tests one at a time, then build all four sites again.
+
+### The judges' service and the published sites
+
+`service/` is a small Cloudflare Worker that pays for the AI, so that visitors need no key. It is not published yet. Before each request it reserves the highest possible cost, and it stops at a fixed amount of money. If anything is unclear, it asks nothing.
+
+    cd service && npm install && npm test && cd ..
+    node tests/rehearsal.mjs KIT MODULES
+
+The rehearsal runs the four sites and the service on five https addresses, in Cloudflare's own local tools, with the scripted model. It publishes nothing.
+
+To publish, fill in `live` for each site in `sites.config.json`, then:
+
+    node deploy/prepare.mjs KIT
+    node deploy/check-hosting.mjs
+
+`prepare` builds, saves a copy in `releases/` and prints the commands for the owner. `check-hosting` compares the published sites with the build, and checks their headers. `check-hosting --quick` is the uptime check. `story`, `byok` and `hostile-partner` also run on the published addresses with `--published`: they play the AI inside their own browser, so they change nothing there and cost nothing. `hosted-access` uses the real AI, and needs `--spend`.
 
 ### Runs with a real AI model
 
 These cost money. The key comes only from your terminal, and stays in a small gateway inside the test program. The browser and the four sites never receive it.
 
     node build.mjs KIT
-    ANTHROPIC_API_KEY=... node tests/real-ai/trials.mjs KIT node_modules --max-usd=5
+    node tests/real-ai/trials.mjs KIT node_modules --provider=anthropic --max-usd=5 --pilot
+    node tests/real-ai/trials.mjs KIT node_modules --provider=anthropic --max-usd=5
+    node tests/real-ai/trials.mjs KIT node_modules --provider=anthropic --max-usd=5 --questions
 
-It runs ten new browser profiles with Claude Sonnet 5.6 and stops near the cost limit. At least nine runs must give three right quotes within 90 seconds, not counting consent cards. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a key. A dry run says nothing about a real AI model.
+The model is Claude Sonnet 5.6. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. Each command stops near its own cost limit. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a key.
 
 ## Where things are
 
@@ -60,6 +86,8 @@ It runs ten new browser profiles with Claude Sonnet 5.6 and stops near the cost 
 - `src/partner`: the template for partner sites. `js/hold-store.js` keeps a workshop's own holds.
 - `src/shared`: quote rules used by all workshops.
 - `sites.config.json`: all invented data and the site addresses.
+- `service`: the judges' service, with its own tests.
+- `deploy`: preparing and checking the published sites.
 - `dist`: built sites, not in Git. Do not edit.
 - `archive`: an earlier prototype, kept for history. It is not used.
 
