@@ -50,11 +50,11 @@ function manifest({ name, front, brand, description, queries, primary, peers, to
   return m;
 }
 
-function siteScript({ greeting, action, dialog, details }) {
+function siteScript({ greeting, dialogs, details }) {
   let text = read(join(skill, "templates/site.js"));
   text = text.replace(/\/\/ TODO: import[\s\S]*?live URL mode\.\n/, "");
   text = text.replace(/static GREETING = .*;/, () => `static GREETING = ${JSON.stringify(greeting)};`);
-  text = text.replace(/static DIALOGS = \{[\s\S]*?\n {2}\};/, () => `static DIALOGS = ${JSON.stringify({ [action]: dialog }, null, 4)};`);
+  text = text.replace(/static DIALOGS = \{[\s\S]*?\n {2}\};/, () => `static DIALOGS = ${JSON.stringify(dialogs, null, 4)};`);
   text = text.replace(/    \/\/ TODO: return details[\s\S]*?return \{\};/, () => details);
   if (/TODO/.test(text)) throw new Error("The kit's site.js changed. Update siteScript() in build.mjs.");
   return text;
@@ -122,7 +122,7 @@ for (const shop of partners) {
     agents: [{ name: front, description: `Speaks for ${shop.name}: capacity, minimum order, price and time for school uniforms.`,
       instructions: `You are the assistant of {site_name}, a small workshop that sews school uniforms. You tell visitors and other sites' assistants how many pieces this workshop can sew, its minimum and its price.\n{grounding_rules}\nHow to work:\n- Speak only for this workshop.\n- For every question about an order, get a quote with the exact pieces, sewing days and specification code in the request. Then answer in one short line: pieces, minimum and price.\n- Being able to make only a part is still an offer. Another workshop can make the rest.\n{cruse_rules}\n`,
       tools: ["website_get_workshop", "website_get_quote"] }] });
-  writeFileSync(join(out, "site.js"), noDialogs(siteScript({ greeting: "Tell me how many uniform sets you need and how many days we have to sew them.", action: "none", dialog: {}, details: "    return {};" }).replace('import { App } from "./script.js";\n', "")));
+  writeFileSync(join(out, "site.js"), noDialogs(siteScript({ greeting: "Tell me how many uniform sets you need and how many days we have to sew them.", dialogs: {}, details: "    return {};" }).replace('import { App } from "./script.js";\n', "")));
   finish(out, shop.id, hocon, manifest({ name: shop.id, front, brand: shop.name, description, queries, primary: shop.theme.main, peers: [], tools: ["get_workshop", "get_quote"] }), shop.theme);
 }
 
@@ -135,7 +135,7 @@ writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.c
 writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
   network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
     agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],
-    actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "set_order", does: "start a new order. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],
+    actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "set_order", does: "ask you to change the order, in a dialog. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],
     limits: ["No agent can enter a quote, price, hold or withdrawal.", "The chat can be wrong. If it disagrees with the page, the page is right.", `Only these partners can be asked: ${partners.map((shop) => shop.name).join(", ")}.`] }),
   assistant: assistant("Ask Three Needles", "I can ask our partner workshops for quotes and explain the offer.") }));
 const urls = partners.map((shop) => `${base(shop)}/${shop.id}`);
@@ -154,8 +154,11 @@ const hocon = network({ site: lead.name, description, queries, labels: Object.fr
       tools: ["website_get_order", ...urls] },
   ] });
 const site = siteScript({ greeting: "Tell me how many uniforms you need and by when. I'll show what we can make and, if you agree, ask our partner workshops for the rest.",
-  action: "approve_offer", dialog: { title: "Approve this offer?", sentence: "This accepts these workshops, quantities and the total. It does not hold any pieces yet.", confirm: "Approve offer", decline: "Keep looking" },
-  details: `    if (action === "approve_offer") {\n      const check = App.page.checkApproval(args);\n      if (!check.ok) {\n        return { refusal: check.reason };\n      }\n      const { offer, partners } = App.page.getState();\n      const names = { ${lead.id}: ${JSON.stringify(lead.name)}, ...Object.fromEntries(partners.map((partner) => [partner.id, partner.name])) };\n      const details = Object.fromEntries(offer.shares.map((share) => [names[share.workshop], \`\${share.pieces} pieces\`]));\n      return { ...details, "Our fee": \`EGP \${offer.fee.toLocaleString("en-US")}\`, Total: \`EGP \${offer.total.toLocaleString("en-US")}\` };\n    }\n    return {};` });
+  dialogs: {
+    approve_offer: { title: "Approve this offer?", sentence: "This accepts these workshops, quantities and the total. It does not hold any pieces yet.", confirm: "Approve offer", decline: "Keep looking" },
+    set_order: { title: "Change this order?", sentence: "This starts a new order. It clears the quotes, the offer and any approval, so you would ask the partners again.", confirm: "Change the order", decline: "Keep this order" },
+  },
+  details: `    if (action === "set_order") {\n      const change = App.page.checkChange(args);\n      if (!change.ok) {\n        return { refusal: change.reason };\n      }\n      const { before, after, quotes, approved, holds } = change;\n      return {\n        "Order now": \`\${before.pieces} uniforms in \${before.days} days\`,\n        "New order": \`\${after.pieces} uniforms in \${after.days} days\`,\n        "Quotes to clear": String(quotes),\n        "Your approval": approved ? "Will be cleared" : "None given yet",\n        ...(holds.length ? { "Old holds": \`Stay at \${holds.join(" and ")} until they end or you clear them there\` } : {}),\n      };\n    }\n    if (action === "approve_offer") {\n      const check = App.page.checkApproval(args);\n      if (!check.ok) {\n        return { refusal: check.reason };\n      }\n      const { offer, partners } = App.page.getState();\n      const names = { ${lead.id}: ${JSON.stringify(lead.name)}, ...Object.fromEntries(partners.map((partner) => [partner.id, partner.name])) };\n      const details = Object.fromEntries(offer.shares.map((share) => [names[share.workshop], \`\${share.pieces} pieces\`]));\n      return { ...details, "Our fee": \`EGP \${offer.fee.toLocaleString("en-US")}\`, Total: \`EGP \${offer.total.toLocaleString("en-US")}\` };\n    }\n    return {};` });
 writeFileSync(join(out, "site.js"), `${site}
 // Many Hands: quotes come from the partners' own code, and the page follows each contact.
 import { captureQuotes } from "./js/quote-capture.js";

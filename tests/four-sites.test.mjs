@@ -41,6 +41,14 @@ test("each agent has only the tools it needs, and none can record a price, hold 
     assert.deepEqual(JSON.parse(read(partner.id, "agent-manifest.json")).actions.agentTools, ["get_workshop", "get_quote"]);
   }
 });
+test("every agent action that writes asks the visitor first", () => {
+  const source = read("three_needles", "site-actions.js");
+  const effects = Object.fromEntries([...source.matchAll(/name: "(\w+)"[\s\S]*?effect: "(\w+)"/g)].map(([, name, effect]) => [name, effect]));
+  assert.deepEqual(effects, { get_order: "read", set_order: "irreversible", approve_offer: "irreversible" });
+  const script = read("three_needles", "site.js");
+  for (const name of ["set_order", "approve_offer"]) assert.ok(script.includes(`"${name}": {`) && script.includes(`action === "${name}"`), `${name} has its own dialog`);
+  for (const partner of PARTNERS) assert.ok(!/effect: "(write|irreversible)"/.test(read(partner.id, "site-actions.js")), `${partner.id}'s agent cannot write`);
+});
 test("the kit's runtime files are unchanged on every site", { skip: !process.env.KIT && "set KIT to the agentic-web folder" }, () => {
   for (const folder of Object.values(FOLDERS)) execFileSync("diff", ["-r", `${process.env.KIT}/skills/agentify-website/runtime`, `${root}/dist/${folder}/runtime`]);
 });

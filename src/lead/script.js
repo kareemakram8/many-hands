@@ -58,6 +58,25 @@ class LeadPage {
     return result.ok ? this.getState() : result;
   }
   checkApproval(args) { return this.order.checkApproval(args.offerVersion); }
+  // ---- a change proposed in the chat: checked first, shown second, written last ----
+  // The rules in lead-order.js judge the new numbers on an order that is never saved.
+  checkChange({ pieces, days }) {
+    const { job, orderRef, approved } = this.order.s;
+    const trial = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, storage: { getItem: () => null, setItem: () => {} } });
+    const result = trial.startOrder({ pieces, days });
+    if (!result.ok) return result;
+    if (pieces === job.pieces && days === job.days) return { ok: false, code: "same_order", reason: `The order is already ${pieces} uniforms in ${days} days. Nothing was changed.` };
+    this.proposal = { orderRef, pieces, days };
+    const { partners } = this.getState();
+    return { ok: true, before: { pieces: job.pieces, days: job.days }, after: { pieces, days }, quotes: partners.filter((partner) => partner.answer === "offered").length, approved: approved !== null, holds: partners.filter((partner) => ["held", "different", "unknown"].includes(partner.hold?.status)).map((partner) => partner.name) };
+  }
+  // Runs only after the visitor confirms, and only for the change and the order they saw.
+  changeFromChat({ pieces, days }) {
+    const seen = this.proposal;
+    this.proposal = null;
+    if (!seen || seen.pieces !== pieces || seen.days !== days || seen.orderRef !== this.order.s.orderRef) return { ok: false, code: "not_confirmed", reason: "The order changed before you confirmed, so nothing was changed. Look at the page first." };
+    return this.setOrder({ pieces, days });
+  }
   approve(args) {
     const result = this.order.approve(args.offerVersion);
     this.message = result.ok ? "" : result.reason;
