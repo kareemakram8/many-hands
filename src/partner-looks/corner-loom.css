@@ -1,0 +1,10 @@
+/* Corner Loom. Small and glad of it: woven squares, slab letters, and the number thirty. */
+@font-face { font-family: HeptaSlab; src: url(fonts/heptaslab.woff2) format("woff2"); font-weight: 1 900; font-display: swap; }
+:root { --display: HeptaSlab, Georgia, serif; --display-weight: 650; --linen: #f3e3d3; --surface: #fffaf5; --line: #dcc4b2; --soft: #65535a; --corner: 3px; --size-2: 1.45rem; }
+.top { background: var(--paper); border-bottom: 10px solid; border-image: repeating-linear-gradient(90deg, var(--main) 0 26px, var(--mark) 26px 39px, #a9788f 39px 52px) 10; }
+.intro { display: grid; grid-template-columns: minmax(240px, 400px) minmax(0, 1fr); gap: 28px 64px; align-items: center; padding-top: 48px; } .intro .art { order: -1; width: 100%; height: auto; } .intro .words { display: grid; gap: 18px; } .intro h1 { font-size: clamp(1.9rem, 3.6vw, 3rem); } .about { font-size: 1.12rem; }
+.small-order { display: flex; align-items: center; gap: 18px; padding-top: 6px; } .small-order b { font: 800 clamp(4rem, 8vw, 6.4rem)/.9 var(--display); color: var(--main); } .small-order span { max-width: 20ch; font-weight: 600; }
+.tape { height: 96px; } .tape .free { flex: 1; background: repeating-linear-gradient(90deg, rgb(116 70 95 / .09) 0 calc(6.25%), transparent 0 12.5%), var(--linen); } .tape .held { background: repeating-linear-gradient(0deg, transparent 0 9px, rgb(255 255 255 / .16) 9px 12px), var(--main); }
+.check { padding-block: 34px; border-block: 2px solid var(--line); }
+.terms-columns > :first-child { order: 2; } .rule { padding: 20px; background: var(--main); color: #fff; }
+@media (max-width: 760px) { .intro { grid-template-columns: minmax(0, 1fr); padding-top: 24px; } .intro .art { order: 2; max-width: 300px; } .check, .terms-columns { grid-template-columns: minmax(0, 1fr); } .terms-columns > :first-child { order: 0; } }

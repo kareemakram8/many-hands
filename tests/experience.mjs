@@ -1,0 +1,123 @@
+// What a visitor sees and can reach: the permission panel, the next step, the assistant's
+// states, the partners' answers, the links and the phone. The AI is scripted.
+//   node build.mjs KIT && node tests/experience.mjs KIT MODULES [folder for screenshots]
+import { mkdirSync } from "node:fs";
+import { openStage, wait } from "./stage.mjs";
+import { startModel } from "./mock-model.mjs";
+const stage = await openStage({ debugPort: 9461 });
+const { sites, LEAD, PARTNERS, context, check, newPage, view, status, press, hold, clean, run, settled } = stage;
+const [SAFSAF, BLUE, CORNER] = PARTNERS, model = startModel(9000);
+let mode = "none"; // which AI the lead site has: none, works, fails, badkey
+await context.route((url) => url.origin === LEAD && url.pathname === "/agent-manifest.json", async (route) => {
+  if (mode === "never") return; // a file that never comes
+  const manifest = await (await route.fetch()).json();
+  if (mode !== "none") Object.assign(manifest.llm_router, { base_url: { works: "http://127.0.0.1:9000/v1", fails: "http://127.0.0.1:9000/broken", badkey: "http://127.0.0.1:9000/denied" }[mode], publisher_funded: true, mock: false });
+  await route.fulfill({ json: manifest });
+});
+await context.route((url) => url.pathname.startsWith("/broken"), (route) => route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: { message: "The provider is down." } } }));
+await context.route((url) => url.pathname.startsWith("/denied"), (route) => route.fulfill({ status: 401, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: { message: "Wrong API key." } } }));
+const shots = process.argv.slice(2).filter((item) => !item.startsWith("--"))[2];
+if (shots) mkdirSync(shots, { recursive: true });
+const shot = async (page, name, full = false) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: full }); };
+const inView = (page, selector) => page.evaluate((name) => { const item = document.querySelector(name); if (!item) return false; const box = item.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2; return box.width > 0 && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth && item.contains(document.elementFromPoint(x, y)); }, selector);
+const text = (page, selector) => page.innerText(selector);
+const ALLOW = ".ns-consent:has(.ns-consent-actions) button[data-d=allow]", DECLINE = ".ns-consent:has(.ns-consent-actions) button[data-d=decline]";
+
+run(async () => {
+  await clean();
+  let page = await newPage(`${LEAD}/`);
+  await status(page, "key");
+  check("no key: the page says so, and offers no questions that cannot work", (await page.isHidden("#questions")) && (await page.getAttribute("#assistant-status", "data-state")) === "key");
+  await page.click("#ask");
+  check("no key: the button opens the settings at the side and says that nobody was contacted", (await inView(page, "#dock-title")) && (await text(page, "#dock-title")).includes("AI key") && (await text(page, "#message")).includes("Nobody was contacted"));
+  await page.keyboard.press("Escape");
+  check("Escape closes the panel, and the focus goes to the next step", (await page.isHidden("#dock-head")) && (await page.evaluate(() => document.activeElement.id)) === "next-title");
+  check("the first screen says what this is, what is missing and what to do", (await text(page, ".promise")).includes("one small workshop") && (await text(page, "#title")).includes("200 of your 500") && (await text(page, "#next-title")).includes("other 300"));
+  await page.close();
+
+  for (const [name, width, height] of [["laptop", 1366, 768], ["phone", 390, 844]]) {
+    mode = "works";
+    await clean();
+    page = await newPage(`${LEAD}/`); await page.setViewportSize({ width, height });
+    await status(page, "connected");
+    if (name === "laptop") check("laptop: the main button is on the first screen without scrolling", await inView(page, "#ask"));
+    await page.click("#ask");
+    for (const [index, id] of [SAFSAF, BLUE, CORNER].entries()) {
+      await page.locator(ALLOW).first().waitFor(); await wait(400);
+      const asked = (await page.locator(".ns-consent:has(.ns-consent-actions) .ns-consent-title").first().innerText());
+      check(`${name}: question ${index + 1} is on screen, whole and reachable, with a way to say no`, (await inView(page, ALLOW)) && (await inView(page, DECLINE)), asked);
+      if (!index) { check(`${name}: the next step names the workshop we ask about`, asked.includes((await text(page, "#next-title")).replace(/^.*contact |\?$/g, "")), await text(page, "#next-title")); await shot(page, `${name}-permission`); }
+      await page.locator(ALLOW).first().click(); await wait(250);
+    }
+    await page.waitForFunction(() => document.querySelector("#dock-close").textContent === "See the offer", null, { timeout: 40000 });
+    check(`${name}: the headline changes when every piece has a workshop`, (await text(page, "#title")) === "Together, we can make all 500 uniforms in time");
+    await page.click("#dock-close"); await wait(400);
+    check(`${name}: after the panel, the next step is on screen`, await inView(page, "#next-actions button"));
+    await page.click("#next-actions button"); await wait(900);
+    check(`${name}: "See the offer" shows it and moves the focus there, and approves nothing`, (await page.evaluate(() => document.activeElement.id)) === "offer" && !(await view(page)).approved);
+    await page.click("#approve");
+    check(`${name}: after approval, the page says that partners must still hold`, (await text(page, "#next-title")).includes("must hold") && !(await view(page)).allHeld && (await page.locator("#act-approve").getAttribute("data-state")) === "done" && (await page.locator("#act-hold").getAttribute("data-state")) === "now");
+    // The buttons in the next step open the partners' own windows, like the ones in the list.
+    for (const label of ["Safsaf Stitch House", "Blue Thimble"]) { const next = context.waitForEvent("page"); await page.locator("#next-actions button", { hasText: label }).click(); const win = await next; await win.getByRole("button", { name: /^Hold \d+ pieces/ }).click(); await wait(300); await settled(page, label === "Blue Thimble" ? BLUE : SAFSAF); }
+    check(`${name}: all held, with the honest words beside it`, (await view(page)).allHeld && (await text(page, "#title")) === "All 500 uniforms have a workshop" && (await text(page, "#state")).includes("can still change"));
+    await shot(page, `${name}-all-held`, true);
+    const next = context.waitForEvent("page"); await page.locator("#next-actions button", { hasText: "what if Blue Thimble leaves" }).click(); const desk = await next;
+    check(`${name}: the demo of a leaving partner still opens that partner's own window, and asks first`, new URL(desk.url()).origin === sites[BLUE][1] && (await desk.getByRole("button", { name: "Withdraw from this order" }).waitFor().then(() => true)) && (await view(page)).approved && !(await view(page)).partners.some((item) => item.answer === "left"));
+    await desk.getByRole("button", { name: "Withdraw from this order" }).click(); await settled(page, BLUE);
+    const compare = await text(page, "#compare");
+    check(`${name}: old and new offer stand side by side, with the higher price`, ["You approved", "Now", "EGP 181,226", "EGP 186,518", "144 pieces", "None"].every((item) => compare.includes(item)) && (await text(page, "#change")).includes("EGP 5,292 more") && !(await view(page)).approved, compare);
+    check(`${name}: nothing scrolls sideways`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await shot(page, `${name}-changed`, true);
+    await page.close();
+  }
+
+  mode = "fails"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
+  await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
+  let now = await view(page);
+  check("AI provider down: the message is on screen, nobody was contacted, and the button is back", now.partners.every((item) => item.answer === "not_asked") && (await text(page, "#dock-title")).includes("not all reached") && (await page.isVisible("#ask")) && (await page.isEnabled("#ask")), [await text(page, "#dock-title"), (await text(page, "#ns-msgs")).slice(-300)]);
+  console.log("      the chat said:", JSON.stringify((await text(page, "#ns-msgs")).slice(-220)));
+  await page.close();
+  mode = "badkey"; page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
+  await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
+  check("a wrong key: the page explains it, contacts nobody and can try again", (await view(page)).partners.every((item) => item.answer === "not_asked") && (await page.isVisible("#ask")), (await text(page, "#ns-msgs")).slice(-300));
+  console.log("      the chat said:", JSON.stringify((await text(page, "#ns-msgs")).slice(-220)));
+  mode = "works"; await page.reload(); await status(page, "connected"); await page.click("#ask");
+  for (let i = 0; i < 3; i += 1) { await page.locator(ALLOW).first().click(); await wait(300); }
+  await page.waitForFunction(() => document.body.innerText.includes("181,226"), null, { timeout: 40000 });
+  check("after the provider is back, the same button works", (await view(page)).offer.total === 181226);
+  await page.close();
+  await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.locator("#questions button").first().click();
+  await page.waitForFunction(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length === 1);
+  check("a ready question is sent as it is written, and contacts nobody by itself", (await text(page, "#ns-msgs .ns-msg.user")) === "Why do you need partner workshops?" && (await page.isHidden("#dock-head")));
+  await page.close();
+
+  mode = "never"; page = await newPage(`${LEAD}/`);
+  check("while the assistant loads, the page already works and says so", (await text(page, "#assistant-status")).startsWith("Connecting") && (await text(page, "#title")).includes("200 of your 500"));
+  await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("did not start"), null, { timeout: 25000 }); await wait(300);
+  check("a start that never ends is not shown for ever: after 15 seconds there is a clear message and a way to try again", (await page.isVisible("#assistant-retry")) && (await page.getAttribute("#assistant-status", "data-state")) === "failed");
+  await page.close(); mode = "none";
+
+  const rules = { [SAFSAF]: [50, 20, 160, 350], [BLUE]: [40, 18, 144, 330], [CORNER]: [30, 20, 160, 365] };
+  const fonts = new Set(), layouts = new Set();
+  for (const id of PARTNERS) {
+    const tab = await newPage(`${sites[id][1]}/`), [minimum, perDay, eight, price] = rules[id];
+    const ask = async (pieces, days) => { await tab.fill("#pieces", String(pieces)); await tab.fill("#days", String(days)); await tab.click("#quote-form button"); return tab.innerText("#answer"); };
+    const small = await ask(minimum - 1, 8), exact = await ask(minimum, 8), part = await ask(500, 8), short = await ask(500, 1);
+    check(`${id}: refuses below its minimum, accepts the minimum, makes a part of 500, and refuses one day`, small.includes(`Our minimum order is ${minimum} pieces`) && small.startsWith("Not this order") && exact.startsWith("Yes, all of them") && exact.includes(`${minimum} of ${minimum}`) && part.startsWith("Yes, a part of it") && part.includes(`${eight} of 500 pieces, at EGP ${price} each`) && part.includes(`EGP ${(eight * price).toLocaleString("en-US")}`) && part.includes(`the other ${500 - eight}`) && short.startsWith("Not this order") && short.includes(`gives us ${perDay}`), [small, exact, part, short]);
+    await tab.fill("#pieces", ""); await tab.click("#quote-form button");
+    check(`${id}: an empty field is marked, and gives no new answer`, (await tab.locator("#pieces:invalid").count()) === 1 && (await tab.innerText("#answer")) === short);
+    fonts.add(await tab.evaluate(() => getComputedStyle(document.querySelector("h1")).fontFamily.split(",")[0])); layouts.add(await tab.evaluate(() => { const [words, art] = [".words", ".art"].map((item) => document.querySelector(item).getBoundingClientRect()); return art.top > words.top + 100 ? "below" : art.left > words.left ? "right" : "left"; }));
+    await tab.close();
+  }
+  check("the three partners do not share a headline font or a first-screen layout", fonts.size === 3 && layouts.size === 3, [[...fonts], [...layouts]]);
+
+  const origins = Object.values(sites).map(([, origin]) => origin);
+  for (const [id, [, origin]] of Object.entries(sites)) {
+    const html = await (await fetch(`${origin}/`)).text();
+    const linked = origins.filter((other) => other !== origin && html.includes(`href="${other}/"`));
+    check(`${id}: links to the other three sites, written in the page itself`, linked.length === 3, linked);
+    const files = [...html.matchAll(/<p class="files">([\s\S]*?)<\/p>/g)].flatMap((item) => [...item[1].matchAll(/href="([^"]+)"/g)].map((link) => link[1]));
+    check(`${id}: every public file for agents opens`, files.length === 4 && (await Promise.all(files.map(async (file) => (await fetch(`${origin}/${file}`)).ok))).every(Boolean), files);
+  }
+  model.close();
+});

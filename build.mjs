@@ -79,32 +79,54 @@ function siteScript({ greeting, dialogs, details }) {
 // What each site publishes, in plain words. Built from the same lists as its agent files.
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
-const networkSection = ({ role, address, name, agents, actions, limits }) => `<section class="network" id="network" aria-labelledby="network-title"><h2 id="network-title">This site on the agentic web</h2>
-    <p>${escape(role)} It has its own address: <code>${escape(address)}</code></p>
+const networkSection = ({ role, address, name, agents, actions, limits }) => `<section class="developers" id="network" aria-labelledby="network-title"><h2 id="network-title">For developers and connected agents</h2>
+    <p><b>This site on the agentic web.</b> ${escape(role)} It has its own address: <code>${escape(address)}</code></p>
     <div class="network-columns"><div><h3>${agents.length === 1 ? "Its agent" : "Its agents"}</h3>${list(agents.map((agent) => `<code>${agent.name}</code>: ${escape(agent.does)}`))}</div>
       <div><h3>What it can do</h3>${list(actions.map((action) => `<code>${action.name}</code>: ${escape(action.does)}`))}</div>
       <div><h3>What it cannot do</h3>${list(limits.map(escape))}</div></div>
-    <p>Public files: <a href="agent-manifest.json">manifest</a>, <a href="${name}.network.json">network</a>.</p></section>`;
+    <p class="files">Public files: <a href="agent-manifest.json">manifest</a> <a href="${name}.network.json">network</a> <a href="${name}.hocon">agent instructions</a> <a href="agent-mcp.json">MCP</a></p></section>`;
 
-const assistant = (heading, sentence) => read(join(skill, "templates/assistant-section.html"))
-  .replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("TODO: one sentence on what the assistant can do here.", sentence);
+// The kit's section, with our own words around it. Its ids and its message about data stay.
+const assistant = (heading, sentence, can) => {
+  const kit = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("TODO: one sentence on what the assistant can do here.", sentence);
+  const start = kit.indexOf("  <h2"), app = kit.indexOf('  <div id="agent-app">');
+  if (start < 0 || app < 0) throw new Error("The kit's assistant section changed. Look at assistant() in build.mjs.");
+  const words = kit.slice(start, app).replace("Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.", "Connecting the assistant…");
+  return `${kit.slice(0, start)}  <div id="dock-head"><h2 id="dock-title"></h2><p id="dock-text" role="status"></p><button id="dock-close" type="button" class="quiet">Close</button></div>
+  <div class="assistant-intro">
+${words}    <button id="assistant-retry" type="button" class="quiet" hidden>Load the page again</button>
+    <p>${can}</p>
+    <ul id="questions" class="questions" aria-label="Questions to start with" hidden></ul>
+  </div>
+${kit.slice(app)}`;
+};
+const linksTo = (shops) => shops.map((shop) => `<a href="${base(shop)}/" target="_blank" rel="noopener">${escape(shop.name)}</a>`);
 
-const icon = (color, mark) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${color}"/><path d="M7 25 25 7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M6 12c6-5 14 13 20 8" fill="none" stroke="${mark}" stroke-width="2.5" stroke-dasharray="4 3"/></svg>\n`;
+// One small mark for each workshop: the same line drawing on the page and in the browser tab.
+const MARKS = {
+  three_needles: '<path d="M9 26 14 6M16 27V5M23 26 18 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M5 17q5.500-5 11 0t11 0" fill="none" stroke="MARK" stroke-width="2.200" stroke-dasharray="3.500 2.200"/>',
+  safsaf_stitch_house: '<path d="M16 27Q14 15 17 5" fill="none" stroke="#fff" stroke-width="2"/><g fill="#fff"><ellipse cx="11.500" cy="11" rx="2" ry="5" transform="rotate(35 11.500 11)"/><ellipse cx="21" cy="14" rx="2" ry="5" transform="rotate(-35 21 14)"/></g><ellipse cx="10.500" cy="19" rx="2" ry="5" transform="rotate(35 10.500 19)" fill="MARK"/><ellipse cx="20" cy="22" rx="2" ry="5" transform="rotate(-35 20 22)" fill="#fff"/>',
+  blue_thimble: '<path d="M9 13q.800-7 7-7t7 7l1.500 9h-17z" fill="#fff"/><path d="M6.500 23.500h19V27h-19z" fill="MARK"/><g fill="BACK"><circle cx="13" cy="12" r="1.100"/><circle cx="16" cy="12" r="1.100"/><circle cx="19" cy="12" r="1.100"/><circle cx="14.500" cy="16" r="1.100"/><circle cx="17.500" cy="16" r="1.100"/></g>',
+  corner_loom: '<g fill="#fff"><path d="M6 6h6v6H6zM20 6h6v6h-6zM13 13h6v6h-6zM6 20h6v6H6zM20 20h6v6h-6z"/></g><g fill="MARK"><path d="M13 6h6v6h-6zM6 13h6v6H6zM20 13h6v6h-6zM13 20h6v6h-6z"/></g>',
+};
+const mark = (id, { main, mark: second }, tag = 'aria-hidden="true"') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" ${tag}><rect width="32" height="32" rx="4" fill="${main}"/>${MARKS[id].replaceAll("MARK", second).replaceAll("BACK", main)}</svg>`;
 
 const headers = (name) => ["/agent-manifest.json", `/${name}.network.json`, "/links.json", "/agent-mcp.json", "/.well-known/nsdeploy.json", "/.well-known/nsdeploy-agent.json"]
   .map((path) => `${path}\n  Access-Control-Allow-Origin: *\n`).join("") + "/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n";
 
 function finish(out, name, hocon, m, colors) {
   cpSync(join(skill, "runtime"), join(out, "runtime"), { recursive: true });
-  cpSync(join(here, "src/shared/fonts"), join(out, "fonts"), { recursive: true });
-  for (const file of ["garments.js", "workshop.js"]) cpSync(join(here, "src/shared", file), join(out, "js", file));
+  mkdirSync(join(out, "fonts"));
+  for (const font of ["figtree", colors.font]) for (const file of [`${font}.woff2`, `LICENSE-${font}.txt`]) cpSync(join(here, "src/shared/fonts", file), join(out, "fonts", file));
+  for (const file of ["garments.js", "workshop.js", "assistant-ui.js"]) cpSync(join(here, "src/shared", file), join(out, "js", file));
   writeFileSync(join(out, `${name}.hocon`), hocon);
   writeFileSync(join(out, "agent-manifest.json"), json(m));
   writeFileSync(join(out, "links.json"), json({ version: 1, networks: { [name]: {} } }));
   writeFileSync(join(out, "_headers"), headers(name));
-  writeFileSync(join(out, "favicon.svg"), icon(colors.main, colors.mark));
+  writeFileSync(join(out, "favicon.svg"), `${mark(name, colors, 'role="img"')}\n`);
+  // Order: the kit's chat, our design system, then the site's own look, which has the last word.
   const css = read(join(skill, "templates/assistant.css")).replaceAll("#2563eb", colors.main).replace("--ns-fg: #1f2328", `--ns-fg: ${colors.ink}`);
-  writeFileSync(join(out, "styles.css"), `${read(join(out, "styles.css"))}\n${css}\n${colors.extra ?? ""}`);
+  writeFileSync(join(out, "styles.css"), [css, read(join(here, "src/shared/base.css")), read(join(out, "styles.css")), colors.look ?? ""].join("\n"));
   execFileSync("node", [join(skill, "scripts/build_network.mjs"), join(out, `${name}.hocon`), "--manifest", join(out, "agent-manifest.json")], { stdio: "inherit" });
 }
 
@@ -119,16 +141,19 @@ const data = (shop, extra = {}) => { const { theme, folder, local, live: liveUrl
 const writeData = (out, value) => writeFileSync(join(out, "js/workshop-data.js"), `// Written by build.mjs from sites.config.json. Invented data.\nexport const DATA = ${JSON.stringify(value, null, 2)};\n`);
 const noDialogs = (text) => text.replace(/static DIALOGS = \{[\s\S]*?\n {2}\};|static DIALOGS = \{[\s\S]*?\n\};/, "static DIALOGS = {};");
 
+const FONTS = { three_needles: "bricolage", safsaf_stitch_house: "youngserif", blue_thimble: "archivo", corner_loom: "heptaslab" };
+
 for (const shop of partners) {
   const out = join(dist, shop.folder);
   cpSync(join(here, "src/partner"), out, { recursive: true });
   writeData(out, data(shop, { leadOrigin: origin(config.lead), leadName: config.lead.name }));
-  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, spec: config.spec, specVersion: config.specVersion, leadName: config.lead.name, leadPage: `${base(config.lead)}/`,
+  const looks = join(here, "src/partner-looks", shop.folder);
+  writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), { ...shop, brandMark: mark(shop.id, shop.theme), hero: fill(read(`${looks}.html`), shop), others: linksTo([config.lead, ...partners.filter((item) => item !== shop)]).map((link) => `<li>${link}</li>`).join(""), spec: config.spec, specVersion: config.specVersion, leadName: config.lead.name, leadPage: `${base(config.lead)}/`,
     network: networkSection({ role: `${shop.name} is a partner. It answers other sites' agents, and never calls them.`, address: origin(shop), name: shop.id,
       agents: [{ name: `${shop.id}_assistant`, does: "answers questions about this workshop, from its own rules." }],
       actions: [{ name: "get_workshop", does: "read our facts. For our own agent." }, { name: "get_quote", does: "work out a quote. Any site may ask. It holds nothing." }, { name: "hold_pieces", does: `hold pieces, in our own window, after a click. Only ${config.lead.name}'s page may ask.` }, { name: "check_hold", does: `read one hold in our own window. Only ${config.lead.name}'s page may ask.` }, { name: "owner_desk", does: "demo only: play the owner and withdraw, in our own window." }],
       limits: ["Our agent cannot hold, withdraw or change a price.", "No other site can write in our records.", "Holds are not shared between browsers or devices."] }),
-    assistant: assistant(`Ask ${shop.name}`, "Ask what we can sew, how long it takes and what it costs.") }));
+    assistant: assistant(`Ask ${shop.name}`, "Ask what we can sew, how long it takes and what it costs.", "It can answer questions and work out a quote. It cannot take an order, change a price or hold pieces.") }));
   writeFileSync(join(out, "styles.css"), fill(read(join(out, "styles.css")), shop.theme));
   const front = `${shop.id}_assistant`;
   const description = `Ask ${shop.name} what it can sew, how long it takes and what it costs.`;
@@ -139,7 +164,7 @@ for (const shop of partners) {
       instructions: `You are the assistant of {site_name}, a small workshop that sews school uniforms. You tell visitors and other sites' assistants how many pieces this workshop can sew, its minimum and its price.\n{grounding_rules}\nHow to work:\n- Speak only for this workshop.\n- For every question about an order, get a quote with the exact pieces, sewing days and specification code in the request. Then answer in one short line: pieces, minimum and price. Use only the numbers in that result.\n- Never offer, describe or prepare a hold, an order or a next step in the chat. If the request asks for anything else, such as shipping, say that this quote does not include it.\n- Being able to make only a part is still an offer. Another workshop can make the rest.\n{cruse_rules}\n`,
       tools: ["website_get_workshop", "website_get_quote"] }] });
   writeFileSync(join(out, "site.js"), noDialogs(siteScript({ greeting: "Tell me how many uniform sets you need and how many days we have to sew them.", dialogs: {}, details: "    return {};" }).replace('import { App } from "./script.js";\n', "")));
-  finish(out, shop.id, hocon, manifest({ name: shop.id, front, brand: shop.name, description, queries, primary: shop.theme.main, peers: [], tools: ["get_workshop", "get_quote"] }), shop.theme);
+  finish(out, shop.id, hocon, manifest({ name: shop.id, front, brand: shop.name, description, queries, primary: shop.theme.main, peers: [], tools: ["get_workshop", "get_quote"] }), { ...shop.theme, look: read(`${looks}.css`), font: FONTS[shop.id] });
 }
 
 const lead = config.lead;
@@ -155,12 +180,12 @@ const hostedGuide = judges && `      <div><h2>What uses AI</h2><p>Only the agent
         <p><b>You need no key.</b> This site pays for the AI, up to a daily limit for each visitor and a limit for the whole demo. Your chat messages and this page's data go to ${judges.provider.company}.</p>
         <p>If the free access ends, you can add your own key under <b>AI model settings</b> in the chat. Without any AI you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>`;
 writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
-  aiGuide: hostedGuide ?? ownKeyGuide,
+  aiGuide: hostedGuide ?? ownKeyGuide, brandMark: mark(lead.id, lead.theme), partnerLinks: linksTo(partners).join(", "), others: linksTo(partners).map((link) => `<li>${link}</li>`).join(""),
   network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
     agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],
     actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "set_order", does: "ask you to change the order, in a dialog. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],
     limits: ["No agent can enter a quote, price, hold or withdrawal.", "The chat can be wrong. If it disagrees with the page, the page is right.", `Only these partners can be asked: ${partners.map((shop) => shop.name).join(", ")}.`] }),
-  assistant: assistant("Ask Three Needles", "I can ask our partner workshops for quotes and explain the offer.") }));
+  assistant: assistant("Ask Three Needles", "I can ask our partner workshops for quotes and explain the offer.", "It asks you before it contacts a workshop, changes the order or approves an offer. It cannot hold pieces, and it cannot set a price.") }));
 const partnerNames = partners.map((shop) => shop.name).join(", ").replace(/, ([^,]*)$/, " and $1");
 const urls = partners.map((shop) => `${base(shop)}/${shop.id}`);
 const names = partners.map((shop) => shop.id).join(", ");
@@ -191,4 +216,4 @@ import { buyerSummary } from "./js/summary.js";
 if (typeof window !== "undefined" && AssistantMount.engine) captureQuotes(AssistantMount.engine, App.page.order, () => App.page.render(), (view) => buyerSummary(view, ${JSON.stringify(lead.id)}));
 `);
 finish(out, lead.id, hocon, manifest({ name: lead.id, front: "order_desk", brand: lead.name, description, queries, primary: lead.theme.main, peers: urls.map((url) => new URL(url).origin), tools: ["get_order", "set_order", "approve_offer"] }),
-  { ...lead.theme, extra: read(join(here, "src/lead-extra.css")) });
+  { ...lead.theme, font: FONTS[lead.id] });

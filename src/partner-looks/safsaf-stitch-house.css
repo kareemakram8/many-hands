@@ -1,0 +1,10 @@
+/* Safsaf Stitch House. "Safsaf" is the willow: green, warm wood, and one long table. */
+@font-face { font-family: YoungSerif; src: url(fonts/youngserif.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+h1, h2, h3, .tape strong, .rule { font-variant-numeric: lining-nums; }
+:root { --display: YoungSerif, Georgia, serif; --display-weight: 400; --linen: #e9ead9; --surface: #fdfcf4; --line: #cdd0b8; --soft: #59604f; --corner: 10px; --size-2: 1.7rem; }
+.top { background: var(--paper); } .brand { font-size: 1.4rem; }
+.intro { display: grid; justify-items: center; text-align: center; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 40px; } .intro .words { display: grid; justify-items: center; gap: 16px; margin-bottom: -46px; position: relative; } .intro h1 { font-size: clamp(2.2rem, 5vw, 4rem); max-width: 15ch; } .intro p { max-width: 46ch; } .about { font-size: 1.2rem; } .art { display: block; width: 100%; max-width: 1160px; height: auto; }
+.tape { height: 104px; border: 2px solid var(--main); background: var(--surface); } .tape .free { flex: 1; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 2px), var(--line) calc(12.5% - 2px) 12.5%); }
+.check { padding: 34px; background: var(--linen); border-radius: 18px; } .field input { border-radius: 10px; }
+.rule { color: #8f4526; } .terms .facts div { border-bottom: 2px dotted var(--line); }
+@media (max-width: 760px) { .intro { padding-top: 18px; overflow: hidden; } .intro .words { margin-bottom: 0; } .art { width: 700px; max-width: none; justify-self: start; } .tape .free { background-size: 100% 26px; background-repeat: no-repeat; background-position: bottom; } .check { padding: 20px 16px; } }

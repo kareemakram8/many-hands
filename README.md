@@ -33,13 +33,14 @@ Add your key on the page, under **AI model settings**, with a low spending limit
 Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4.177.0, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
 
     node build.mjs KIT
-    KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs tests/monitor.test.mjs
+    KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs tests/monitor.test.mjs tests/next-step.test.mjs
     node tests/story.mjs KIT MODULES screenshots --slow
     node tests/multi-partner.mjs KIT MODULES
     node tests/key-isolation.mjs KIT MODULES
     node tests/byok.mjs KIT MODULES
     node tests/hostile-partner.mjs KIT MODULES
     node tests/lazy-model.mjs KIT MODULES
+    node tests/experience.mjs KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
     node tests/browser.mjs KIT MODULES --slow
@@ -49,6 +50,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `story` | The full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits |
 | `browser` | Wrong, late and repeated messages on one partner link. It uses the two-site build |
 | `hostile-partner` | A partner that sends orders, false quotes and code, with an AI model that obeys it |
+| `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
 | `lazy-model` | An AI model that does not do its work, as a real one did once in ten runs |
 | `key-isolation`, `byok` | A visitor's own key goes only to the visitor's own AI provider |
 | `browser-support` | What works in one browser: works, limitation, failed or not run |

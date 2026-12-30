@@ -1,0 +1,89 @@
+/* Many Hands: the shared design system. Every site starts from these tokens and parts, and
+   then sets its own colours, display font and layout. Nothing here names a workshop. */
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+:root {
+  /* paper and thread */
+  --paper: #faf6ee; --linen: #efe7d8; --surface: #fffdf8; --ink: #2b2a28; --soft: #5e5850; --line: #d9cdb9;
+  --main: #a4452c; --mark: #e0b04f;
+  --good: #44614a; --good-soft: #e4eadd; --warn: #8a5a12; --warn-soft: #f7e8c6; --bad: #9c2f22; --bad-soft: #f6e0d9;
+  /* one thread colour for each workshop, the same on every site */
+  --three_needles: #a4452c; --safsaf_stitch_house: #4a6650; --blue_thimble: #3b5b7e; --corner_loom: #74465f;
+  /* type */
+  --display: Figtree, system-ui, sans-serif; --display-weight: 700;
+  --text: Figtree, system-ui, sans-serif;
+  --size-1: 1.2rem; --size-2: 1.55rem; --size-3: clamp(2rem, 4.2vw, 3.3rem);
+  /* space and shape */
+  --gap-1: 8px; --gap-2: 16px; --gap-3: 28px; --gap-4: 56px; --edge: clamp(16px, 4vw, 48px); --page: 1240px;
+  --corner: 5px;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.55 var(--text); }
+[hidden] { display: none !important; }
+h1, h2, h3 { font-family: var(--display); font-weight: var(--display-weight); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: var(--size-3); } h2 { font-size: var(--size-2); } h3 { font-size: var(--size-1); }
+h1:focus, h2:focus, [tabindex="-1"]:focus { outline: none; }
+p { margin: 0; max-width: 68ch; } a { color: inherit; text-underline-offset: 3px; }
+ul, ol { margin: 0; } code { font-size: .92em; overflow-wrap: anywhere; } small { font-size: .88rem; }
+:focus-visible { outline: 3px solid #1f6f8b; outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; padding: 10px 16px; background: var(--surface); color: var(--ink); }
+.quietly { color: var(--soft); font-size: .93rem; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 28px; padding: 14px max(var(--edge), calc((100vw - var(--page)) / 2)); }
+.brand { display: flex; align-items: center; gap: 12px; margin: 0; font: var(--display-weight) 1.25rem/1.1 var(--display); text-decoration: none; } .brand svg { width: 34px; height: 34px; flex: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0 20px; } .top nav a { padding: 10px 0; font-weight: 600; font-size: .95rem; text-decoration: none; } .top nav a:hover { text-decoration: underline; }
+
+/* buttons */
+.main-button, .quiet, .plain, .buttons button { min-height: 46px; padding: 10px 20px; border: 1.5px solid var(--main); border-radius: var(--corner); font: 650 1rem/1.25 var(--text); cursor: pointer; transition: background-color .15s, color .15s; }
+.main-button, .buttons button { background: var(--main); color: #fff; } .main-button:hover:enabled, .buttons button:not(.plain):hover:enabled { background: color-mix(in srgb, var(--main) 84%, #000); }
+.quiet, .plain, .buttons .plain { background: var(--surface); color: var(--ink); border-color: color-mix(in srgb, var(--ink) 55%, transparent); } .quiet:hover:enabled, .plain:hover:enabled, .buttons .plain:hover:enabled { background: var(--linen); }
+button:disabled { opacity: .55; cursor: default; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.link-button { min-height: 44px; padding: 4px 0; border: 0; background: none; color: inherit; font: 600 .95rem var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* form fields */
+.field { display: grid; gap: 5px; font-weight: 650; font-size: .95rem; }
+.field input { width: 100%; min-width: 0; height: 52px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 60%, transparent); border-radius: var(--corner); background: #fff; color: var(--ink); font: 650 1.3rem var(--text); font-variant-numeric: tabular-nums; }
+.field input:user-invalid { border-color: var(--bad); background: var(--bad-soft); }
+.field small { font-weight: 400; color: var(--soft); }
+
+/* messages: one shape, four meanings */
+.notice { padding: 12px 16px; border-left: 5px solid var(--line); border-radius: 0 var(--corner) var(--corner) 0; background: var(--linen); } .notice:empty { display: none; }
+.notice[data-tone="good"] { border-color: var(--good); background: var(--good-soft); } .notice[data-tone="warn"] { border-color: var(--mark); background: var(--warn-soft); } .notice[data-tone="bad"] { border-color: var(--bad); background: var(--bad-soft); }
+
+/* tables */
+.scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; } th { text-align: left; } td, th { font-variant-numeric: tabular-nums; }
+
+/* the part for developers, kept apart from the workshop's own words */
+.developers { background: #2b2a28; color: #f3ecdf; padding: var(--gap-4) max(var(--edge), calc((100vw - var(--page)) / 2)); }
+.developers > p { margin-top: 10px; } .developers code { color: #f2cf8d; font-size: .95em; }
+.network-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px 40px; margin: 24px 0; } .developers h3 { margin-bottom: 6px; } .developers ul { padding-left: 18px; } .developers li { margin-bottom: 4px; }
+.developers .files { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+
+footer { padding: 28px max(var(--edge), calc((100vw - var(--page)) / 2)); display: grid; gap: 10px; font-size: .95rem; }
+.others { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 0; list-style: none; } .others a { display: inline-block; padding: 8px 0; font-weight: 650; }
+
+/* dialogs, ours and the assistant's */
+dialog, dialog.assistant-review { max-width: 560px; width: calc(100% - 32px); padding: 26px; border: 0; border-top: 7px solid var(--main); border-radius: var(--corner); background: var(--surface); color: var(--ink); font: 1rem/1.55 var(--text); }
+dialog::backdrop { background: rgb(43 42 40 / .55); } dialog p { margin: 12px 0; } dialog .buttons { margin-top: 18px; }
+
+/* the assistant: the kit draws the chat, and these rules make it part of the shop */
+.assistant { margin: 0; } .assistant-intro { display: grid; align-content: start; gap: 12px; }
+.assistant-note { font-size: .9rem; color: var(--soft); }
+#assistant-status { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: .95rem; }
+#assistant-status::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--mark); } #assistant-status[data-state="ready"]::before { background: var(--good); } #assistant-status[data-state="failed"]::before { background: var(--bad); }
+.questions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; } .questions button { min-height: 44px; padding: 8px 14px; border: 1.5px dashed color-mix(in srgb, var(--main) 70%, transparent); border-radius: var(--corner); background: transparent; color: var(--ink); font: 550 .95rem/1.3 var(--text); text-align: left; cursor: pointer; } .questions button:hover:enabled { background: var(--linen); }
+#agent-app { --ns-font: var(--text); --ns-bg: var(--surface); --ns-panelbg: var(--surface); --ns-border: var(--line); --ns-msgbg: var(--linen); --ns-muted: var(--soft); --ns-radius: 8px; }
+#agent-app .ns-title { font-family: var(--display); font-weight: var(--display-weight); }
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 500px; } #agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat { min-height: 0; border-radius: var(--corner); }
+#agent-app.ns-composed-app:has(.ns-llmbadge.error) [data-ns-slot="chat"] { height: 270px; }
+#agent-app .ns-inputbar input { min-height: 46px; font-size: 1rem; } #agent-app .ns-inputbar button { min-height: 46px; border-radius: var(--corner); }
+#agent-app .ns-msg { font-size: 1rem; } #agent-app .ns-aname { white-space: normal; font-size: .92rem; } #agent-app .ns-arole, #agent-app .ns-aaddr { font-size: .8rem; } #agent-app .ns-settings-body :is(.ns-hint, small, p, div, a, span) { font-size: .88rem; } #agent-app .ns-agents h3 { text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--ink); }
+#agent-app .ns-consent { background: var(--warn-soft); border: 2px solid var(--mark); border-radius: 8px; padding: 14px; } #agent-app .ns-consent-title { font-size: 1.05rem; } #agent-app .ns-consent-sub, #agent-app .ns-consent-req { color: var(--soft); font-size: .88rem; }
+#agent-app .ns-consent-actions button { min-height: 44px; border-radius: var(--corner); font-size: .98rem; } #agent-app .ns-consent-actions button.ghost { color: #6f470c; border-color: #a6782b; }
+#agent-app .ns-settings summary { min-height: 44px; display: flex; align-items: center; font-size: .95rem; } #agent-app .ns-settings { font-size: .92rem; }
+#agent-app .ns-settings-body button { min-height: 40px; border-radius: var(--corner); } #agent-app .ns-settings-body input:not([type="checkbox"], [type="radio"]), #agent-app .ns-settings-body select { min-height: 40px; font-size: .95rem; }
+@media (max-width: 700px) { .top { padding-block: 12px; } .top nav { gap: 0 16px; } .top nav a { padding: 8px 0; font-size: .92rem; } #agent-app.ns-composed-app [data-ns-slot="chat"] { height: 440px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

@@ -5,6 +5,9 @@ import { money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
+import { canAsk, comparison, headline, nextStep } from "./js/next-step.js";
+import { isWorking, needsKey, sayInChat, watchAssistant } from "./js/assistant-ui.js";
+const QUESTIONS = ["Why do you need partner workshops?", "Are my uniforms reserved now?", "Can you embroider our school crest?"];
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nameOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id)).short;
@@ -23,33 +26,49 @@ class LeadPage {
     // The whole offer is on screen beside the button, so the click itself is the approval.
     $("#approve").addEventListener("click", () => this.approve({ offerVersion: this.shownVersion }));
     this.setUpReset();
-    this.watchAssistant();
-    $("#partner-links").append(...this.partnerLinks());
+    this.setUpAssistant();
     window.addEventListener("storage", (event) => { if (event.key === "many-hands-order-v1" || event.key === null) { this.order.reload(); this.render(); } });
     setInterval(() => this.render(), 30000);
     this.render();
-  }
-  partnerLinks() {
-    return PARTNERS.flatMap((partner, index) => [index ? ", " : "", Object.assign(make("a", "", partner.name), { href: `${partner.origin}/`, target: "_blank", rel: "noopener" })]);
   }
   // Clears only this site's order. Partners' records belong to the partners.
   setUpReset() {
     const dialog = $("#reset-dialog");
     $("#reset-order").textContent = `${CONFIG.example.pieces} uniforms in ${CONFIG.example.days} days`;
-    $("#reset-links").append(...this.partnerLinks());
     $("#reset").addEventListener("click", () => dialog.showModal());
     $("#reset-no").addEventListener("click", () => dialog.close());
     $("#reset-yes").addEventListener("click", () => { dialog.close(); this.setOrder(CONFIG.example); $("#title").focus(); });
   }
-  // Only the agents need a key. Say so beside the button that starts them.
-  watchAssistant() {
-    const status = $("#assistant-status");
-    const update = () => {
-      const engine = window.__nsweb?.engine;
-      this.needsKey = Boolean(engine) && !engine.byokKey && !engine.publisherFundedLLM && !engine.mockLLM;
+  // The kit asks for each permission inside the chat. While partners are asked from the button,
+  // the chat comes to the side of the screen, so no question waits where nobody sees it.
+  setUpAssistant() {
+    watchAssistant(QUESTIONS, () => {
+      this.needsKey = needsKey();
+      this.working = isWorking();
+      this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
-    };
-    if (status) new MutationObserver(update).observe(status, { childList: true, characterData: true, subtree: true });
+    });
+    $("#dock-close").addEventListener("click", () => this.dock(false));
+    $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
+  }
+  dock(open) {
+    if (this.docked === open) return;
+    this.docked = open;
+    $("#assistant").classList.toggle("docked", open);
+    document.body.classList.toggle("has-dock", open);
+    this.render();
+    if (open) { $("#agent-app").tabIndex = -1; $("#agent-app").focus({ preventScroll: true }); } else { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "nearest" }); }
+  }
+  renderDock(view) {
+    const cards = view.partners.filter((partner) => !["not_asked", "asking"].includes(partner.answer)).length, missing = view.offer.missing > 0;
+    $("#dock-title").textContent = this.needsKey ? "Add an AI key to ask partners" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
+    $("#dock-text").textContent = this.needsKey ? "Our agents need an AI provider. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
+    $("#dock-close").textContent = missing ? "Close" : "See the offer";
+    const done = !missing && !this.working;
+    $("#dock-close").classList.toggle("main-button", done); $("#dock-close").classList.toggle("quiet", !done);
+    // The newest question must be whole on screen, also right after the panel changed its size.
+    const card = this.waitingFor?.length ? [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions)")][0] : null;
+    if (this.docked && card && card !== this.seenCard) { this.seenCard = card; const box = $("#ns-msgs"); box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12; }
   }
   getState() { return this.order.view(); }
   setOrder(job) {
@@ -81,23 +100,22 @@ class LeadPage {
   approve(args) {
     const result = this.order.approve(args.offerVersion);
     this.message = result.ok ? "" : result.reason;
+    if (result.ok) this.dock(false);
     this.render();
     return result.ok ? this.getState() : result;
   }
   // Start the agents with the exact order, through the same chat box a visitor uses.
   askInChat() {
     const { pieces, sewingDays, specVersion } = this.order.askTerms();
-    const box = $("#ns-input");
-    const sendButton = [...document.querySelectorAll("#agent-app button")].find((button) => button.textContent.trim() === "Send");
-    if (!box || !sendButton) { this.message = "The assistant is not ready yet. Wait a moment, or check AI model settings in the chat."; return this.render(); }
     if (this.needsKey) {
       this.message = "Asking partners needs an AI key. Add one under AI model settings in the chat, then press the button again. Nobody was contacted.";
       this.render();
-      return $("#agent-app").scrollIntoView({ block: "nearest" });
+      return this.dock(true);
     }
-    box.value = `${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`;
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    sendButton.click();
+    this.message = "";
+    if (sayInChat(`${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`)) return this.dock(true);
+    this.message = "The assistant is not ready yet. Wait a moment, or check AI model settings in the chat.";
+    this.render();
   }
   async partnerWindow(id, kind) {
     const job = askPartner(this.order, id, kind);
@@ -112,26 +130,45 @@ class LeadPage {
   render() {
     const view = this.getState();
     const { job, offer } = view;
-    const alone = view.leadCanMake >= job.pieces;
+    const alone = view.leadCanMake >= job.pieces, waitingFor = this.waitingFor ?? [];
     const changed = changes(view);
     this.shownVersion = offer.version;
     if (document.activeElement !== $("#pieces")) $("#pieces").value = job.pieces;
     if (document.activeElement !== $("#days")) $("#days").value = job.days;
     $("#message").textContent = this.message;
-    $("#title").textContent = alone ? `We can make all ${job.pieces} uniforms ourselves` : `We can make ${view.leadCanMake} of your ${job.pieces} uniforms in time`;
+    if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
     $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs. ${alone ? "No partner is needed." : `We trust ${PARTNERS.length === 1 ? "a partner workshop" : `${PARTNERS.length} partner workshops`} to help with the rest.`}`;
     this.renderTape(view, changed);
-    const canAsk = !alone && !view.partners.every((partner) => ["offered", "left"].includes(partner.answer));
-    $("#ask").hidden = !canAsk;
-    $("#ask-note").hidden = !canAsk;
+    $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working);
+    document.body.dataset.stage = offer.missing ? "gap" : "offer";
     $("#ask-note").textContent = this.needsKey ? "This starts our AI agents, so it needs an AI key. The rest of this page works without one." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
     this.renderState(view);
+    this.renderNext(nextStep(view, { working: this.working, waitingFor, docked: this.docked }));
+    this.renderDock(view);
     this.renderLog();
   }
 
+  renderNext(step) {
+    $("#next").dataset.step = step.id;
+    if ($("#next-title").textContent !== step.title) $("#next-title").textContent = step.title;
+    const made = JSON.stringify(step.actions);
+    if (made === this.shownActions) return; // keep the focus on a button that did not change
+    this.shownActions = made;
+    $("#next-actions").replaceChildren(...step.actions.map(({ kind, id, label, main }) => {
+      const button = make("button", main ? "main-button" : "quiet", label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
+        if (kind !== "offer") return this.partnerWindow(id, kind);
+        const target = $("#change-box").hidden ? $("#offer") : $("#change-box");
+        target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });
+      });
+      return button;
+    }));
+  }
   fillTape(tape, shares, pieces, missing) {
     tape.replaceChildren(...shares.map((share) => {
       const part = make("div", "share");
@@ -145,6 +182,7 @@ class LeadPage {
   renderTape(view, changed) {
     const { job, offer } = view;
     this.fillTape($("#tape"), offer.shares, job.pieces, offer.missing);
+    $("#tape").dataset.held = view.allHeld ? "yes" : "no";
     $("#tape").setAttribute("aria-label", `${offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")}${offer.missing ? `. ${offer.missing} pieces have no workshop` : ""}. ${job.pieces} pieces in total`);
     $("#ruler").replaceChildren(...[0, .2, .4, .6, .8, 1].map((part) => make("span", "", String(Math.round(job.pieces * part)))));
     const showBefore = Boolean(changed && Object.keys(changed).length);
@@ -189,28 +227,36 @@ class LeadPage {
     const { job, offer } = view;
     const old = offer.replaces;
     $("#offer").hidden = offer.missing > 0;
+    $("#offer-soon").hidden = !(offer.missing > 0);
     $("#spec").textContent = `${job.pieces} uniform sets. ${CONFIG.spec} (${job.specVersion}).`;
-    const lines = [...offer.shares.map((share) => [`${nameOf(share.workshop)}: ${share.pieces} at ${money(share.pricePerPiece)}`, share.pieces * share.pricePerPiece, changed?.[share.workshop] ? changed[share.workshop].before ? `was ${changed[share.workshop].before} pieces` : "new" : ""]),
-      ...Object.entries(changed ?? {}).filter(([, item]) => !item.now).map(([id, item]) => [`${nameOf(id)}: 0 pieces`, 0, `was ${item.before} pieces`]),
+    const lines = [...offer.shares.map((share) => [nameOf(share.workshop), share.pieces * share.pricePerPiece, changed?.[share.workshop] ? changed[share.workshop].before ? `was ${changed[share.workshop].before} pieces` : "new" : "", `${share.pieces} at ${money(share.pricePerPiece)} each`, share.workshop]),
+      ...Object.entries(changed ?? {}).filter(([, item]) => !item.now).map(([id, item]) => [nameOf(id), 0, `was ${item.before} pieces`, "0 pieces", id]),
       [`Our coordination fee, ${CONFIG.feeRate * 100}% of partners' work`, offer.fee, old && old.fee !== offer.fee ? `was ${money(old.fee)}` : ""],
       ["Inspection and transport, fixed", offer.logistics, ""],
       ["Total", offer.total, old && old.total !== offer.total ? `was ${money(old.total)}` : ""]];
-    $("#costs tbody").replaceChildren(...lines.map(([label, value, note]) => {
+    $("#costs tbody").replaceChildren(...lines.map(([label, value, note, terms, id]) => {
       const line = make("tr", label === "Total" ? "total" : "");
       if (note) line.dataset.changed = "yes";
       const name = make("th", "", label);
       name.scope = "row";
-      line.append(name, make("td", "note", note), make("td", "money", money(value)));
+      if (id) { line.dataset.shop = id; name.append(make("span", "sr", ": "), make("small", "", terms)); }
+      const amount = make("td", "money", money(value));
+      if (note) amount.append(make("small", "note", note));
+      line.append(name, amount);
       return line;
     }));
     const each = make("tr", "each");
     const eachName = make("th", "", "For each uniform");
     eachName.scope = "row";
-    each.append(eachName, make("td", "note", old && old.total !== offer.total ? `was EGP ${(old.total / job.pieces).toFixed(2)}` : ""), make("td", "money", `EGP ${view.perUniform.toFixed(2)}`));
+    const eachMoney = make("td", "money", `EGP ${view.perUniform.toFixed(2)}`);
+    if (old && old.total !== offer.total) eachMoney.append(make("small", "note", `was EGP ${(old.total / job.pieces).toFixed(2)}`));
+    each.append(eachName, eachMoney);
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
     $("#unallocated").textContent = `Unallocated quoted capacity: ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}. Partners say they could still make these if a workshop leaves. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`;
-    $("#approve-note").hidden = view.approved;
+    $("#act-approve").dataset.state = view.approved ? "done" : "now";
+    $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
+    $("#act-hold").hidden = !view.partners.some((partner) => partner.share);
     $("#approve").disabled = view.approved || offer.missing > 0;
     $("#approve").textContent = view.approved ? "Approved" : old ? "Approve the changed offer" : "Approve this offer";
   }
@@ -227,6 +273,17 @@ class LeadPage {
       const gained = offer.shares.map((share) => ({ name: nameOf(share.workshop), more: share.pieces - (old.shares.find((item) => item.workshop === share.workshop)?.pieces ?? 0) })).filter((item) => item.more > 0);
       $("#change-why").textContent = lost.map((item) => `${item.name} left, so its ${item.pieces} pieces lost their workshop.`).concat(gained.map((item) => `${item.name} can make ${item.more} more.`), offer.missing ? [`${offer.missing} pieces still have no workshop.`] : []).join(" ");
     }
+    const rows = comparison(view, nameOf);
+    $("#change-next").hidden = view.approved || offer.missing > 0;
+    $("#compare").hidden = !rows.length;
+    $("#compare tbody").replaceChildren(...rows.map((row) => {
+      const line = make("tr", row.total ? "total" : "");
+      if (row.changed) line.dataset.changed = "yes";
+      const name = make("th", "", row.name);
+      name.scope = "row";
+      line.append(name, make("td", "", row.before), make("td", "", row.now));
+      return line;
+    }));
     const used = view.partners.filter((partner) => partner.share > 0);
     $("#state").textContent = offer.missing ? `${offer.missing} pieces still need a workshop.` : view.allHeld ? "All held at the last checks. You approved this offer, and each partner site showed us a matching demo hold in the last 10 minutes. We do not watch the holds, so one can still change after its check."
       : !view.approved ? "Not approved yet." : !used.length ? "Offer approved. We make every piece ourselves, so no partner hold is needed."
@@ -254,14 +311,16 @@ class LeadPage {
     row.dataset.answer = partner.answer;
     const who = make("div", "who");
     who.append(Object.assign(make("a", "", partner.name), { href: partner.page, target: "_blank", rel: "noopener" }));
-    who.append(make("span", "", partner.answer === "offered" ? `Can make ${partner.canMake} at ${money(partner.pricePerPiece)} each, from ${partner.minimumPieces} pieces` : partner.answer === "refused" ? partner.reason : ANSWERS[partner.answer]));
+    who.append(make("span", "", partner.answer === "offered" ? `Can make ${partner.canMake} at ${money(partner.pricePerPiece)} each, from ${partner.minimumPieces} pieces` : partner.answer === "refused" ? partner.reason : this.waitingFor?.includes(partner.name) ? "Waiting for your permission" : ANSWERS[partner.answer]));
     row.append(who);
+    if (this.waitingFor?.includes(partner.name)) row.dataset.answer = "permission";
     const hold = partner.hold;
     const seen = hold?.checkedAt ? `last checked at ${clock(hold.checkedAt)}` : "not checked yet";
     const label = !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their window${hold?.checkedAt ? `, ${seen}` : ""}`
       : !hold ? "" : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
       : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}` }[hold.status];
     const status = make("div", "part");
+    status.dataset.tone = partner.waiting ? "warn" : !hold || !partner.share ? "" : hold.verified ? "good" : hold.status === "held" ? "warn" : "bad";
     status.append(make("strong", "", partner.share ? `${partner.share} pieces` : ""), make("span", "status", label));
     const change = changed?.[partner.id];
     if (change) { row.dataset.changed = "yes"; status.append(make("span", "changed", change.now ? change.before ? `Was ${change.before}` : "New in this offer" : `Was ${change.before} pieces`)); }

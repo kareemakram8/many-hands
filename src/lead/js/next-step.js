@@ -1,0 +1,42 @@
+// What the buyer sees first: the headline, and the one thing to do next. It only reads the
+// order. Every button here does what the button beside a workshop does, and nothing more.
+//   ask    start the agents          hold, check, owner   open that partner's own window
+//   offer  show the offer            chat                 show the permission cards
+export function headline(view) {
+  const { job, offer } = view;
+  if (view.leadCanMake >= job.pieces) return `We can make all ${job.pieces} uniforms ourselves`;
+  if (offer.missing) return `We can make ${view.leadCanMake} of your ${job.pieces} uniforms in time`;
+  return view.allHeld ? `All ${job.pieces} uniforms have a workshop` : `Together, we can make all ${job.pieces} uniforms in time`;
+}
+
+export const canAsk = (view) => view.leadCanMake < view.job.pieces && !view.partners.every((partner) => ["offered", "left"].includes(partner.answer));
+
+export function nextStep(view, { working = false, waitingFor = [], docked = false } = {}) {
+  const { offer } = view, used = view.partners.filter((partner) => partner.share > 0);
+  if (waitingFor.length) return { id: "permission", title: `Do you allow us to contact ${waitingFor[0]}?`, actions: docked ? [] : [{ kind: "chat", label: "Show the question", main: true }] };
+  if (offer.missing) {
+    if (working) return { id: "asking", title: "We are asking our partners", actions: docked ? [] : [{ kind: "chat", label: "Show their answers", main: false }] };
+    if (!canAsk(view)) return { id: "stuck", title: "We cannot complete this order in time", actions: [] };
+    return { id: "ask", title: view.partners.some((partner) => partner.answer !== "not_asked") ? `We still need help with ${offer.missing} pieces` : `Let us ask our partners for the other ${offer.missing}`, actions: [] };
+  }
+  if (!view.approved) return { id: "approve", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [{ kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: true }] };
+  if (!used.length) return { id: "done", title: "Approved. No partner is needed", actions: [] };
+  if (!view.allHeld) {
+    const open = used.filter((partner) => !partner.hold?.verified && !partner.waiting);
+    const actions = open.map((partner, index) => ({ kind: ["held", "unknown"].includes(partner.hold?.status) ? "check" : "hold", id: partner.id, main: index === 0, label: ["held", "unknown"].includes(partner.hold?.status) ? `Check with ${partner.name}` : `Open ${partner.name} to hold ${partner.share}` }));
+    return { id: "hold", title: `Approved. Now ${used.length === 1 ? "one workshop" : `${used.length} workshops`} must hold their pieces`, actions };
+  }
+  // The strongest part of the demo: offered only while the others could still cover the loss.
+  const leaver = view.partners.some((partner) => partner.answer === "left") ? null : used.filter((partner) => offer.unallocated >= partner.share).sort((a, b) => a.share - b.share)[0];
+  return { id: "all-held", title: "At the last checks, every piece was held", actions: leaver ? [{ kind: "owner", id: leaver.id, label: `Demo: what if ${leaver.name} leaves?` }] : [] };
+}
+
+// The offer the buyer approved, beside the one on screen. Only what is different, and the totals.
+export function comparison(view, nameOf) {
+  const { offer, job } = view, old = offer.replaces;
+  if (!old || offer.missing) return [];
+  const pieces = (shares, id) => shares.find((share) => share.workshop === id)?.pieces ?? 0, money = (amount) => `EGP ${amount.toLocaleString("en-US")}`, each = (total) => `EGP ${(total / job.pieces).toFixed(2)}`;
+  const ids = [...new Set([...old.shares, ...offer.shares].map((share) => share.workshop))];
+  const rows = ids.map((id) => ({ id, name: nameOf(id), before: pieces(old.shares, id), now: pieces(offer.shares, id) })).map((row) => ({ ...row, changed: row.before !== row.now, before: row.before ? `${row.before} pieces` : "None", now: row.now ? `${row.now} pieces` : "None" }));
+  return [...rows, { name: "Total", before: money(old.total), now: money(offer.total), changed: old.total !== offer.total, total: true }, { name: "Each uniform", before: each(old.total), now: each(offer.total), changed: old.total !== offer.total }];
+}

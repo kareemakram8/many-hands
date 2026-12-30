@@ -2,7 +2,10 @@ import { capacity, facts, quote } from "./js/workshop.js";
 import { DATA } from "./js/workshop-data.js";
 import { GARMENT, money } from "./js/garments.js";
 import { HoldStore } from "./js/hold-store.js";
+import { watchAssistant } from "./js/assistant-ui.js";
 const $ = (selector) => document.querySelector(selector);
+const make = (tag, className, content = "") => Object.assign(document.createElement(tag), { className, textContent: content });
+const QUESTIONS = ["What is your smallest order?", "How many of 500 uniforms can you sew in 8 days?", "Can you deliver to another city?"];
 
 class WorkshopPage {
   constructor() {
@@ -10,9 +13,10 @@ class WorkshopPage {
     $("#price").textContent = money(DATA.price);
     $("#quote-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      const result = quote({ garment: GARMENT, specVersion: DATA.specVersion, pieces: Number($("#pieces").value), sewingDays: Number($("#days").value) });
-      $("#answer").textContent = result.ok ? `We can make ${result.canMake} of ${result.askedFor} pieces, at ${money(result.pricePerPiece)} each.` : result.reason;
+      this.showAnswer(quote({ garment: GARMENT, specVersion: DATA.specVersion, pieces: Number($("#pieces").value), sewingDays: Number($("#days").value) }));
     });
+    for (const button of document.querySelectorAll(".tries button")) button.addEventListener("click", () => { $("#pieces").value = button.dataset.pieces; $("#days").value = button.dataset.days; $("#quote-form").requestSubmit(); });
+    watchAssistant(QUESTIONS);
     const dialog = $("#clear-dialog");
     $("#clear").addEventListener("click", () => dialog.showModal());
     $("#clear-no").addEventListener("click", () => dialog.close());
@@ -20,14 +24,34 @@ class WorkshopPage {
     window.addEventListener("storage", () => this.showHolds());
     setInterval(() => this.showHolds(), 60000);
     this.showHolds();
+    $("#quote-form").requestSubmit(); // an example answer, so the first look is not an empty box
   }
   getState() { return facts(); }
+  // The rules in workshop.js decide. This only shows their answer: all, a part, or no.
+  showAnswer(result) {
+    const box = $("#answer");
+    if (!result.ok) {
+      box.dataset.tone = "bad";
+      return box.replaceChildren(make("h3", "", "Not this order"), make("p", "answer-line", result.reason), make("p", "quietly", `We take orders from ${DATA.minimum} pieces, and sew ${DATA.perDay} a day.`));
+    }
+    const all = result.canMake === result.askedFor;
+    box.dataset.tone = all ? "good" : "warn";
+    const bar = make("div", "answer-bar"), part = make("div", "");
+    part.style.width = `${(result.canMake / result.askedFor) * 100}%`;
+    bar.append(part);
+    bar.setAttribute("aria-hidden", "true");
+    const list = make("dl", "facts");
+    for (const [name, value] of [["Pieces", String(result.canMake)], ["Price for each", money(result.pricePerPiece)], ["Together", money(result.canMake * result.pricePerPiece)], ["Sewing days", String(result.sewingDays)]]) { const line = make("div", ""); line.append(make("dt", "", name), make("dd", "", value)); list.append(line); }
+    box.replaceChildren(make("h3", "", all ? "Yes, all of them" : "Yes, a part of it"), make("p", "answer-line", `We can make ${result.canMake} of ${result.askedFor} pieces, at ${money(result.pricePerPiece)} each.`), bar, list,
+      make("p", "quietly", all ? "This is a quote, not a hold. Nothing is set aside." : `Another workshop would have to make the other ${result.askedFor - result.canMake}. This is a quote, not a hold.`));
+  }
   showHolds() {
     const holds = this.store.all();
     const time = (at) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     $("#holds").replaceChildren(...holds.map((hold) => {
       const line = document.createElement("tr");
-      line.append(...[hold.pieces, hold.status, hold.orderRef.slice(0, 8), `Offer ${hold.offerVersion}`, time(hold.createdAt), hold.status === "held" ? time(hold.createdAt + 24 * 60 * 60 * 1000) : "No longer counts"].map((text) => Object.assign(document.createElement("td"), { textContent: text })));
+      line.append(...[hold.pieces, hold.status, hold.orderRef.slice(0, 8), `Offer ${hold.offerVersion}`, time(hold.createdAt), hold.status === "held" ? time(hold.createdAt + 24 * 60 * 60 * 1000) : "No longer counts"].map((text, index) => { const cell = make("td", "", text); cell.dataset.label = ["Pieces", "State", "Order", "Made for", "Made at", "Ends"][index]; return cell; }));
+      line.dataset.state = hold.status;
       return line;
     }));
     $("#no-holds").hidden = holds.length > 0;
