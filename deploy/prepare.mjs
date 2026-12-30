@@ -23,7 +23,9 @@ if (problems.length) stop(`Not ready to build:\n- ${problems.join("\n- ")}\nFill
 execFileSync(process.execPath, ["build.mjs", kit, "--live", `--config=${configFile}`], { stdio: ["ignore", "ignore", "inherit"] });
 const list = (path) => readdirSync(path, { withFileTypes: true }).flatMap((item) => (item.isDirectory() ? list(join(path, item.name)) : [join(path, item.name)]));
 const files = list("dist").sort();
-const bad = files.filter((path) => /\.(js|json|html|hocon)$/.test(path) && /(localhost|127\.0\.0\.1):808\d/.test(readFileSync(path, "utf8")));
+// The kit's own runtime names localhost in a comment. There, only a full address counts.
+const LOCAL = /(localhost|127\.0\.0\.1):808\d/, LOCAL_LINK = /https?:\/\/(localhost|127\.0\.0\.1):808\d/;
+const bad = files.filter((path) => /\.(js|json|html|hocon)$/.test(path) && (/[\\/]runtime[\\/]/.test(path) ? LOCAL_LINK : LOCAL).test(readFileSync(path, "utf8")));
 if (bad.length) stop(`Local addresses are still in: ${bad.join(", ")}`);
 const release = join("releases", new Date().toISOString().replace(/[:.]/g, "-"));
 mkdirSync(release, { recursive: true });
