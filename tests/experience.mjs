@@ -71,6 +71,22 @@ run(async () => {
     await page.close();
   }
 
+  // Two answers can already cover the order. An approval then would end when the third arrives.
+  mode = "works"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected");
+  let release; const wait3 = new Promise((done) => { release = done; });
+  const slow = (url) => url.origin === sites[CORNER][1] && url.pathname.startsWith("/bridge/");
+  await context.route(slow, async (route) => { await wait3; await route.continue().catch(() => {}); });
+  await page.click("#ask");
+  for (let i = 0; i < 3; i += 1) { await page.locator(ALLOW).first().click(); await wait(300); }
+  await page.waitForFunction(() => document.querySelector("#costs").textContent.includes("181,226"), null, { timeout: 40000 });
+  const early = await view(page);
+  check("two answers already cover the order: the page shows the offer, and waits with the approval for the third", early.offer.missing === 0 && early.partners.find((item) => item.id === CORNER).answer === "asking" && (await page.isDisabled("#approve")) && (await text(page, "#next-title")).includes("Corner Loom is still answering") && (await text(page, "#dock-close")) === "Close", [await text(page, "#approve"), await text(page, "#next-title"), early.partners]);
+  release();
+  await page.waitForFunction(() => !document.querySelector("#approve").disabled, null, { timeout: 40000 });
+  await page.click("#approve"); await wait(2500);
+  check("after the third answer the approval is possible, and it stays", (await view(page)).approved && !(await view(page)).offer.replaces);
+  await context.unroute(slow); await page.close();
+
   mode = "fails"; await clean(); page = await newPage(`${LEAD}/`); await status(page, "connected"); await page.click("#ask");
   await page.waitForFunction(() => document.querySelector("#ns-msgs").innerText.includes("⚠️") || document.querySelectorAll("#ns-msgs .ns-msg.bot").length > 1, null, { timeout: 40000 }); await wait(600);
   let now = await view(page);

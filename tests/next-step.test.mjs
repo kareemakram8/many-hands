@@ -21,6 +21,12 @@ test("each state has one next step", () => {
   const stuck = view({ partners: [partner("Safsaf", { answer: "left" }), partner("Blue", { answer: "left" })], offer: { missing: 100, shares: [], replaces: null } });
   assert.deepEqual([nextStep(stuck).id, canAsk(stuck)], ["stuck", false]);
 });
+test("while an allowed partner is still answering, nothing asks for the approval", () => {
+  const late = view({ partners: [partner("Safsaf", { share: 156 }), partner("Blue", { share: 144 }), partner("Corner", { answer: "asking" })] });
+  assert.deepEqual([nextStep(late).id, nextStep(late).actions], ["asking", []]);
+  assert.match(nextStep(late).title, /Corner is still answering/);
+  assert.equal(nextStep(view({ partners: [partner("Safsaf", { share: 156 }), partner("Blue", { share: 144 }), partner("Corner", { answer: "no_answer" })] })).id, "approve");
+});
 test("approval alone never looks like a hold, and no button approves from the summary", () => {
   const step = nextStep(view({ approved: true }));
   assert.deepEqual([step.id, step.actions.map((item) => `${item.kind} ${item.id}`)], ["hold", ["hold Safsaf", "hold Blue"]]);

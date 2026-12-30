@@ -5,7 +5,7 @@ import { money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
-import { canAsk, comparison, headline, nextStep } from "./js/next-step.js";
+import { canAsk, comparison, headline, nextStep, stillAnswering } from "./js/next-step.js";
 import { isWorking, needsKey, sayInChat, watchAssistant } from "./js/assistant-ui.js";
 const QUESTIONS = ["Why do you need partner workshops?", "Are my uniforms reserved now?", "Can you embroider our school crest?"];
 const $ = (selector) => document.querySelector(selector);
@@ -48,7 +48,7 @@ class LeadPage {
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
       this.render();
     });
-    $("#dock-close").addEventListener("click", () => { const ready = !this.getState().offer.missing; this.dock(false); if (ready) this.showOffer(); });
+    $("#dock-close").addEventListener("click", () => { const view = this.getState(), ready = !view.offer.missing && !stillAnswering(view).length; this.dock(false); if (ready) this.showOffer(); });
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
   dock(open) {
@@ -60,7 +60,7 @@ class LeadPage {
     if (open) { $("#agent-app").tabIndex = -1; $("#agent-app").focus({ preventScroll: true }); } else { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "nearest" }); }
   }
   renderDock(view) {
-    const cards = view.partners.filter((partner) => !["not_asked", "asking"].includes(partner.answer)).length, missing = view.offer.missing > 0;
+    const cards = view.partners.filter((partner) => !["not_asked", "asking"].includes(partner.answer)).length, missing = view.offer.missing > 0 || (!view.approved && stillAnswering(view).length > 0);
     $("#dock-title").textContent = this.needsKey ? "Add an AI key to ask partners" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
     $("#dock-text").textContent = this.needsKey ? "Our agents need an AI provider. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
     $("#dock-close").textContent = missing ? "Close" : "See the offer";
@@ -260,8 +260,10 @@ class LeadPage {
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);
-    $("#approve").disabled = view.approved || offer.missing > 0;
-    $("#approve").textContent = view.approved ? "Approved" : old ? "Approve the changed offer" : "Approve this offer";
+    const late = !view.approved && stillAnswering(view).length > 0;
+    $("#approve").disabled = view.approved || offer.missing > 0 || late;
+    $("#approve").dataset.state = view.approved ? "done" : late ? "wait" : "ready";
+    $("#approve").textContent = view.approved ? "Approved" : late ? "One moment: the last partner is answering" : old ? "Approve the changed offer" : "Approve this offer";
   }
   renderState(view) {
     const { offer } = view;

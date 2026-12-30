@@ -11,6 +11,10 @@ export function headline(view) {
 
 export const canAsk = (view) => view.leadCanMake < view.job.pieces && !view.partners.every((partner) => ["offered", "left"].includes(partner.answer));
 
+// A partner that was allowed and has not answered yet. Its answer makes a new offer, and a new
+// offer ends an approval. So the page asks for the approval only when nobody is still answering.
+export const stillAnswering = (view) => view.partners.filter((partner) => partner.answer === "asking").map((partner) => partner.name);
+
 export function nextStep(view, { working = false, waitingFor = [], docked = false } = {}) {
   const { offer } = view, used = view.partners.filter((partner) => partner.share > 0);
   if (waitingFor.length) return { id: "permission", title: `Do you allow us to contact ${waitingFor[0]}?`, actions: docked ? [] : [{ kind: "chat", label: "Show the question", main: true }] };
@@ -19,6 +23,8 @@ export function nextStep(view, { working = false, waitingFor = [], docked = fals
     if (!canAsk(view)) return { id: "stuck", title: "We cannot complete this order in time", actions: [] };
     return { id: "ask", title: view.partners.some((partner) => partner.answer !== "not_asked") ? `We still need help with ${offer.missing} pieces` : `Let us ask our partners for the other ${offer.missing}`, actions: [] };
   }
+  const late = stillAnswering(view);
+  if (!view.approved && late.length) return { id: "asking", title: `Your offer is almost ready. ${late.join(" and ")} is still answering`, actions: [] };
   if (!view.approved) return { id: "approve", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [{ kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: true }] };
   if (!used.length) return { id: "done", title: "Approved. No partner is needed", actions: [] };
   if (!view.allHeld) {
