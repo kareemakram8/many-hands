@@ -1,15 +1,21 @@
-// Builds every site into dist/. Usage: node build.mjs <path to agentic-web> [--live]
+// Builds every site into dist/. Usage: node build.mjs <path to agentic-web> [--live] [--config=file]
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PROVIDERS } from "./service/src/providers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const live = process.argv.includes("--live");
 if (!process.argv[2] || process.argv[2].startsWith("--")) throw new Error("Usage: node build.mjs <path to agentic-web> [--live]");
 const skill = join(resolve(process.argv[2]), "skills/agentify-website");
 const read = (path) => readFileSync(path, "utf8");
-const config = JSON.parse(read(join(here, "sites.config.json")));
+const configFile = process.argv.find((item) => item.startsWith("--config="))?.slice(9);
+const config = JSON.parse(read(configFile ? resolve(configFile) : join(here, "sites.config.json")));
+// The judges' service pays for the AI on the published sites, once it has an address and a
+// chosen provider. Without them, a visitor needs a key, as on local addresses.
+const judges = live && config.judges?.live ? { url: config.judges.live.replace(/\/$/, ""), provider: Object.hasOwn(PROVIDERS, config.judges.provider) ? PROVIDERS[config.judges.provider] : null } : null;
+if (judges && (!/^https:\/\//.test(judges.url) || !judges.provider)) throw new Error('Give "judges" an https address as "live", and "anthropic" or "openrouter" as "provider".');
 const base = (site) => {
   const url = live ? site.live : site.local;
   if (!/^https:\/\//.test(url) && live) throw new Error(`Add the https address of ${site.folder} as "live" in sites.config.json.`);
@@ -26,7 +32,7 @@ const withRead = (text, action) => text.replaceAll("website_<read_action>", `web
 function network({ site, description, queries, labels, replacements, agents }) {
   const body = {
     metadata: { description, sample_queries: queries },
-    llm_config: { model_name: "alibaba/qwen3.8-flash" }, max_steps: 12, cruse: { version: 1 },
+    llm_config: { model_name: judges ? judges.provider.model : "alibaba/qwen3.8-flash" }, max_steps: 12, cruse: { version: 1 },
     ...(labels ? { link_labels: labels } : {}),
     commondefs: { replacement_strings: { site_name: site, ...replacements } },
     tools: agents.map((agent) => ({
@@ -41,6 +47,7 @@ function network({ site, description, queries, labels, replacements, agents }) {
 function manifest({ name, front, brand, description, queries, primary, peers, tools }) {
   const m = JSON.parse(read(join(skill, "templates/agent-manifest.json")).replaceAll("<protocol_name>", "nsdeploy").replaceAll("<network_name>", name).replaceAll("<front_agent_name>", front));
   m.brand = brand;
+  if (judges) Object.assign(m.llm_router, { base_url: `${judges.url}/v1`, publisher_funded: true, mock: false });
   Object.assign(m.networks[0], { description, sample_queries: queries });
   m.linking.exports[0].aliases = [...new Set([name, front])];
   m.allowed_peers = peers;
@@ -132,7 +139,14 @@ cpSync(join(here, "src/lead"), out, { recursive: true });
 writeData(out, data(lead));
 const example = only ? { pieces: 300, days: 10 } : { pieces: 500, days: 10 };
 writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.config.json. A known list: nothing is discovered.\nexport const LEAD = ${JSON.stringify({ id: lead.id, name: lead.name, short: lead.short })};\nexport const PARTNERS = ${JSON.stringify(partners.map((shop) => ({ id: shop.id, name: shop.name, short: shop.short, origin: origin(shop) })), null, 2)};\nexport const CONFIG = ${JSON.stringify({ specVersion: config.specVersion, spec: config.spec, feeRate: config.feeRate, logistics: config.logistics, reserveDays: config.reserveDays, example }, null, 2)};\n`);
+// Who pays for the AI changes these words, and nothing else on the page.
+const ownKeyGuide = `      <div><h2>What needs an AI key</h2><p>Only the agents: asking partners for quotes, and the chat. Add a key under <b>AI model settings</b> in the chat. The agents read your request and ask the partners. Code does every sum and check.</p>
+        <p>Without a key you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>`;
+const hostedGuide = judges && `      <div><h2>What uses AI</h2><p>Only the agents: asking partners for quotes, and the chat. The agents read your request and ask the partners. Code does every sum and check.</p>
+        <p><b>You need no key.</b> This site pays for the AI, up to a daily limit for each visitor and a limit for the whole demo. Your chat messages and this page's data go to ${judges.provider.company}.</p>
+        <p>If the free access ends, you can add your own key under <b>AI model settings</b> in the chat. Without any AI you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>`;
 writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
+  aiGuide: hostedGuide ?? ownKeyGuide,
   network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
     agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],
     actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "set_order", does: "ask you to change the order, in a dialog. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],

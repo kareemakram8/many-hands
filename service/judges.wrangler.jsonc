@@ -1,0 +1,28 @@
+{
+  // The judges' service. NOT PUBLISHED. Always name this file: wrangler ... --config judges.wrangler.jsonc.
+  // (It is not called wrangler.jsonc, because wrangler would then also use it for the four sites.)
+  // The empty values are decisions that only the owner
+  // makes. While one of them is empty, or SERVICE_ON is not "yes", the service asks nothing.
+  "name": "many-hands-judges",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Keeps our own short notes, and not Cloudflare's record of each request with its address.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "SpendingLedger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpendingLedger"] }],
+  "vars": {
+    "SERVICE_ON": "no",
+    "PROVIDER": "",                   // "anthropic" or "openrouter"
+    "SPENDING_CAP_USD": "",           // for the whole contest. It never starts again by itself
+    "ALLOWED_ORIGINS": "",            // the four https addresses, with commas
+    "VISITOR_WORKFLOWS_PER_DAY": "",  // for one network address: judges in one office share it
+    "REQUESTS_PER_WORKFLOW": "12",    // ten in the scripted story, and two to spare
+    "VISITOR_REQUESTS_PER_MINUTE": "40",
+    "MAX_OUTPUT_TOKENS": "4096",      // the same as in the real-AI trials
+    "PROVIDER_SECONDS": "95"          // the page itself stops after 90
+  }
+  // Secrets, typed by the owner into wrangler and never into a file:
+  //   PROVIDER_KEY, VISITOR_SALT, and PROVIDER_WORKSPACE for some Anthropic keys
+}

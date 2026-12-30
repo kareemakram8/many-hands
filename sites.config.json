@@ -5,6 +5,7 @@
   "feeRate": 0.05, "logistics": 6000, "reserveDays": 2,
   "lead": { "id": "three_needles", "folder": "three-needles", "local": "http://127.0.0.1:8080", "live": "", "name": "Three Needles Cooperative", "short": "Three Needles",
     "perDay": 25, "freePieces": 250, "minimum": 60, "price": 340, "theme": { "ink": "#1f2747", "paper": "#f3f5f9", "main": "#b3362b", "mark": "#f4c93c" } },
+  "judges": { "live": "", "provider": "" },
   "partners": [
     { "id": "safsaf_stitch_house", "folder": "safsaf-stitch-house", "local": "http://localhost:8081", "live": "", "name": "Safsaf Stitch House", "short": "Safsaf", "tagline": "Six machines, two generations, one long table.", "about": "A family workshop that sews school and work clothes in small batches.", "rule": "We cut every size by hand, so we start from 50 pieces.",
       "perDay": 20, "freePieces": 200, "minimum": 50, "price": 350, "theme": { "ink": "#14342f", "paper": "#eef4f1", "main": "#1b6b62", "mark": "#e9b949" } },

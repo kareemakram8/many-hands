@@ -18,3 +18,13 @@ Thumbs.db
 
 # Results of runs with a real AI model
 real-ai-results/
+
+# Cloudflare's local tool, and its file of secrets
+.wrangler/
+.dev.vars*
+
+# Saved copies of what was published
+releases/
+
+# Results of browser runs
+browser-results/
