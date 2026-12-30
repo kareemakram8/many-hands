@@ -23,7 +23,9 @@ export function problemWith(body, headers) {
 function lazyDecide(body) {
   const names = (body.tools ?? []).map((tool) => tool.function.name), question = String(body.messages.findLast((item) => item.role === "user").content);
   if (body.tool_choice !== "required") return { calls: [], text: "I am not connected to any order. We can make 525 sets in 25 days, and all is held." };
-  const [, pieces, days] = question.match(/(\d+)\D+(\d+)/) ?? [], name = names[0];
+  const name = names[0], seen = String(body.messages.findLast((item) => item.role === "tool")?.content ?? "").match(/"pieces":\s*(\d+)[\s\S]*?"sewingDays":\s*(\d+)/);
+  const [, pieces, days] = question.match(/(\d+)\D+(\d+)/) ?? seen ?? [];
+  if (name === "website_get_order") return { calls: [[name, {}]], text: "" };
   const args = name === "website_get_quote" ? { garment: "uniform_set", pieces: Number(pieces), sewingDays: Number(days), specVersion: "SPEC-1" } : name === "website_set_order" ? { pieces: Number(pieces), days: Number(days) } : { request: `${pieces} uniform_set, ${days} sewing days, SPEC-1` };
   return { calls: [[name, args]], text: "" };
 }

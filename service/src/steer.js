@@ -23,8 +23,8 @@ export function steer({ messages, tools = [] }) {
     return used.includes("website_get_quote") ? talk : only((name) => name === "website_get_quote");
   if (system.startsWith("You are the order desk")) {
     if (question.startsWith(ASK_WORDS)) return used.includes("partner_contact") ? talk : only((name) => name === "partner_contact");
-    // The same request in the buyer's own words.
-    if (!used.length && /\bpartners?\b/i.test(question) && /\bquotes?\b/i.test(question)) return only((name) => name === "partner_contact");
+    // The same request in the buyer's own words. It has no numbers, so first read the order.
+    if (!used.includes("partner_contact") && /\bpartners?\b/i.test(question) && /\bquotes?\b/i.test(question)) return only((name) => name === (used.includes("website_get_order") ? "partner_contact" : "website_get_order"));
     // "We need 280 uniforms in 12 days": the browser shows the change and asks the buyer.
     if (!used.length && /\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b[^.?!]*\b\d+\s+days?\b/i.test(question) && !/\bquotes?\b/i.test(question)) return only((name) => name === "website_set_order");
     // Partners are contacted only when the buyer speaks of them.
