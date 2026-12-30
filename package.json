@@ -1,0 +1,12 @@
+{
+  "name": "many-hands",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small workshop takes an order that is too big for it, with partner workshops it trusts. Four agentic websites with invented data.",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
+  }
+}

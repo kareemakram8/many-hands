@@ -1,0 +1,19 @@
+Many Hands
+Copyright 2026 the Many Hands author (https://github.com/kareemakram8)
+
+The original code of this project is licensed under the Apache License, Version 2.0.
+See the LICENSE file.
+
+This project builds on the "agentify-website" starter kit:
+  https://github.com/cognizant-ai-labs/agentic-web
+  Licensed under the Apache License, Version 2.0.
+
+build.mjs copies files from that kit into every built site in dist/. The runtime/ folder
+is copied without changes, and keeps the kit's own runtime/LICENSE.txt. site.js, the
+assistant section, its styles, the manifest and the bridge page are made from the kit's
+templates, with changes. The src/ folder follows the kit's structure for site actions and
+bridge actions.
+
+Fonts, in src/shared/fonts/ and in every built site:
+  Bricolage Grotesque: SIL Open Font License 1.1, see LICENSE-bricolage.txt
+  Figtree: SIL Open Font License 1.1, see LICENSE-figtree.txt
