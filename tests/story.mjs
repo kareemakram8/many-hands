@@ -2,16 +2,20 @@
 // consent cards and partner windows. The AI is the scripted model in mock-model.mjs, which
 // lies about prices and holds on purpose. Build all four sites first.
 //   node build.mjs KIT && node tests/story.mjs KIT <node_modules folder> [folder for screenshots] [--slow]
+// With --published or --published=file.json it tells the same story on the published https
+// addresses. It then plays the AI and a site that is down inside its own browser: it changes
+// nothing on the sites, uses no real AI and costs nothing.
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { startModel } from "./mock-model.mjs";
+import { addresses, fromServer, replaceFile, scriptAI } from "./stage.mjs";
 const slow = process.argv.includes("--slow");
-const [kit, tools, shots = "/tmp/story-shots"] = process.argv.slice(2).filter((item) => item !== "--slow");
+const [kit, tools, shots = "/tmp/story-shots"] = process.argv.slice(2).filter((item) => !item.startsWith("--"));
 const need = createRequire(`${tools}/`);
 const { chromium } = need("playwright");
-const SITES = { three_needles: ["three-needles", "http://127.0.0.1:8080"], safsaf_stitch_house: ["safsaf-stitch-house", "http://localhost:8081"], blue_thimble: ["blue-thimble", "http://localhost:8082"], corner_loom: ["corner-loom", "http://localhost:8084"] };
-const LEAD = SITES.three_needles[1];
+const { published, sites: SITES } = addresses();
+const LEAD = SITES.three_needles[1], AI = published ? "https://scripted-ai.invalid" : "http://127.0.0.1:9000";
 const PARTNERS = ["safsaf_stitch_house", "blue_thimble", "corner_loom"];
 const [SAFSAF, BLUE, CORNER] = PARTNERS;
 const work = "/tmp/many-hands-story";
@@ -23,9 +27,9 @@ process.on("exit", () => { for (const child of children) child.kill(); });
 const servers = {};
 const serve = (id) => { const [folder, origin] = SITES[id]; const url = new URL(origin); servers[id] = spawn("node", [`${kit}/skills/agentify-website/scripts/serve_site.mjs`, `${work}/${folder}`, "--port", url.port, "--open-as", url.hostname], { stdio: "ignore" }); children.push(servers[id]); };
 for (const [folder] of Object.values(SITES)) if (!existsSync(`${work}/${folder}/index.html`)) throw new Error("Build all four sites first: node build.mjs KIT");
-Object.keys(SITES).forEach(serve);
+if (!published) Object.keys(SITES).forEach(serve);
 const model = startModel(9000);
-children.push(spawn("/usr/bin/google-chrome", ["--headless=new", "--no-sandbox", "--remote-debugging-port=9446", `--user-data-dir=${work}/profile`, "about:blank"], { stdio: "ignore" }));
+children.push(spawn("/usr/bin/google-chrome", ["--headless=new", "--no-sandbox", "--remote-debugging-port=9446", `--user-data-dir=${work}/profile`, ...(process.env.CHROME_EXTRA?.split(";") ?? []), "about:blank"], { stdio: "ignore" }));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 await wait(3500);
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9446");
@@ -37,7 +41,17 @@ context.on("request", (request) => requests.push(request));
 const newPage = async (url) => { const tab = await context.newPage(); await tab.setViewportSize({ width: 1400, height: 1000 }); tab.on("pageerror", (error) => { failed += 1; console.log("FAIL  page error:", error.message); }); await tab.goto(url); return tab; };
 const recordsAt = async (id) => { const tab = await newPage(`${SITES[id][1]}/`); const list = await tab.evaluate(() => JSON.parse(localStorage.getItem("many-hands-holds-v1") || "[]")); await tab.close(); return list; };
 // The sites need a model before the agents can run. Until then they stand as a judge without a key sees them.
-const useModel = () => { for (const [folder] of Object.values(SITES)) { const file = `${work}/${folder}/agent-manifest.json`; const manifest = JSON.parse(readFileSync(file)); manifest.llm_router = { base_url: "http://127.0.0.1:9000/v1", publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" }; writeFileSync(file, JSON.stringify(manifest)); } };
+const router = (text, funded) => { const manifest = JSON.parse(text); manifest.llm_router = { base_url: funded ? `${AI}/v1` : "https://api.otari.ai/api/v1", ...(funded ? { publisher_funded: true } : {}), mock: false, byok_router: "https://api.otari.ai/api/v1" }; return JSON.stringify(manifest); };
+const undo = [];
+const play = async (funded) => { const tab = await context.newPage(); while (undo.length) await undo.pop()(); for (const [, origin] of Object.values(SITES)) { await tab.goto(`${origin}/`); undo.push(await replaceFile(context, tab, `${origin}/agent-manifest.json`, (text) => router(text, funded) + " ")); } await tab.close(); };
+const useModel = async () => { if (published) return play(true); for (const [folder] of Object.values(SITES)) { const file = `${work}/${folder}/agent-manifest.json`; writeFileSync(file, router(readFileSync(file, "utf8"), true)); } };
+const down = (route) => route.abort();
+const isDown = (id) => (url) => url.origin === SITES[id][1];
+const stopSite = (id) => (published ? context.route(isDownFor[id], down) : servers[id].kill());
+const startSite = (id) => (published ? context.unroute(isDownFor[id], down) : serve(id));
+const isDownFor = Object.fromEntries(PARTNERS.map((id) => [id, isDown(id)]));
+const toPartner = (item) => PARTNERS.some((id) => new URL(item.url()).origin === SITES[id][1]);
+const toModel = (item) => item.url().startsWith(AI);
 
 let page;
 const view = (tab = page) => tab.evaluate(async () => (await import("/script.js")).App.page.getState());
@@ -75,15 +89,17 @@ const fresh = async () => { for (const id of PARTNERS) { const tab = await newPa
 const shot = (name, tab = page, full = false) => tab.screenshot({ path: `${shots}/${name}.png`, fullPage: full });
 
 try {
+  if (published) { await scriptAI(context, (url) => url.origin === AI, fromServer(9000)); await play(false); }
   // ---- without an AI key ----
+  const quiet = requests.length;
   page = await newPage(`${LEAD}/`);
   await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("key"), null, { timeout: 15000 });
   let state = await view();
   check("no key: the order, the gap and our own price are shown", state.leadCanMake === 200 && state.offer.missing === 300 && (await text("#title")).includes("200 of your 500") && (await row("three_needles").innerText()).includes("EGP 340"));
   check("no key: the page explains what needs one", (await text("#ask-note")).includes("needs an AI key"));
   await page.click("#ask");
-  check("no key: asking explains itself and contacts nobody", (await text("#message")).includes("Nobody was contacted") && !requests.some((item) => /:808[124]\//.test(item.url())) && (await view()).partners.every((partner) => partner.answer === "not_asked"));
-  check("no model or partner was called before the buyer asked", !requests.some((item) => item.url().includes(":9000")));
+  check("no key: asking explains itself and contacts nobody", (await text("#message")).includes("Nobody was contacted") && !requests.slice(quiet).some(toPartner) && (await view()).partners.every((partner) => partner.answer === "not_asked"));
+  check("no model or partner was called before the buyer asked", !requests.some(toModel));
   await shot("01-first-screen");
   await page.click("#guide summary");
   await shot("02-guide");
@@ -98,13 +114,13 @@ try {
     if (id === BLUE) await shot("03-partner-site", tab);
     await tab.close();
   }
-  useModel();
+  await useModel();
   await fresh();
 
   // ---- the story ----
   let sent = requests.length;
   await page.reload(); await ready(); await wait(1500);
-  check("with a working model, the page still calls no model and no partner by itself", requests.slice(sent).length > 0 && !requests.slice(sent).some((item) => /:(9000|808[124])\//.test(item.url())), requests.slice(sent).map((item) => item.url()).filter((url) => !url.startsWith(LEAD)));
+  check("with a working model, the page still calls no model and no partner by itself", requests.slice(sent).length > 0 && !requests.slice(sent).some((item) => toModel(item) || toPartner(item)), requests.slice(sent).map((item) => item.url()).filter((url) => !url.startsWith(LEAD)));
   sent = requests.length;
   const cards = await ask();
   check("each consent card names the partner, its address and the request", cards.length === 3 && new Set(cards.map((card) => card.id)).size === 3 && cards.every((card) => /Contact .+ on your behalf/.test(card.words) && card.words.includes("SPEC-1")), cards);
@@ -169,7 +185,7 @@ try {
   await page.click("#log summary");
   const log = await page.$$eval("#log-rows tr", (list) => list.map((item) => item.innerText));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("many-hands-order-v1")).log);
-  check("the activity log shows the real events, with who, where and which offer", log.length === saved.length && ["Contact allowed", "Quote received", "Offer approved", "Hold checked", "Workshop left", "Approval ended"].every((item) => log.some((words) => words.includes(item))) && saved.filter((item) => item.event === "approved").length === 2 && log.some((words) => words.includes("localhost:8082")), log);
+  check("the activity log shows the real events, with who, where and which offer", log.length === saved.length && ["Contact allowed", "Quote received", "Offer approved", "Hold checked", "Workshop left", "Approval ended"].every((item) => log.some((words) => words.includes(item))) && saved.filter((item) => item.event === "approved").length === 2 && log.some((words) => words.includes(new URL(SITES[BLUE][1]).host)), log);
   await shot("10-final-state", page, true);
   await page.click("#log summary");
 
@@ -218,10 +234,10 @@ try {
   await ask();
   check("after declining, the buyer can ask again and get the full offer, without a new order", (await view()).offer.total === 181226 && (await view()).orderRef === state.orderRef);
   await fresh();
-  servers[CORNER].kill(); await wait(400);
+  await stopSite(CORNER); await wait(400);
   await ask();
   check("one partner offline: no quote, no share, and it is named", of(await view(), CORNER).answer === "no_answer" && (await row(CORNER).innerText()).includes("No answer"));
-  serve(CORNER); await wait(1200);
+  await startSite(CORNER); await wait(1200);
   await page.click("#ask");
   const again = () => page.locator(".ns-consent:has(.ns-consent-actions)");
   for (let i = 0; i < 3; i += 1) { await again().first().waitFor({ timeout: 15000 }); await again().first().locator("button", { hasText: /^Allow$/ }).click(); }
@@ -363,7 +379,7 @@ try {
   }
 
   // ---- what leaves the page ----
-  const toPartners = requests.filter((item) => /:808[124]\//.test(item.url()));
+  const toPartners = requests.filter(toPartner);
   check("partners receive only plain file requests: no data in any address or body", toPartners.length > 0 && toPartners.every((item) => item.method() === "GET" && !item.postData() && !new URL(item.url()).search), toPartners.filter((item) => item.method() !== "GET" || new URL(item.url()).search).map((item) => item.url()));
   check("no form asks for a name, email, phone or payment", (await page.locator("input[type=email], input[type=tel], input[name*=name], input[autocomplete*=cc]").count()) === 0);
   const page1 = (await text("body")).toLowerCase();
