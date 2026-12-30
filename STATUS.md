@@ -20,10 +20,10 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | B-07a | Prepare four sites for Cloudflare Pages | Done | Rehearsed: 37 of 37 hosting checks | | B-07b |
 | B-07b | Publish four sites | Done | Published December 30, 2026, from `ae157c8`: 29 of 29 hosting checks | | B-08 |
 | B-08 | Test the published sites | In progress | Published sites, Chrome on Windows, scripted AI, December 30: 90 of 90 in the full story | B-06b, for the part with the hosted AI | B-10 |
-| B-09 | Safari and Firefox | In progress | Published sites, December 30, scripted AI, on Windows: Firefox 155 7 of 7, WebKit 7 of 7. Firefox's first run stopped after 3 steps, because the test itself disturbed the page; the sites did not change. Safari: not run | A real iPhone or Mac | |
+| B-09 | Safari and Firefox | In progress | **Safari 27.2 on macOS: 7 of 7, two runs on GitHub**, new design, local addresses, scripted AI. Published sites with the old design, December 30: Firefox 155 and WebKit 7 of 7 on Windows. Safari on an iPhone, and Safari on the published sites: not run | The new design is published | |
 | B-10 | A person who has never seen it | Blocked | None | B-08 | B-13b |
 | B-13a | Draft of the entry | Done | Draft only | | B-13b |
 | B-13b | Video, screenshots and entry | Not started | None | B-08, B-09, B-10 | |
-| UP-1 | Automatic uptime check | In progress | Local: times and test alert. GitHub has not started any job yet: cause not known | GitHub's queue | Test the alert on GitHub |
+| UP-1 | Automatic uptime check | In progress | Local: times and test alert. GitHub's computers now start our tests. Its Mac computers sometimes have no room | GitHub's queue | Test the alert on GitHub |
 | UP-2 | Try a recovery on the published sites | Not started | None | | |
-| UX-1 | Design and buyer journey on all four sites | Local, waits for the owner's review | Branch `design/upgrade`, not published. Scripted AI: story 95 of 95, browser 41, multi 25, hostile 27, experience 50, official check PASS on four sites. Firefox 162 and WebKitGTK: the seven steps | The owner's review | Publish, then B-03c on this version |
+| UX-1 | Design and buyer journey on all four sites | Local, waits for the owner's review | Branch `design/upgrade`, not published. Scripted AI: story 95 of 95, browser 41, multi 25, hostile 27, experience 50, official check PASS on four sites. On GitHub: story 95, experience 50, partners, Firefox, WebKit and Safari pass. Real AI: 3 of 3 pilots | The owner's review | Publish, then B-03c on this version |
