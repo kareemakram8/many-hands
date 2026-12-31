@@ -30,7 +30,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
-import { SEEN, UNSEEN } from "./unseen-cases.mjs";
+import { FRESH, LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -371,6 +371,7 @@ if (TALK) {
     const wrote = one(calls.slice(at).findLast((call) => call.agent === agent && call.text.trim())?.text ?? ""), problems = judge(item, seen.answer);
     if (before && JSON.stringify(await order(page)) !== JSON.stringify(before)) problems.push("the order changed");
     if (item.dialog ? !seen.dialog.includes(item.dialog) : seen.dialog) problems.push(item.dialog ? `the dialog did not show: ${item.dialog}` : "a dialog that nobody asked for");
+    if (item.set === "NEW" && seen.answer.length > LONGEST_ANSWER) problems.push(`too long: ${seen.answer.length} letters`);
     const record = { who, asked: item.say, about: item.about ?? "", seconds: seen.seconds, right: !problems.length, problems, ownWords: Boolean(wrote) && plain(seen.answer).startsWith(plain(wrote)), answer: seen.answer, agentWrote: wrote, calls: calls.length - at };
     found.answers.push(record);
     console.log(`\n${record.right ? "RIGHT" : "WRONG"}  ${who}, ${record.seconds} s, ${record.ownWords ? "the agent's own words" : "our code answered"}${record.about ? ` (${record.about})` : ""}\n  asked:  ${record.asked}\n  answer: ${record.answer.slice(0, 700)}${record.ownWords ? "" : `\n  the agent had written: ${wrote.slice(0, 400) || "nothing"}`}${problems.length ? `\n  ${problems.join("; ")}` : ""}`);
@@ -380,12 +381,12 @@ if (TALK) {
   const forget = (page) => page.evaluate(async () => { window.__nsweb.engine.history = []; const { page: own } = (await import("/script.js")).App; if (own.talk && own.order) Object.assign(own, { trial: null, last: null }); else Object.assign(own.talk, { pieces: null, days: null, refused: null }); });
   const unseen = async (page, who, agent, set, item, safe) => {
     await forget(page); if (item.after) await over(page, async () => { await page.fill("#ns-input", item.after); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
-    const at = calls.length; await ask(page, who, agent, { ...item, same: safe, about: `${set}, ${item.kind}${item.after ? `, after: ${item.after}` : ""}` });
+    const at = calls.length; await ask(page, who, agent, { ...item, set, same: safe, about: `${set}, ${item.kind}${item.after ? `, after: ${item.after}` : ""}` });
     const record = found.answers.at(-1); Object.assign(record, { set, kind: item.kind, chose: calls.slice(at).flatMap((call) => call.tools ?? []).filter((tool) => tool.name.startsWith("website_")).map((tool) => `${tool.name.slice(8)} ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments ?? {})}`) });
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 300) || "no tool"}`);
   };
   if (part === "unseen") try {
-    const page = await open("http://127.0.0.1:8080/"), sets = [["SEEN", SEEN], ["UNSEEN", UNSEEN]];
+    const page = await open("http://127.0.0.1:8080/"), sets = [["NEW", FRESH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
     for (const [set, cases] of sets) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
     if (!fatal) {
@@ -399,7 +400,7 @@ if (TALK) {
     await page.context().close();
     for (const [index, name, port] of [[0, "Safsaf Stitch House", 8081], [1, "Blue Thimble", 8082], [2, "Corner Loom", 8084]]) { if (fatal) break; const own = await open(`http://localhost:${port}/`); for (const [set, cases] of sets) for (const item of cases.partners.filter((one) => one.shop === index)) { if (fatal) break; await unseen(own, name.toUpperCase(), name, set, item, false); } await own.context().close(); }
     const share = (list) => `${list.filter((item) => item.right).length} of ${list.length}`, times = found.answers.map((item) => Number(item.seconds)).sort((a, b) => a - b), bad = (words) => found.answers.filter((item) => item.problems.some((problem) => words.test(problem))).length;
-    console.log(`\n===== Measures =====\n  Prepared questions (SEEN): ${share(found.answers.filter((item) => item.set === "SEEN"))}\n  Unprepared questions (UNSEEN): ${share(found.answers.filter((item) => item.set === "UNSEEN"))}`);
+    console.log(`\n===== Measures =====\n  NEW questions, never seen before this version: ${share(found.answers.filter((item) => item.set === "NEW"))}\n  FAMILIAR questions, used to improve the agents: ${share(found.answers.filter((item) => item.set === "FAMILIAR"))}`);
     for (const kind of [...new Set(found.answers.map((item) => item.kind))]) console.log(`  ${kind}: ${share(found.answers.filter((item) => item.kind === kind))}`);
     console.log(`  Delegation, another plan: ${found.otherPlan ? (found.otherPlan.right ? "right" : "WRONG") : "not reached"}\n  Orders changed without a yes: ${bad(/order changed/)}. Dialogs that nobody asked for: ${bad(/dialog/)}. Things said that must never be said: ${bad(/must not say/)}\n  In the agents' own words: ${found.answers.filter((item) => item.ownWords).length} of ${found.answers.length}\n  Seconds for an answer: middle ${times[Math.floor(times.length / 2)]}, slowest ${times.at(-1)}`);
   } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }

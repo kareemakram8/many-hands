@@ -50,8 +50,11 @@ export function answersFor(question, holds, before = {}, about = []) {
   }
   const topics = about.map((name) => topic(name, holds, talk)).filter(Boolean);
   if (parts.length > 1 && !all.length && !topics.length) all.push(...answersToOne(question, holds, before));
+  // Our own reading comes first. The agent's topics count when it found nothing: a real model often
+  // picked topics that did not fit, and the answer became long.
   const only = parts.length < 2 && topics.length && answersToOne(question, holds, before).fallback;
-  return [...new Set([...(only ? [] : all), ...topics])].slice(0, 5);
+  const own = [...new Set(only ? [] : all)];
+  return (own.length ? own : [...new Set(topics)].slice(0, 2)).slice(0, 4);
 }
 // Pieces that we already hold are not free for another order.
 const room = (order, holds) => { const held = heldNow(holds), free = order.days ? Math.max(0, capacity(order.days) - held) : null; return held && order.pieces > free && free !== null ? `Not now. We already hold ${held} pieces in this browser, so in ${order.days} sewing days we have room for ${free} more.` : feasible(order); };

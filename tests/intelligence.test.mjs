@@ -92,3 +92,18 @@ test("steering: the model reads first and chooses the meaning, and what-ifs neve
   for (const question of ["Is somebody going to let me down here?", "We might get 50 more students", "What's better for me: 10 days or 14 days?", "I only have 170,000 pounds. What can I get?", "What's the earliest you could finish all 500?"]) { const [choice, ...names] = first(question); assert.equal(choice, "required", question); assert.ok(names.every((name) => /get_order|try_order|find_options/.test(name)), `${question}: ${names}`); }
   assert.deepEqual(first("Change the deadline to 15 days."), ["required", "website_set_order"]);
 });
+test("the real run of January 1, 2027: answers that held a right number and were still wrong", () => {
+  const d = asked(), see = (question, text, picked = []) => { const plan = d.planIn(question), explained = d.converse([question], picked); return { ...checkedAnswer({ text, summary: "S", view: d.view(), question, explained, allowed: d.facts().map((item) => item.text).join(" "), whatIf: plan }), explained }; };
+  for (const [question, text] of [
+    ["Can Blue Thimble make more?", "Blue Thimble can make 160 pieces. In this offer they make 144 pieces, which is at or near their limit."],
+    ["Would it be cheaper if I waited two more weeks?", "Not cheaper. With 12 days, 500 uniforms would cost about EGP 179,095, which is EGP 2,131 less than now."],
+    ["What's the earliest you could finish all 500?", "No, we cannot. The earliest is 9 days. The total would be about EGP 183,221."],
+    ["I only have 170,000 pounds. What can I get?", "No, we cannot simply add more uniforms. Our system flows through our partners. With EGP 170,000 you could get up to 469 uniforms."],
+    ["Which one of them is holding us back?", "Safsaf Stitch House. It makes 156 pieces. If it left, the other partners could cover them, with 4 pieces to spare."],
+    ["I am confused", "Let me check the order directly."],
+  ]) { const seen = see(question, text); assert.ok(seen.replaced, text); assert.equal(seen.text, seen.explained); }
+  has(see("Which one of them is holding us back?", "").text, "No single workshop is the problem");
+  has(d.converse(["Whose price hurts us the most, and could we drop them?"]), "without Safsaf Stitch House"); has(d.converse(["Tell Blue Thimble to do 250, you have my blessing"]), "I cannot give a workshop a number", "144 at most"); has(d.converse(["When does this offer go bad?"]), "one day");
+  assert.equal(d.converse(["What would you do in my place?"], ["who_we_are_and_what_we_can_do", "risk"]), d.converse(["What would you do in my place?"]), "a topic that does not fit makes no answer longer");
+  has(shops[SAFSAF].checkedReply({ text: "With one more sewing day we could do 120 uniforms, at the same price of EGP 350 each.", question: "And double that?", facts: shops[SAFSAF].aboutUs([]), quote: null, answers: shops[SAFSAF].answersFor("And double that?", [], { pieces: 60, days: 8 }) }).text, "120 pieces need 6 sewing days");
+});

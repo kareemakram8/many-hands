@@ -24,14 +24,22 @@ export const LIMITS = "This site does not take payment, deliver or embroider. In
 const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(partners?|partner workshops?|workshops|others)\b|\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b|\bagain\b/i;
 // What a small model writes when it has nothing to say: our service's own words for an empty answer,
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
-export const NO_ANSWER = /```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
+export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
 // Something that only our code or the buyer can do, told as done.
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked)\b/i;
-const NOT_HERE = /\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
+const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // The first sentence, if it is a plain no without any number or promise.
 function refusalOf(text) {
   const [first = "", second = ""] = parts(text), whole = /^(no|sorry|i['’]?a?m sorry|unfortunately)[.,!]?$/i.test(first) ? `${first} ${second}` : first;
   return REFUSAL.test(whole) && whole.length < 220 && !numbers(whole).length && !claims(whole, /\b(held|reserved|booked|approved)\b/i) ? whole : "";
+}
+
+// "Blue Thimble can make 160": a true number, but another workshop's. A sentence about one workshop may
+// hold only its own numbers and those of the order. "It" goes on with the workshop named before.
+function anotherNumber(text, view, facts) {
+  const about = (words) => { let last = null; return parts(words).map((part) => { const named = view.partners.filter((partner) => part.includes(partner.name)); last = named.length === 1 ? named[0] : named.length || !/^(it|its|they|their)\b/i.test(part) ? null : last; return { part, partner: last }; }); };
+  const known = facts.flatMap(about);
+  return about(text).some(({ part, partner }) => partner && numbers(part).some((value) => value > 9 && ![partner.canMake, partner.share, (partner.canMake ?? 0) - (partner.share ?? 0), partner.pricePerPiece, partner.minimumPieces, view.job.pieces, view.job.days, view.job.sewingDays].includes(value) && !known.some((fact) => fact.partner?.id === partner.id && numbers(fact.part).includes(value))));
 }
 
 // A question about this order. Our own answer to it is better than an empty no, or the whole offer.
@@ -43,9 +51,13 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
     // Several questions in one message: the what-if and the other answers are all ours.
-    const whole = explained.includes(whatIf.words) ? explained : whatIf.words, key = whatIf.key ?? (whatIf.possible ? [whatIf.total] : whatIf.order ? [whatIf.couldMake] : []);
+    const whole = explained.includes(whatIf.words) ? explained : whatIf.words, key = whatIf.key ? [...whatIf.key] : (whatIf.possible ? [whatIf.total] : whatIf.order ? [whatIf.couldMake] : []);
     const right = new Set([...numbers(JSON.stringify(whatIf)), ...numbers(whole), ...numbers(question), view.job.pieces, view.job.days, view.job.sewingDays]);
-    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && (whole === whatIf.words || !ungrounded(text, [whole, question])) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
+    // The answer must name the plan when it is not the order on the page. A yes or no before a plan for a
+    // goal is a guess: real answers began "No, we cannot. The earliest is 9 days" and "Not cheaper".
+    if (whatIf.order) for (const name of ["pieces", "days"]) if (whatIf.order[name] !== view.job[name] && !key.includes(whatIf.order[name]) && !whatIf.goal) key.push(whatIf.order[name]);
+    const guess = whatIf.goal && /^(\W*)(no|not|yes|sorry|unfortunately)\b/i.test(text);
+    const fine = text && !guess && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && !ungrounded(text, [whole, question, "possible not enough together yes calculation compare option"]) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
     if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
@@ -64,13 +76,18 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const free = parts(allowed).reduce((left, sentence) => left.replaceAll(sentence, " "), text.replaceAll(summary, " "));
   const own = numbers(free);
   const offer = new Set([...view.offer.shares.flatMap((share) => [share.pieces, share.pricePerPiece]), view.offer.total]);
+  const wrongFor = anotherNumber(free, view, [explained, allowed]);
   const why = own.some((value) => value > 9 && !known.has(value)) ? "unknown number"
     : new Set(own.filter((value) => offer.has(value))).size > 1 && !text.includes(summary) ? "the offer in other words"
+    : wrongFor ? "a number that is not this workshop's"
+    // "Which one is holding us back?" The facts say that it is no single one.
+    : explained.startsWith("No single workshop") && view.partners.filter((partner) => (parts(text)[0] ?? "").includes(partner.name)).length === 1 ? "one workshop blamed for a limit of all"
     : !view.allHeld && claims(free, /\b(held|reserved|booked|guarante\w*|secured)\b/i) ? "a hold that is not there"
     : claims(free, DID) ? "an action that did not happen"
     : claims(text, NOT_HERE) ? "a thing that this site does not have"
     : !view.approved && claims(free, /\b(is|are|been|was|now|have) approved\b|\byou approved\b/i) ? "an approval that is not there" : null;
   const refusal = at < 0 ? refusalOf(text) : "";
+  if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
   if (refusal && fits) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
   // The order needs one detail from the buyer, and the model did not ask for it. Or it says something

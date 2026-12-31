@@ -126,7 +126,9 @@ class LeadPage {
     const { pieces, days } = this.wanted(args), { job } = this.order.s;
     // Nothing would change: "possible, the same as now" would sound like an answer, and it is none.
     if (pieces === job.pieces && days === job.days && !(args.without ?? []).length) return { ok: false, reason: "Nothing to try: the buyer's number, or the partner to leave out, is missing. Fill in pieces, days or without. If the buyer did not say it, ask one short question." };
-    const plan = whatIf(this.getState(), this.rules(), { pieces, days, without: args.without ?? [] });
+    const words = String(this.question ?? ""), without = (args.without ?? []).filter((id) => id === this.last || new RegExp(`\\b${PARTNERS.find((partner) => partner.id === id).name.split(" ")[0]}\\b`, "i").test(words));
+    if ((args.without ?? []).length !== without.length) return { ok: false, reason: "Nothing to try: the buyer did not name every partner that you left out. Ask which workshop, in one short question." };
+    const plan = whatIf(this.getState(), this.rules(), { pieces, days, without });
     this.tried = this.tried && this.tried.scenario !== plan.scenario && this.tried.order && plan.order ? compare(this.getState(), this.rules(), [this.tried, plan].map((item) => ({ ...item.order, without: item.without }))) : plan;
     return this.tried;
   }

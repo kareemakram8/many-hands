@@ -3,6 +3,7 @@
 import { answersFor, readOrder } from "./about-us.js";
 import { DATA } from "./workshop-data.js";
 import { ungrounded } from "./grounded.js";
+import { digits } from "./garments.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|after|before|once|if)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
@@ -14,7 +15,7 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
   const right = new Set([DATA.price, ...[...numbers(question), ...numbers(own), quote?.canMake ?? 0].map((count) => count * DATA.price)]);
   const money = [...text.matchAll(/EGP\s*([\d,]+)|([\d,]+)\s*(?:EGP|Egyptian pounds)/gi)].map((item) => numbers(item[1] ?? item[2])[0]);
   for (const amount of right) known.add(amount);
-  if (/```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+/i.test(text)) text = "";
+  if (/^let me (check|look|see|read)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+/i.test(text)) text = "";
   if (quote?.ok) known.add(quote.canMake * quote.pricePerPiece).add(quote.askedFor - quote.canMake);
   const holding = /we hold \d+/.test(facts.holds);
   const why = !text.trim() ? "no words" : numbers(text).some((value) => value > 9 && !known.has(value)) || money.some((amount) => !right.has(amount)) ? "a number that is not ours"
@@ -25,7 +26,7 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : answers && [[/\b(most|maximum|at once)\b/i, DATA.freePieces], [/\b(a day|per day|daily|pace)\b/i, DATA.perDay]].some(([asked, limit]) => asked.test(question) && numbers(own).includes(limit) && !numbers(text).includes(limit)) ? "a limit that was asked for is missing"
     : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
     // What more days would change is a sum. Only our code does it.
-    : answers && /\bmore (days|time)\b/i.test(text) && !/\bmore (days|time)\b/i.test(`${question} ${own}`) ? "a claim about more days that nobody asked for"
+    : answers && /\b(more|extra) (sewing )?(days?|time)\b/i.test(text) && !/\b(more|extra) (sewing )?(days?|time)\b/i.test(`${question} ${own}`) ? "a claim about more days that nobody asked for"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
   if (!why) return { text, replaced: false, why };
   // A quote for numbers that the visitor never said is no answer to this question.
@@ -49,7 +50,10 @@ export function checkAnswers(engine, facts, { talk, holds }) {
     quote = null;
     const question = String(args[0]);
     talk.question = question; talk.picked = [];
-    const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked), checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
+    const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked), said = numbers(digits(question));
+    // A quote for days that the visitor never said is a guess of the model: "half of 300" became 3 days.
+    if (quote && !/uniform_set/.test(question) && !said.includes(quote.sewingDays) && quote.sewingDays !== talk.days) quote = null;
+    const checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
     // Remember the order that the talk is about, for "And in 12 days?" and "Why not?"
     const order = readOrder(question, talk);
     if (quote) Object.assign(talk, { pieces: quote.askedFor ?? order.pieces, days: quote.sewingDays ?? order.days, refused: quote.ok ? null : quote.reason });

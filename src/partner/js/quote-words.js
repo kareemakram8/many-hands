@@ -11,7 +11,7 @@ export function counteroffer(result, { garment, specVersion, pieces, sewingDays 
   if (garment !== "uniform_set" || specVersion !== DATA.specVersion) return {};
   const target = Math.min(Math.max(pieces, DATA.minimum), DATA.freePieces), days = Math.max(sewingDays, Math.ceil(target / DATA.perDay));
   if (days > 365 || target <= (result.canMake ?? 0) || (result.ok && days === sewingDays)) return {};
-  return { counteroffer: { pieces: target, sewingDays: days, pricePerPiece: DATA.price } };
+  return { counteroffer: { pieces: target, sewingDays: days, pricePerPiece: DATA.price, words: `With ${days} sewing days we could make ${target} pieces, at the same price.` } };
 }
 
 export function explained(result, asked) {

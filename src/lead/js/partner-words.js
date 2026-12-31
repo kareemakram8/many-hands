@@ -3,7 +3,7 @@
 const plain = (text) => String(text).replace(/[\u00a0\u202f]/g, " ").replace(/[\u2010\u2011]/g, "-").replace(/\buniform_sets?\b/g, "uniform sets").replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, "").replace(/\*\*|__|`|^#+\s*/gm, "").replace(/\s*\|\s*/g, " ").replace(/^\s*[-•*]\s+/gm, "").replace(/[ \t]+/g, " ").replace(/[ \t]*\n+\s*/g, "\n").trim();
 // Side notes that are not the quote: what is not included, and names from the code.
 const ASIDE = /\b(not|excludes?|excluding|without)\b[^.]*\b(shipping|deliver\w*|handling|marking|extras?|payment)\b|\b(shipping|marking|delivery)\b[^.]*\bnot (provided|included)\b|\b[a-z]+_[a-z_]+\b|\b[a-z]+[A-Z][a-z]+\b/;
-const sentences = (text) => plain(text).split(/(?<=[.!?])\s+|\n/).map((part) => part.trim()).filter((part) => part && !ASIDE.test(part)).map((part) => (/[.!?:;,]$/.test(part) ? part : `${part}.`)).join(" ");
+const sentences = (text) => plain(text).split(/(?<=[.!?])\s+|\n/).map((part) => part.trim()).filter((part) => part && !ASIDE.test(part)).filter((part) => !/:$/.test(part)).map((part) => (/[.!?;,]$/.test(part) ? part : `${part}.`)).join(" ");
 const value = (words) => Number(words.replaceAll(",", ""));
 const NUMBER = "\\d+(?:,\\d{3})*(?:\\.\\d+)?";
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|only after)\b|n['’]t\b/i;
