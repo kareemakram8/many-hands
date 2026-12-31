@@ -383,6 +383,9 @@ if (TALK) {
       found.contact = { cards: first.cards, asked, total, report: wrote.partner_contact ?? "", right: first.cards === 3 && total === TOTAL && found.board.every((lane) => lane.state === "Answered with a quote"), answer: first.answer };
       console.log(`\n${found.contact.right ? "RIGHT" : "WRONG"}  One message to five agents, ${first.seconds} s: ${first.cards} permissions, total EGP ${total}\n  answer: ${first.answer.slice(0, 500)}\n  Partner Contact's report: ${found.contact.report || "none"}`);
       for (const lane of found.board) console.log(`  ${lane.partner}: ${lane.state}. ${lane.words ? `Its own words: "${lane.words}"` : `Only its quote is shown. Its agent had written: "${(wrote[lane.partner] ?? "nothing").slice(0, 300)}"`}`);
+      // The first message has its own result, above. The questions after it need an order with quotes, so
+      // when it failed, the button asks the partners. This changes no rule: it only tests each thing apart.
+      if (total !== TOTAL && !fatal) { console.log("\n(The first message brought no full offer. The button asks the partners now, so that the next questions can be judged.)"); const more = await over(page, () => page.click("#ask")); found.contact.withTheButton = (await order(page)).total === TOTAL; console.log(`  the button: ${found.contact.withTheButton ? "RIGHT" : "WRONG"}, ${more.seconds} s`); }
       for (const item of DESK) { if (fatal) break; await ask(page, "ORDER DESK", "order_desk", item); }
       if (!fatal) { // the owner of Blue Thimble leaves, with the real buttons and windows
         const press = async (selector, name) => { const next = page.context().waitForEvent("page"); await page.locator(selector).click(); const own = await next; await own.getByRole("button", { name }).click(); await wait(1500); };
@@ -391,6 +394,8 @@ if (TALK) {
       }
       await page.context().close();
     }
+  } catch (error) { console.log("STOPPED in the order desk's part:", error.message.slice(0, 400)); }
+  try {
     if (part !== "desk") for (const [name, address, pace, most, least, price] of [["Safsaf Stitch House", "http://localhost:8081/", 20, 200, 50, 350], ["Blue Thimble", "http://localhost:8082/", 18, 180, 40, 330], ["Corner Loom", "http://localhost:8084/", 20, 200, 30, 365]]) {
       if (fatal) break;
       const own = await open(address);

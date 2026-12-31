@@ -96,3 +96,17 @@ test("a partner agent cannot be talked into another price, a hold, a yes that is
   const fine = "One set is EGP 330, so 100 pieces come to EGP 33,000."; assert.equal(see("What do 100 pieces cost?", fine).replaced, false);
   assert.equal(see("How fast are you?", "We sew 18 pieces a day, so 40 pieces take us 3 days.").replaced, false);
 });
+test("real mistakes of GLM-4.7-Flash on December 31, 2026 never reach a partner or the buyer", async () => {
+  const { asksForOrder, askLine } = await import("../dist/three-needles/js/quote-capture.js"), terms = { pieces: 500, sewingDays: 8, specVersion: "SPEC-1" };
+  for (const right of ["500 uniform_set, 8 sewing days, SPEC-1: how many can you make, your minimum and price?", "500 uniform_set, 8 sewing days, SPEC\u20111: price?", "Can you make 500 sets in eight sewing days?", askLine(terms)]) assert.ok(asksForOrder(right, terms), right);
+  for (const wrong of ["500 uniform_set, 8 sewing days, SPEC-4: price?", "500 uniform_set, 8 sewing days, SEC-4", "300 uniform_set, 8 sewing days, SPEC-1", "500 uniform_set, 10 days, SPEC-1", "What is your price?"]) assert.ok(!asksForOrder(wrong, terms), wrong);
+  const d = desk(); d.order.consentGiven(SAFSAF, true); d.order.consentGiven(BLUE, true); d.order.consentGiven(CORNER, true); d.order.turnEnded(); // three answers that no order can use
+  const see = (question, text) => checkedAnswer({ text, summary: "SUMMARY", view: d.view(), question, explained: d.say(question) }).text;
+  has(see("Which partner is the cheapest?", "The AI gave an empty answer. Please ask again."), "no quote from a partner yet", "Ask our partners");
+  has(see("And who has the most capacity?", "The page is empty for capacity. Ask Safsaf Stitch House, Blue Thimble and Corner Loom directly. Give them the whole order: 500 uniform_set in 10 days."), "no quote from a partner yet", "200 of 500");
+  has(see("Why is some capacity unallocated?", "The AI gave an empty answer. Partial answer: If the order has more pieces than a partner can do, they become unallocated."), "no quote from a partner yet");
+  has(see("What is the weak point of this plan?", "<tool_call>website_get_order</tool_call>"), "no quote from a partner yet");
+  has(see("Can we make the order smaller?", "Yes, we can make it smaller. I set the number to 200 uniforms in 10 days to match what we can make right now. Then I asked the partners and they gave no answer."), "How many uniforms");
+  for (const text of ["I set the deadline to 15 days.", "We have already contacted Safsaf Stitch House."]) assert.ok(!see("What should I do now?", text).includes(text), text);
+  assert.equal(shops[BLUE].checkedReply({ text: "The AI gave an empty answer. Please ask again.", question: "Who are you?", facts: shops[BLUE].aboutUs([]), quote: null, answers: shops[BLUE].answersFor("Who are you?", []) }).text.includes("Blue Thimble"), true);
+});

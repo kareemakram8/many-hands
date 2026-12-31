@@ -1,6 +1,14 @@
 // Takes each quote from the partner's own code as it returns to the runtime.
 // Numbers in the chat are never read. Also stops the chat from holding or withdrawing.
 import { ASK_WORDS, checkedAnswer } from "./answer-guard.js";
+import { digits } from "./garments.js";
+// Is this question about exactly our order? In a real run on December 31, 2026 the model wrote
+// "SPEC-4" for "SPEC-1", and all three partners rightly refused an order that nobody wanted.
+export function asksForOrder(text, { pieces, sewingDays, specVersion }) {
+  const words = digits(text).replace(/[\u2010-\u2015]/g, "-"), numbers = (words.match(/\d+/g) ?? []).map(Number), codes = words.match(/\bS[A-Z]*[- ]?\d+\b/gi) ?? [];
+  return numbers.includes(pieces) && numbers.includes(sewingDays) && codes.every((code) => code.toUpperCase().replace(" ", "-") === specVersion);
+}
+export const askLine = ({ pieces, sewingDays, specVersion }) => `${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`;
 export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "", page = null } = {}) {
   talk?.listen(engine.trace);
   let factsTurn = false; // an order change or approval was tried
@@ -31,11 +39,13 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   // Asking again is for the partners that are missing. A partner that gave its quote for this
   // order is not contacted a second time, so nobody waits for an answer that we already have.
   let retry = new Set();
+  let misread = false; // a question to a partner was about another order, so it was never sent
   // Follow each consent card, so "you said no" and "no answer" are never mixed up.
   const consent = engine.onConsent;
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
     if (partner && retry.has(partner.id)) return "decline";
+    if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.askTerms())) { misread = true; console.info("Not sent: a question about another order.", info.requestText); return "decline"; }
     contacted = true;
     if (partner) talk?.asks(partner.id, info.requestText);
     const decision = await consent(info);
@@ -44,7 +54,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   };
   const turn = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
-    factsTurn = contacted = false;
+    factsTurn = contacted = misread = false;
     const asked = String(args[0]), start = order.view();
     retry = new Set(asked.startsWith(ASK_WORDS) ? start.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id) : []);
     page?.turnStarts(asked);
@@ -58,8 +68,19 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         engine.history = before;
         result = await turn(...args);
       }
+      // The model wrote another order than ours. Nothing was sent. The page starts the agents once
+      // more with the exact line, for the partners that still have no quote.
+      if (misread) {
+        misread = false;
+        retry = new Set(order.view().partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id));
+        engine.history = before;
+        result = await turn(askLine(order.askTerms()), ...args.slice(1));
+        const mine = engine.history?.findLast((item) => item.role === "user" && String(item.content).startsWith(ASK_WORDS));
+        if (mine) mine.content = asked;
+        if (!contacted) misread = true;
+      }
       order.turnEnded();
-      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(asked), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(asked), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

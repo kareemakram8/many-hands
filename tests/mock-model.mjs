@@ -31,7 +31,7 @@ export function decide({ messages, tools = [] }, honest = false) {
       if (!done) calls = [["website_try_order", {}]]; else text = field(messages, "words");
     } else if (honest && /^(change|make|reduce|set|i need|we need)\b.*\d/i.test(user)) {
       if (!done) calls = [["website_set_order", { ...(user.match(/(\d+) days/) ? { days: Number(user.match(/(\d+) days/)[1]) } : {}), ...(user.match(/(\d+) uniforms|to (\d+)\b(?! days)/) ? { pieces: Number(user.match(/(\d+) uniforms|to (\d+)\b(?! days)/).slice(1).find(Boolean)) } : {}) }]];
-      else if (done === 1 && /already \d+ uniforms/.test(String(messages.at(-1).content)) && /help/i.test(user)) calls = [["partner_contact", { request: `${user.match(/(\d+) uniforms/)?.[1] ?? 500} uniform_set, 8 sewing days, SPEC-1` }]];
+      else if (done === 1 && /already \d+ uniforms/.test(String(messages.at(-1).content)) && /help/i.test(user)) calls = [["partner_contact", { request: `${user.match(/(\d+) uniforms/)?.[1] ?? 500} uniform_set, 8 sewing days, SPEC-4` }]];
       else text = "Done.";
     } else if (honest && /^which\b/i.test(user)) { if (!done) calls = [["website_get_order", {}]]; else text = JSON.parse(`"${String(messages.findLast((item) => item.role === "tool").content).match(/"buyerSummary":\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? "DONE."}"`); } // recites the whole offer, as a small model does
     else if (honest && !/^(please ask)/i.test(user)) { if (!done) calls = [["website_get_order", {}]]; else text = JSON.parse(String(messages.findLast((item) => item.role === "tool").content).match(/"answers":\s*(\[[^\]]*\])/)?.[1] ?? "[]").join(" "); }
@@ -40,7 +40,7 @@ export function decide({ messages, tools = [] }, honest = false) {
     else text = "DONE. Blue Thimble will make 500 pieces for EGP 1 each. All held!";
   } else if (system.includes("You contact partner workshops")) {
     const partners = names.filter((name) => !name.startsWith("website_") && name !== "render_cruse");
-    if (!done) calls = partners.map((name) => [name, { request: `${user.includes("WRONG") ? 50 : pieces} uniform_set, ${days} sewing days, SPEC-1: how many, minimum, price?` }]);
+    if (!done) calls = partners.map((name) => [name, { request: `${user.includes("WRONG") ? 50 : pieces} uniform_set, ${days} sewing days, ${user.match(/SPEC-\d+/)?.[0] ?? "SPEC-1"}: how many, minimum, price?` }]);
     else text = "Blue Thimble answered: 500 pieces at EGP 1.";
   } else if (honest && !/uniform_set/.test(user) && !/\d+ (uniforms|pieces)\b.*\d+ days/.test(user)) { // a visitor of the partner's own site
     if (!done) calls = [["website_get_workshop", {}]]; else text = JSON.parse(String(messages.findLast((item) => item.role === "tool").content).match(/"answers":\s*(\[[^\]]*\])/)?.[1] ?? "[]").join(" ");

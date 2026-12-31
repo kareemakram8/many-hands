@@ -4,6 +4,7 @@ import { quote } from "./js/workshop.js";
 import { digits, money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
+import { askLine } from "./js/quote-capture.js";
 import { journey, changes, eventName } from "./js/journey.js";
 import { canAsk, comparison, headline, nextStep, openView, stillAnswering, VIEW_OF } from "./js/next-step.js";
 import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
@@ -93,10 +94,12 @@ class LeadPage {
     this.tried = whatIf(this.getState(), this.rules(), own ?? { pieces: args.pieces ?? null, days: args.days ?? null, without: args.without ?? [] });
     return this.tried;
   }
+  // The one line that every partner gets. The agents copy it, and quote-capture.js checks it.
+  partnerLine() { const { pieces, sewingDays, specVersion } = this.order.askTerms(); return `${pieces} uniform_set, ${sewingDays} sewing days, ${specVersion}`; }
   forAgents() {
     const view = this.getState(), all = this.explanations(), fits = this.question ? fitting(resolve(this.question, view, this.last), all) : [], trial = this.question ? this.trialOf(this.question) : null;
     return { ...(trial ? { whatIf: trial.words } : {}), answers: (fits.length ? fits : all.filter((item) => ["is anything in the way", "what to do next"].includes(item.topic))).map((item) => item.text), otherTopics: all.filter((item) => !fits.includes(item)).map((item) => item.topic).join("; "),
-      check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words };
+      check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words, lineForPartners: this.partnerLine() };
   }
   turnStarts(question) { this.question = question; this.tried = null; this.proposal = null; this.happened = ""; }
   // After the turn the page remembers which workshop the talk was about, for "Can they make more?"
@@ -166,7 +169,7 @@ class LeadPage {
     const trial = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, storage: { getItem: () => null, setItem: () => {} } });
     const result = trial.startOrder({ pieces, days });
     if (!result.ok) { this.happened = `Nothing was changed. ${result.reason}`; return result; }
-    if (pieces === job.pieces && days === job.days) { this.happened = ""; return { ok: false, code: "same_order", reason: `The order is already ${pieces} uniforms in ${days} days. Nothing was changed.` }; }
+    if (pieces === job.pieces && days === job.days) { this.happened = ""; return { ok: false, code: "same_order", reason: `The order is already ${pieces} uniforms in ${days} days. Nothing was changed. To ask the partners, hand over exactly this line: "${this.partnerLine()}"` }; }
     this.proposal = { orderRef, pieces, days };
     const { partners } = this.getState();
     return { ok: true, before: { pieces: job.pieces, days: job.days }, after: { pieces, days }, quotes: partners.filter((partner) => partner.answer === "offered").length, approved: approved !== null, holds: partners.filter((partner) => ["held", "different", "unknown"].includes(partner.hold?.status)).map((partner) => partner.name) };
@@ -190,14 +193,13 @@ class LeadPage {
   // Start the agents with the exact order, through the same chat box a visitor uses.
   askInChat() {
     this.talking = false; $("#assistant").classList.remove("talk");
-    const { pieces, sewingDays, specVersion } = this.order.askTerms();
     if (this.needsKey) {
       this.message = "Asking partners needs an AI key. Add one under AI model settings in the chat, then press the button again. Nobody was contacted.";
       this.render();
       return this.dock(true);
     }
     this.message = "";
-    if (sayInChat(`${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`)) return this.dock(true);
+    if (sayInChat(askLine(this.order.askTerms()))) return this.dock(true);
     this.message = "The assistant is not ready yet. Wait a moment, or check AI model settings in the chat.";
     this.render();
   }

@@ -41,6 +41,7 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
   add("approval and holds", /\b(approv\w*|hold\w*|held|reserv\w*|book\w*)\b/i, view.allHeld ? "Yes. You approved the offer, and at our last checks every partner held its pieces. These are demo holds in this browser."
     : view.approved ? "You approved the offer, but not every partner holds its pieces yet. Approving does not hold anything: each partner does that in its own window."
     : `No. Nothing is approved${partners.some((partner) => partner.hold?.status === "held") ? ", and an earlier hold does not count until you approve and check it again" : " or held"}. First you approve an offer, and then each partner holds its own pieces.`);
+  if (!offered.length && !left.length && gap > 0) add("no quotes yet", /\b(cheap\w*|expensive|pric\w*|cost\w*|total|compar\w*|capacity|most|unallocated|unused|spare|contribut\w*|weak\w*|risk\w*|split|quotes?|which (partner|workshop|one))\b/i, `We have no quote from a partner yet, so there is nothing to compare. We ourselves can make ${own} of ${job.pieces} pieces. ${partners.some((partner) => ["no_answer", "refused"].includes(partner.answer)) ? "The last request gave no usable quote." : "Nobody has been asked."} Press "Ask our partners", and you allow each contact.`);
   // ---- the whole order at once: what is in the way, the weak point, the choices ----
   const health = checkUp(view, wayOut), blocked = health.find((item) => !item.ok);
   add("is anything in the way", /\b(problem\w*|in the way|block\w*|stop\w*|wrong|on track|ready|health|status|everything ok\w*|all good|check (this|the|my) order)\b/i, blocked ? `${health.some((item) => item.ok) ? `Done: ${health.filter((item) => item.ok).map((item) => item.short).join(", ")}. ` : ""}Still open: ${blocked.short}. ${blocked.why} ${blocked.next}` : `Nothing is in the way. Done, at our last checks: ${health.map((item) => item.short).join(", ")}.`);
@@ -108,9 +109,11 @@ export function report(view) {
 export function explainFor(question, all) {
   return fitting(question, all).map((item) => item.text).join(" ");
 }
-const SPECIAL = [/^why we ask you first$/, /^why this order is not possible/, /^if (?!a partner)/, /^(what changed|if a partner leaves)$/, /^ask: (cheaper|another split)$/, /^what limits/, /^whose hold/, /^(approval and holds|why we ask partners)$/, /^who (can make|makes) the most/, /^(unused quotes|the weak point|who has answered|is anything in the way|what to do next|who does what here)$/, /^ask: /];
+const SPECIAL = [/^no quotes yet$/, /^why we ask you first$/, /^why this order is not possible/, /^if (?!a partner)/, /^(what changed|if a partner leaves)$/, /^ask: (cheaper|another split)$/, /^what limits/, /^whose hold/, /^(approval and holds|why we ask partners)$/, /^who (can make|makes) the most/, /^(unused quotes|the weak point|who has answered|is anything in the way|what to do next|who does what here)$/, /^ask: /];
 export function fitting(question, all) {
   const hits = all.filter((item) => item.test.test(question));
+  // A wish without its number: ask for it, also when the order has another problem.
+  if (/\b(small\w*|fewer|less|reduce|bigger|larger|increase|cheaper|discount|give|move|shift)\b/i.test(question) && !/\b(why|who|which|what (if|limits|stops|constraint))\b/i.test(question)) { const wish = ["ask: cheaper", "ask: another split", "ask: how many"].map((topic) => hits.find((item) => item.topic === topic)).find(Boolean); if (wish) return [wish]; }
   // One workshop is named, and the question is not about leaving or moving work: its own facts.
   const named = hits.filter((item) => /^[A-Z]/.test(item.topic) && !hits.some((other) => /^(if |ask: |whose hold|what changed)/.test(other.topic)));
   if (named.length) return named.slice(0, 2);

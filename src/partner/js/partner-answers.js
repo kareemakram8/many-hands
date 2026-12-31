@@ -13,6 +13,7 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
   const right = new Set([DATA.price, ...[...numbers(question), ...numbers(own), quote?.canMake ?? 0].map((count) => count * DATA.price)]);
   const money = [...text.matchAll(/EGP\s*([\d,]+)|([\d,]+)\s*(?:EGP|Egyptian pounds)/gi)].map((item) => numbers(item[1] ?? item[2])[0]);
   for (const amount of right) known.add(amount);
+  if (/\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+/i.test(text)) text = "";
   if (quote?.ok) known.add(quote.canMake * quote.pricePerPiece).add(quote.askedFor - quote.canMake);
   const holding = /we hold \d+/.test(facts.holds);
   const why = !text.trim() ? "no words" : numbers(text).some((value) => value > 9 && !known.has(value)) || money.some((amount) => !right.has(amount)) ? "a number that is not ours"
