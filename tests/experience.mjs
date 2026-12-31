@@ -207,6 +207,17 @@ run(async () => {
     await tab.close();
   }
 
+  { // Nothing runs off the side on any site, and the agent is one tap away on a small screen.
+    mode = "honest"; await clean(); const tab = await context.newPage(), wide = [];
+    for (const width of [320, 390, 820, 1180, 1920]) for (const [id, [, origin]] of Object.entries(sites)) { await tab.setViewportSize({ width, height: 844 }); await tab.goto(`${origin}/`); if (await tab.evaluate(() => document.documentElement.scrollWidth > innerWidth)) wide.push(`${id} at ${width}`); }
+    check("no site scrolls sideways, from a small phone to a wide screen", !wide.length, wide);
+    await tab.setViewportSize({ width: 390, height: 844 }); await tab.goto(`${LEAD}/`); await status(tab, "connected"); await tab.click("#open-chat"); await wait(300);
+    check("phone: \"Ask our agent\" opens the talk with its questions, and asks nobody by itself", (await tab.isVisible("#ns-input")) && (await tab.isVisible("#questions button")) && (await tab.innerText("#dock-title")) === "Ask Three Needles" && (await view(tab)).partners.every((item) => item.answer === "not_asked"));
+    await tab.locator("#questions button").first().click(); await tab.waitForFunction(() => document.querySelector("#assistant-activity").dataset.state === "answered", null, { timeout: 20000 });
+    check("phone: the agent answers there, and closing goes back to the order", (await tab.locator("#ns-msgs .ns-msg.bot").last().innerText()).includes("200") && (await tab.click("#dock-close"), await tab.isHidden("#agent-app")));
+    await tab.close(); mode = "none";
+  }
+
   const origins = Object.values(sites).map(([, origin]) => origin);
   for (const [id, [, origin]] of Object.entries(sites)) {
     const html = await (await fetch(`${origin}/`)).text();

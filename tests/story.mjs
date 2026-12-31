@@ -110,7 +110,7 @@ try {
   await page.click("#guide summary");
   for (const id of PARTNERS) {
     const tab = await newPage(`${SITES[id][1]}/`);
-    const words = await tab.innerText("main");
+    await tab.click("#network summary"); const words = await tab.innerText("main");
     await tab.fill("#pieces", "500"); await tab.click("#quote-form button");
     const answer = await tab.innerText("#answer");
     const can = { safsaf_stitch_house: 160, blue_thimble: 144, corner_loom: 160 }[id];
