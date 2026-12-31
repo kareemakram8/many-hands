@@ -36,8 +36,9 @@ writeFileSync(join(release, "release.json"), JSON.stringify({ commit, builtAt: n
 console.log(`Built from ${commit}. Saved in ${release}. Nothing was published.\n`);
 console.log("The owner runs these, one time for each site:\n");
 for (const [index, site] of sites.entries()) {
-  const project = hosts[index].split(".")[0];
-  console.log(`  npx --yes wrangler@4.177.0 pages project create ${project} --production-branch=main`);
-  console.log(`  npx --yes wrangler@4.177.0 pages deploy ${join(release, "dist", site.folder)} --project-name=${project} --branch=main`);
+  // "new.my-project.pages.dev" is a test link of my-project: its real site stays as it is.
+  const [project, branch = "main"] = hosts[index].replace(/\.pages\.dev$/, "").split(".").reverse();
+  if (branch === "main") console.log(`  npx --yes wrangler@4.177.0 pages project create ${project} --production-branch=main`);
+  console.log(`  npx --yes wrangler@4.177.0 pages deploy ${join(release, "dist", site.folder)} --project-name=${project} --branch=${branch}`);
 }
 console.log(`\nIf Cloudflare gives another address than you expected, put the real one in ${configFile} and run this again.\nThen check: node deploy/check-hosting.mjs --published=${configFile}`);
