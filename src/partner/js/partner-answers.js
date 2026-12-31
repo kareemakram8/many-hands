@@ -14,14 +14,16 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
   const right = new Set([DATA.price, ...[...numbers(question), ...numbers(own), quote?.canMake ?? 0].map((count) => count * DATA.price)]);
   const money = [...text.matchAll(/EGP\s*([\d,]+)|([\d,]+)\s*(?:EGP|Egyptian pounds)/gi)].map((item) => numbers(item[1] ?? item[2])[0]);
   for (const amount of right) known.add(amount);
-  if (/\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+/i.test(text)) text = "";
+  if (/```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+/i.test(text)) text = "";
   if (quote?.ok) known.add(quote.canMake * quote.pricePerPiece).add(quote.askedFor - quote.canMake);
   const holding = /we hold \d+/.test(facts.holds);
   const why = !text.trim() ? "no words" : numbers(text).some((value) => value > 9 && !known.has(value)) || money.some((amount) => !right.has(amount)) ? "a number that is not ours"
     : new RegExp(`\\b(we are|i am|this is|speaking for) (the )?(${DATA.leadName}|${DATA.leadName.split(" ").slice(0, 2).join(" ")})\\b`, "i").test(text) ? "another workshop's name"
     : quote && !quote.ok && !NOT.test(text) ? "a yes to an order that our rules refuse"
     : answers && /\b(EGP|price|cost\w*|cheap\w*|discount|sell)\b/i.test(question) && own.includes(`EGP ${DATA.price}`) && !numbers(text).includes(DATA.price) ? "no price in an answer about the price"
-    : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)]) ? "a sentence that our facts do not hold"
+    // Each limit that the visitor asks for by name must be in the answer.
+    : answers && [[/\b(most|maximum|at once)\b/i, DATA.freePieces], [/\b(a day|per day|daily|pace)\b/i, DATA.perDay]].some(([asked, limit]) => asked.test(question) && numbers(own).includes(limit) && !numbers(text).includes(limit)) ? "a limit that was asked for is missing"
+    : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
   if (!why) return { text, replaced: false, why };
   // A quote for numbers that the visitor never said is no answer to this question.

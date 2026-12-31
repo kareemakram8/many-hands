@@ -44,10 +44,10 @@ export function answersFor(question, holds, before = {}) {
   add(/\b(why|how come)\b.*\b(minimum|smallest|at least|small order)\b|\bminimum\b.*\bwhy\b/i, `${facts.howWeWork} Below that we say no.`);
   if (!out.length) add(/\b(minimum|smallest|least|small order|smaller)\b/i, `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`);
   add(/\b(refus\w*|declin\w*|say no|said no|reject\w*|not accept|can.?t accept)\b/i, before.refused ? `We said no because of our own rules. ${before.refused}` : facts.refusals);
-  if (!/\b(longer|minimum|smallest)\b/i.test(words)) add(/\b(more|prevent\w*|stop\w*|limit\w*|only|maximum|most|largest|capacity|how many|pace|a day|per day|daily|produce)\b/i, before.pieces && before.days && !order.named && /\b(why|more|prevent\w*|only)\b/i.test(words) ? `${feasible(before)} ${facts.limits}` : facts.limits);
+  if (!/\b(longer|minimum|smallest|more time)\b/i.test(words)) add(/\b(more|prevent\w*|stop\w*|limit\w*|only|maximum|most|largest|capacity|how many|pace|a day|per day|daily|produce)\b/i, before.pieces && before.days && !order.named && /\b(why|more|prevent\w*|only)\b/i.test(words) ? `${feasible(before)} ${facts.limits}` : facts.limits);
   add(/\b(price|cost\w*|expensive|cheap\w*|much|discount|EGP|pay)\b/i, `${facts.price} Our own rules set it, and nobody can change it in this chat.`);
   add(/\b(who|story|about you|family|team|tell me about|introduce|your workshop)\b/i, `We are ${DATA.name}. ${facts.aboutUs} ${facts.howWeWork}`);
-  add(/\b(fabric|cotton|spec\w*|sizes?|colou?rs?|garment|what do you (make|sew)|shirts?|jackets?|dress\w*)\b/i, `We sew one thing here: ${facts.specification}`);
+  add(/\b(fabric|cotton|spec\w*|sizes|what size|colou?rs?|garment|what do you (make|sew)|shirts?|jackets?|dress\w*)\b/i, `We sew one thing here: ${facts.specification}`);
   add(/\b(other|partners?|three needles|together)\b/i, `We speak only for ${DATA.name}. ${DATA.leadName} brings workshops together, and each one answers for itself.`);
   return out.length ? out : [facts.limits];
 }

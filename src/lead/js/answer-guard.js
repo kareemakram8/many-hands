@@ -24,7 +24,7 @@ export const LIMITS = "This site does not take payment, deliver or embroider. In
 const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(partners?|partner workshops?|workshops|others)\b|\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b|\bagain\b/i;
 // What a small model writes when it has nothing to say: our service's own words for an empty answer,
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
-export const NO_ANSWER = /\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
+export const NO_ANSWER = /```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
 // Something that only our code or the buyer can do, told as done.
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked)\b/i;
 const NOT_HERE = /\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
@@ -43,12 +43,12 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
     const right = new Set([...numbers(JSON.stringify(whatIf)), ...numbers(question), view.job.pieces, view.job.days, view.job.sewingDays]);
-    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
+    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && (whatIf.possible === false && !whatIf.order ? true : numbers(text).includes(whatIf.possible ? whatIf.total : whatIf.couldMake)) && whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
     if (!fine) return { text: whatIf.words, replaced: given.trim() !== whatIf.words, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
   if ((button || misread) && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
-  const fits = explained && (ASKS.test(question) || explained.trim().endsWith("?")) && !NOT_OURS.test(question);
+  const fits = explained && (ASKS.test(question) || explained.includes("?")) && !NOT_OURS.test(question);
   if (explained && text === explained.trim() && !factsTurn && !contacted) return { text: given, replaced: false, why: null };
   if (contacted && !button && fits) return { text: explained, replaced: true, why: "facts" };
   // The buyer may have named another workshop. This is true for every request in the chat.
@@ -73,8 +73,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
   // The order needs one detail from the buyer, and the model did not ask for it. Or it says something
   // that none of our facts say, in the right numbers.
-  if (explained && !why && explained.trim().endsWith("?") && !text.includes("?")) return { text: explained, replaced: true, why: "a question that was not asked" };
-  if (explained && !why && ungrounded(free, [allowed, explained, question, summary])) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
+  if (explained && !why && explained.includes("?") && !text.includes("?")) return { text: explained, replaced: true, why: "a question that was not asked" };
+  if (explained && !why && ungrounded(free, [allowed, explained, question, summary], { strict: /^\s*why\b/i.test(question) })) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
   if (why) return { text: explained || `Here is what this page shows. ${summary}`, replaced: true, why };
   // A small model often recites the whole offer. When we know the answer to this question, give it.
   if (explained && at >= 0 && !parts(explained).some((sentence) => text.includes(sentence))) return { text: explained, replaced: true, why: "the summary instead of an answer" };
