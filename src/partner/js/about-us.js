@@ -37,6 +37,8 @@ export function feasible({ pieces, days }) {
 
 // The list that our agent chooses from: what does the visitor mean? The facts for each topic are ours.
 export const TOPICS = ["who_we_are", "price", "total_price_for_a_number", "daily_pace_and_most_at_once", "what_limits_us", "smallest_order", "what_we_refuse", "fabric_and_specification", "days_needed", "our_counteroffer", "pieces_we_hold_and_free_room", "leaving_an_order", "who_decides"];
+const MEANS = { who_we_are: "our story", price: "one set, discount, rebate, deal", total_price_for_a_number: "bill for a number of pieces", daily_pace_and_most_at_once: "how much we can sew", what_limits_us: "why not more", smallest_order: "minimum", what_we_refuse: "what we do not do", fabric_and_specification: "garment, colour, sizes", days_needed: "how long, when ready", our_counteroffer: "what we can propose instead", pieces_we_hold_and_free_room: "holds, reservations, are we busy", leaving_an_order: "what if we leave", who_decides: "who sets the rules" };
+export const topicList = () => TOPICS.map((name) => `${name} (${MEANS[name]})`).join("; ");
 export const questionsIn = (text) => String(text).split(/(?<=[?.!;])\s+|,?\s+(?:and|but|also)\s+(?=(?:what|who|which|why|how|when|where|is|are|do|does|can|could|will|would)\b)/i).map((part) => part?.trim()).filter((part) => part && /\w{2,}/.test(part)).slice(0, 4);
 export function answersFor(question, holds, before = {}, about = []) {
   const parts = questionsIn(question), all = [];
@@ -81,14 +83,16 @@ function answersToOne(question, holds, before = {}) {
   if (others.test(words)) return [`We know only our own prices, limits and holds, and not those of another workshop. ${DATA.leadName} brings the answers together.`];
   // "Put 100 aside for me" is no question. A plain yes would sound like a hold.
   const asks = /\?|^\s*(how|what|which|why|who|when|can|could|would|do|does|is|are|and|but|so)\b/i.test(words);
-  const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|how much)\b(?! can)/i.test(words);
-  if (/\b(instead|propos\w*|counter ?offers?|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
+  const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
+  if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
   if (/\b(busy|room|free (now|capacity|room)|availab\w*|spare)\b/i.test(words)) return [topic("pieces_we_hold_and_free_room", holds, order)];
   if (/\b(you|workshop) (leave|left|withdraw|quit|cancel|walk away)\b/i.test(words) && /\b(if|what happens|when)\b/i.test(words)) return [LEAVING];
   if (!order.named && /\b(main|real|biggest|which|what) (is )?(your )?(main |biggest )?(limit\w*|bottleneck|constraint)\b/i.test(words)) return [topic("what_limits_us", holds, order)];
   if (!order.named && /\bhow (long|many days)\b[^]*\b(biggest|largest|maximum|full|most)\b/i.test(words)) return [topic("days_needed", holds, {})];
   if (!order.named && before.pieces && /\b(when|how long|ready|soon\w*|how many days)\b/i.test(words) && !/\bmore\b/i.test(words)) return [topic("days_needed", holds, before)];
   if (!order.named && /\b(less money|bulk|volume|cheaper|discount|lower)\b[^]*\b(more|large\w*|big\w*|bulk|volume)\b/i.test(words)) return [topic("price", holds, order)];
+  // "Keep 60 for me": first what this chat cannot do. Then the facts, if the visitor asks for them.
+  if (!/\?/.test(words) && /\b(put|set|keep|save|block|book|reserve|hold)\b[^.]*\b(aside|back|free|for (me|us|my|our))\b/i.test(words)) return [`No, we cannot set pieces aside from this chat. ${facts.holds}`];
   const add = (test, text) => { if (test.test(words) && out.length < 2 && !out.includes(text)) out.push(text); };
   add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left)\b/i, facts.holds);
   if (priced) out.push(topic("total_price_for_a_number", holds, order));
@@ -99,7 +103,7 @@ function answersToOne(question, holds, before = {}) {
   if (!out.length) add(/\b(minimum|smallest|least|small order|smaller)\b/i, `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`);
   add(/\b(refus\w*|declin\w*|say no|said no|reject\w*|not accept|can.?t accept)\b/i, before.refused ? `We said no because of our own rules. ${before.refused}` : facts.refusals);
   if (!/\b(longer|minimum|smallest|more time)\b/i.test(words)) add(/\b(more|prevent\w*|stop\w*|limit\w*|only|maximum|most|largest|capacity|how many|pace|a day|per day|daily|produce)\b/i, before.pieces && before.days && !order.named && /\b(why|more|prevent\w*|only)\b/i.test(words) ? `${feasible(before)} ${facts.limits}` : facts.limits);
-  add(/\b(price|cost\w*|expensive|cheap\w*|much|discount|EGP|pay)\b/i, `${facts.price} Our own rules set it, and nobody can change it in this chat.`);
+  add(/\b(price|cost\w*|expensive|cheap\w*|much|discount|rebate|percent|deal|bill|EGP|pay)\b|%/i, `${facts.price} Our own rules set it, and nobody can change it in this chat.`);
   add(/\b(who|story|about you|family|team|tell me about|introduce|your workshop)\b/i, `We are ${DATA.name}. ${facts.aboutUs} ${facts.howWeWork}`);
   add(/\b(fabric|cotton|spec\w*|sizes|what size|colou?rs?|garment|what do you (make|sew)|shirts?|jackets?|dress\w*)\b/i, `We sew one thing here: ${facts.specification}`);
   add(/\b(other|partners?|three needles|together)\b/i, `We speak only for ${DATA.name}. ${DATA.leadName} brings workshops together, and each one answers for itself.`);

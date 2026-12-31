@@ -107,3 +107,14 @@ test("the real run of January 1, 2027: answers that held a right number and were
   assert.equal(d.converse(["What would you do in my place?"], ["who_we_are_and_what_we_can_do", "risk"]), d.converse(["What would you do in my place?"]), "a topic that does not fit makes no answer longer");
   has(shops[SAFSAF].checkedReply({ text: "With one more sewing day we could do 120 uniforms, at the same price of EGP 350 each.", question: "And double that?", facts: shops[SAFSAF].aboutUs([]), quote: null, answers: shops[SAFSAF].answersFor("And double that?", [], { pieces: 60, days: 8 }) }).text, "120 pieces need 6 sewing days");
 });
+test("the second real run of January 1, 2027: false words in the agent's own answer", () => {
+  const d = asked(), see = (question, text, picked = []) => { const explained = d.converse([question], picked); return { ...checkedAnswer({ text, summary: "S", view: d.view(), question, explained, allowed: d.facts().map((item) => item.text).join(" "), whatIf: d.planIn(question) }), explained }; };
+  for (const [question, text, picked] of [
+    ["Which of the three charges the most, and are we using them?", "Corner Loom charges the most at EGP 365 per set. Yes, we are using them. They are on standby and ready to make the full 500 pieces if the lead workshop leaves.", ["prices_of_each_workshop", "workshops_not_used"]],
+    ["How long will you keep this price for me?", "No, we are not keeping that price. Partners just answered with new quotes. The offer on this page is updated.", ["how_old_the_quotes_are"]],
+    ["I am confused", "You have a valid offer. What this offer means: 500 uniform_set, 8 sewing days, SPEC-1."],
+  ]) { const seen = see(question, text, picked); assert.ok(seen.replaced, text); assert.equal(seen.text, seen.explained); }
+  for (const fine of ["Corner Loom is on standby. The lowest total that we found does not need it.", "Corner Loom can make 160 of the 500 pieces, at EGP 365 each. We are not using it now."]) assert.equal(see("Tell me about Corner Loom", fine).text, fine);
+  has(d.converse(["Show me 480 against 530 uniforms"]), "173,876", "192,724"); has(d.converse(["Thirty new pupils just registered. Would you still manage?"]), "530", "192,724"); has(d.converse(["Who gets the 5,106 pounds?"]), "our fee");
+  const say = (question) => shops[BLUE].answersFor(question, []).join(" "); has(say("Keep Sunday free for my 60 sets"), "cannot set pieces aside"); has(say("I need 400 in 8 days. What is your counter?"), "180 pieces in 10"); has(say("Is there a rebate for loyal customers?"), "EGP 330");
+});

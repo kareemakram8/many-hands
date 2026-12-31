@@ -80,7 +80,9 @@ export function readGoal(question, view) {
 }
 export function readCompare(question, view) {
   const words = digits(question).replace(/\b(\d+)( ?(?:and|or|vs\.?|versus|to|with) ?)(?=\d+ days)/gi, "$1 days$2"), days = [...new Set([...words.matchAll(/\b(\d+)[- ]?days?\b/gi)].map((item) => Number(item[1])))], counts = [...new Set([...words.matchAll(/\b(\d+) (?:uniforms?|pieces|sets?)\b/gi)].map((item) => Number(item[1])))];
-  if (!/\b(or|compare\w*|versus|vs|better|side by side|difference|between)\b/i.test(words)) return null;
+  const both = words.match(/\b(\d{2,4}) (?:against|or|and|versus|vs\.?|to|with) (\d{2,4}) (?:uniforms?|pieces|sets?)\b/i);
+  if (both && both[1] !== both[2]) counts.splice(0, counts.length, Number(both[1]), Number(both[2]));
+  if (!both && !/\b(or|compare\w*|versus|vs|against|better|side by side|difference|between)\b/i.test(words)) return null;
   if (days.length > 1) return days.slice(0, 3).map((value) => ({ pieces: counts.length === 1 ? counts[0] : null, days: value }));
   return counts.length > 1 ? counts.slice(0, 3).map((value) => ({ pieces: value, days: days[0] ?? null })) : null;
 }

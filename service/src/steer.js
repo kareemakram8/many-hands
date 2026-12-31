@@ -46,7 +46,7 @@ function choose({ messages, tools = [] }) {
   if (system.startsWith("You are the assistant of") && !NOT_OURS.test(question)) {
     if (used.length) return talk;
     if (/\b\d+\s+(uniforms?|sets?|pieces)\b[^.?!]*\b\d+\s+(sewing )?days?\b|\b\d+\s+days?\b[^.?!]*\b\d+\s+(uniforms?|sets?|pieces)\b/i.test(question)) return only((name) => name === "website_get_quote");
-    if (/\b(you|your|minimum|maximum|price|cost|capacity|pieces|uniforms?|days?|deadline|hold|order|make|sew|more|why|who)\b/i.test(question)) return only((name) => name === "website_get_workshop");
+    if (/\w{2,}/.test(question)) return only((name) => name === "website_get_workshop");
   }
   if (system.startsWith("You are the order desk")) {
     if (question.startsWith(ASK_WORDS)) return used.includes("partner_contact") ? talk : only((name) => name === "partner_contact");

@@ -87,7 +87,7 @@ export function wayOut(view, setup, { pieces, days, without = [] }) {
 // The model fills in the tool. This reads the same question in code, so that a wrong number from
 // the model never reaches the buyer. null: this is not a what-if.
 const ASKS_IF = /\bwhat (if|happens? if|would happen if|about)\b|\bsuppose\b|\bimagine\b|\bif (we|i|they|you|it|the)\b|\b(could|would|can) (you|we|they|it) (still )?(do|make|manage|handle|finish|deliver|work)\b|\bshow me what happens\b|\bhow much (would|for)\b/i;
-const LEAVES = /\b(leav\w*|left|withdr\w*|quits?|cancels?|drops? out|without|remove\w*|says? no|not use|exclud\w*|vanish\w*|bails?|fails?|closes?|gone)\b/i;
+const LEAVES = /\b(leav\w*|left|withdr\w*|quits?|cancels?|drops? out|without|remove\w*|says? no|not use|exclud\w*|vanish\w*|disappear\w*|bails?|fails?|closes?|gone)\b/i;
 // Which workshop is "the most expensive" or "the cheapest"? From their quotes, among those in the offer.
 function dearest(words, view) {
   const used = view.partners.filter((partner) => partner.share).sort((a, b) => b.pricePerPiece - a.pricePerPiece);
@@ -116,11 +116,11 @@ function readOne(question, view, { last }) {
   // "We might get 50 more students": not sure, so it is no change. A plain question that names
   // another number is a what-if too. Trying it changes nothing.
   const unsure = /\b(might|may|maybe|perhaps|possibly|probably|not sure)\b/i.test(words) && (counts.length || days);
-  const other = /\?\s*$/.test(words) && !/\b(change|make it|set|approv\w*|quotes?)\b/i.test(words) && ((days && days !== view.job.days) || (new RegExp(`\\b\\d+ (more |extra )?(${PEOPLE})\\b`, "i").test(words) && counts[0] !== view.job.pieces));
+  const other = /\?\s*$/.test(words) && !/\b(change|make it|set|approv\w*|quotes?)\b/i.test(words) && ((days && days !== view.job.days) || (new RegExp(`\\b\\d+ (more |extra |new |additional )?(${PEOPLE})\\b`, "i").test(words) && counts[0] !== view.job.pieces));
   if (!ASKS_IF.test(words) && !(without.length && /\bwithout\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
   // "Could Safsaf make 180?" is about one workshop's part, and not about another order.
   if (named.length && !without.length) return null;
-  const added = (unit) => new RegExp(`\\b\\d+ (more|extra)${unit}\\b`, "i").test(words);
+  const added = (unit) => new RegExp(`\\b\\d+ (more|extra|new|additional)${unit}\\b`, "i").test(words);
   const pieces = counts.length ? (added("( uniforms?| pieces| sets)?(?! days?)") ? view.job.pieces + counts[0] : FEWER.test(words) ? Math.max(1, view.job.pieces - counts[0]) : counts[0]) : null;
   const scenario = { pieces, days: days ? (added(" days?") ? view.job.days + days : days) : null, without };
   return scenario.pieces || scenario.days || without.length ? scenario : null;

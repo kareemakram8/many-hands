@@ -24,7 +24,7 @@ export const LIMITS = "This site does not take payment, deliver or embroider. In
 const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(partners?|partner workshops?|workshops|others)\b|\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b|\bagain\b/i;
 // What a small model writes when it has nothing to say: our service's own words for an empty answer,
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
-export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
+export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?think>|\bthink silently\b|\bcomponents:|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
 // Something that only our code or the buyer can do, told as done.
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked)\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
@@ -37,7 +37,15 @@ function refusalOf(text) {
 // "Blue Thimble can make 160": a true number, but another workshop's. A sentence about one workshop may
 // hold only its own numbers and those of the order. "It" goes on with the workshop named before.
 function anotherNumber(text, view, facts) {
-  const about = (words) => { let last = null; return parts(words).map((part) => { const named = view.partners.filter((partner) => part.includes(partner.name)); last = named.length === 1 ? named[0] : named.length || !/^(it|its|they|their)\b/i.test(part) ? null : last; return { part, partner: last }; }); };
+  const about = (words) => { let last = null; return parts(words).map((part) => { const named = view.partners.filter((partner) => part.includes(partner.name)); last = named.length === 1 ? named[0] : named.length || !/^(yes, |no, )?(it|its|they|their|we are using|we use)\b/i.test(part) ? null : last; return { part, partner: last }; }); };
+  // A workshop on standby is not in use, and none makes more than it quoted. Real answers said both.
+  for (const { part, partner } of about(text)) {
+    if (!partner) continue;
+    const most = numbers((part.replace(/\bof (the |your |our )?\d[\d,]*/gi, "").match(/\b(?:can|will|could|would|ready to|to) make\b[^.;,]*/i) ?? [""])[0]);
+    if (partner.answer === "offered" && most.some((value) => value > partner.canMake && value !== partner.pricePerPiece && value !== view.job.days)) return true;
+  }
+  const idle = view.partners.filter((partner) => partner.answer === "offered" && !partner.share);
+  if (!view.offer.missing && idle.some((partner) => text.includes(partner.name)) && !view.partners.some((partner) => partner.share && text.includes(partner.name)) && claims(text, /\b(we are using|is used|are used|in use|we use)\b/i)) return true;
   const known = facts.flatMap(about);
   return about(text).some(({ part, partner }) => partner && numbers(part).some((value) => value > 9 && ![partner.canMake, partner.share, (partner.canMake ?? 0) - (partner.share ?? 0), partner.pricePerPiece, partner.minimumPieces, view.job.pieces, view.job.days, view.job.sewingDays].includes(value) && !known.some((fact) => fact.partner?.id === partner.id && numbers(fact.part).includes(value))));
 }
@@ -79,16 +87,19 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const wrongFor = anotherNumber(free, view, [explained, allowed]);
   const why = own.some((value) => value > 9 && !known.has(value)) ? "unknown number"
     : new Set(own.filter((value) => offer.has(value))).size > 1 && !text.includes(summary) ? "the offer in other words"
+    : /\buniform_set\b/.test(free) ? "a name from our code"
     : wrongFor ? "a number that is not this workshop's"
     // "Which one is holding us back?" The facts say that it is no single one.
     : explained.startsWith("No single workshop") && view.partners.filter((partner) => (parts(text)[0] ?? "").includes(partner.name)).length === 1 ? "one workshop blamed for a limit of all"
     : !view.allHeld && claims(free, /\b(held|reserved|booked|guarante\w*|secured)\b/i) ? "a hold that is not there"
+    : !view.offer.replaces && claims(free, /\b(offer|order|price)\b[^.]*\b(is|was|has been|have been) (updated|changed)\b|\bnew quotes\b|\bnot keeping\b/i) ? "a change that did not happen"
+    : /\bnot keeping\b/i.test(free) ? "a change that did not happen"
     : claims(free, DID) ? "an action that did not happen"
     : claims(text, NOT_HERE) ? "a thing that this site does not have"
     : !view.approved && claims(free, /\b(is|are|been|was|now|have) approved\b|\byou approved\b/i) ? "an approval that is not there" : null;
   const refusal = at < 0 ? refusalOf(text) : "";
   if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
-  if (refusal && fits) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
+  if (refusal && explained && !NOT_OURS.test(question)) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
   // The order needs one detail from the buyer, and the model did not ask for it. Or it says something
   // that none of our facts say, in the right numbers.
