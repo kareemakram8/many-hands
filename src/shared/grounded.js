@@ -11,5 +11,5 @@ const words = (text) => (String(text).toLowerCase().match(/[a-z][a-z'\u2019-]*/g
 // word that matters must be ours.
 export function ungrounded(text, sources, { strict = false } = {}) {
   const known = new Set(words(sources.join(" ")));
-  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = words(sentence), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : all.length > 1 && strange.length / all.length >= 0.5; }) ?? null;
+  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = words(sentence), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : strange.length > 1 && strange.length / all.length >= 0.5; }) ?? null;
 }

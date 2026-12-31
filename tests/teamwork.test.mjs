@@ -132,5 +132,6 @@ test("the third real conversation: no what-if without its result, no limit left 
   has(own(SAFSAF, both, "We sew 20 pieces a day and can hold all of it at once.").text, "200 at once"); assert.equal(own(CORNER, both, "We can sew up to 20 pieces in a single day, and we limit ourselves to a maximum of 200 pieces at once. Our smallest order begins at 30 pieces.").replaced, false);
   for (const [id, text] of [[BLUE, "We sew only Navy school uniform sets in one colour and size range at a time, which takes at least 40 pieces of fabric and our four tailors' time."], [CORNER, "Our rules say we must refuse anything below 30 pieces. That is the price of setting up the sample and starting."]]) assert.ok(own(id, why, text).replaced, text);
   assert.equal(own(SAFSAF, why, "We cut every size by hand, so we start from 50 pieces. Below that we say no.").replaced, false);
+  assert.ok(!own(CORNER, "How many of 500 uniforms can you sew in 8 days?", "We can make 160 of the 500 pieces, at EGP 365 each. More days would only add more runs of 160 each.").text.includes("runs"));
   assert.ok(!own(BLUE, "Could you handle 180 pieces with more time?", "Yes, 180 pieces with 10 sewing days. ```{cruse:1}```").text.includes("cruse"));
 });

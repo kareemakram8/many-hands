@@ -24,6 +24,8 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     // Each limit that the visitor asks for by name must be in the answer.
     : answers && [[/\b(most|maximum|at once)\b/i, DATA.freePieces], [/\b(a day|per day|daily|pace)\b/i, DATA.perDay]].some(([asked, limit]) => asked.test(question) && numbers(own).includes(limit) && !numbers(text).includes(limit)) ? "a limit that was asked for is missing"
     : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
+    // What more days would change is a sum. Only our code does it.
+    : answers && /\bmore (days|time)\b/i.test(text) && !/\bmore (days|time)\b/i.test(`${question} ${own}`) ? "a claim about more days that nobody asked for"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
   if (!why) return { text, replaced: false, why };
   // A quote for numbers that the visitor never said is no answer to this question.
