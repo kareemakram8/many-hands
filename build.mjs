@@ -118,7 +118,7 @@ function finish(out, name, hocon, m, colors) {
   cpSync(join(skill, "runtime"), join(out, "runtime"), { recursive: true });
   mkdirSync(join(out, "fonts"));
   for (const font of ["figtree", colors.font]) for (const file of [`${font}.woff2`, `LICENSE-${font}.txt`]) cpSync(join(here, "src/shared/fonts", file), join(out, "fonts", file));
-  for (const file of ["garments.js", "workshop.js", "assistant-ui.js"]) cpSync(join(here, "src/shared", file), join(out, "js", file));
+  for (const file of ["garments.js", "workshop.js", "assistant-ui.js", "grounded.js"]) cpSync(join(here, "src/shared", file), join(out, "js", file));
   writeFileSync(join(out, `${name}.hocon`), hocon);
   writeFileSync(join(out, "agent-manifest.json"), json(m));
   writeFileSync(join(out, "links.json"), json({ version: 1, networks: { [name]: {} } }));

@@ -14,6 +14,8 @@ export function readOrder(question, before = {}) {
   // Money is not a number of pieces: "sell it for EGP 100".
   const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds)\b/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
   const pieces = Number(words.replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
+  // "With more time" is not the number of days that we spoke about before.
+  if (!days && /\b(more|longer|extra) (time|days)\b|\blonger\b/i.test(words)) before = { pieces: before.pieces };
   return { pieces: pieces ?? (days ? before.pieces ?? null : null), days: days ?? (pieces ? before.days ?? null : null), named: Boolean(pieces || days) };
 }
 
@@ -38,7 +40,7 @@ export function answersFor(question, holds, before = {}) {
   add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left)\b/i, facts.holds);
   if (order.named && !why && !/\b(what|why|which) (is|are)\b.*\b(minimum|smallest|price)\b/i.test(words)) out.push(feasible(order));
   if (!order.named) add(/\b(feasible|possible|what would (help|change|make)|need to change)\b/i, before.pieces ? feasible(before) : `An order works for us from ${DATA.minimum} to ${DATA.freePieces} pieces, with one sewing day for every ${DATA.perDay}, and with our specification.`);
-  add(/\b(longer|more (time|days)|extra (time|days)|later|extend\w*)\b/i, `Yes, up to a point. We sew ${DATA.perDay} pieces a day, so with ${LONGEST} sewing days or more we can make ${DATA.freePieces}, and never more at once.`);
+  if (!order.named) add(/\b(longer|more (time|days)|extra (time|days)|later|extend\w*)\b/i, `Yes, up to a point. We sew ${DATA.perDay} pieces a day, so with ${LONGEST} sewing days or more we can make ${DATA.freePieces}, and never more at once.`);
   add(/\b(why|how come)\b.*\b(minimum|smallest|at least|small order)\b|\bminimum\b.*\bwhy\b/i, `${facts.howWeWork} Below that we say no.`);
   if (!out.length) add(/\b(minimum|smallest|least|small order|smaller)\b/i, `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`);
   add(/\b(refus\w*|declin\w*|say no|said no|reject\w*|not accept|can.?t accept)\b/i, before.refused ? `We said no because of our own rules. ${before.refused}` : facts.refusals);

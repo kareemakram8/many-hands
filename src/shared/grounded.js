@@ -1,0 +1,13 @@
+// Does an agent say only what we told it? A small model sometimes writes a fluent sentence that has
+// the right numbers and means nothing: "The product sheet divides our share into q-b and q-a", or a
+// reason that nobody gave: "we can dedicate all our machines and staff". Numbers alone do not catch
+// that. So each sentence must be built mostly from words that our own facts or the question hold.
+// It is a simple check of words, not of meaning. It can refuse a good sentence: then our own answer
+// is shown, which is always true.
+const COMMON = new Set("that this these those with from have will would could should your yours ours they them their there here which because means about only also than then when what where each every more most much many such just still very even does make makes made take takes some into over once need needs want like please happy happily sure right like back able other others another same both while until after before again cannot being been were well good".split(" "));
+const stem = (word) => word.replace(/['\u2019]s$/, "").slice(0, 5);
+const words = (text) => (String(text).toLowerCase().match(/[a-z][a-z'\u2019-]*/g) ?? []).filter((word) => word.length > 3 && !COMMON.has(word)).map(stem);
+export function ungrounded(text, sources) {
+  const known = new Set(words(sources.join(" ")));
+  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = words(sentence), strange = all.filter((word) => !known.has(word)); return strange.length > 1 && strange.length / all.length > 0.5; }) ?? null;
+}

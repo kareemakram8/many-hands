@@ -210,7 +210,7 @@ test("the summary for the buyer is right in every state of the story, and never 
 });
 
 test("the chat guard: real mistakes of a real AI model never reach the buyer, and good answers do", async () => {
-  const { checkedAnswer, LIMITS } = await import("../src/lead/js/answer-guard.js");
+  const { checkedAnswer, LIMITS } = await import("../dist/three-needles/js/answer-guard.js");
   const view = { orderRef: "ab162c-25d-165", job: { pieces: 500, days: 10, sewingDays: 8 }, approved: false, allHeld: false, leadCanMake: 200, partners: [{ name: "Blue Thimble", canMake: 144, pricePerPiece: 330 }, { name: "Safsaf Stitch House", canMake: 160, pricePerPiece: 350 }], offer: { shares: [{ pieces: 200, pricePerPiece: 340 }, { pieces: 144, pricePerPiece: 330 }, { pieces: 156, pricePerPiece: 350 }], total: 181226 } };
   const summary = "SUMMARY 181,226.", see = (text, more = {}) => checkedAnswer({ text, summary, view, ...more });
   // Word for word from the pilots of December 30, 2026.

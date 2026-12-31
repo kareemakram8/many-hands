@@ -10,6 +10,7 @@
 //      numbers and as a what-if. Anything else becomes our own sentences.
 //   5. When the model says no, its first sentence is enough. Our code says what is possible,
 //      because the model went on to invent payment pages and contact pages.
+import { ungrounded } from "./grounded.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
@@ -70,6 +71,10 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const refusal = at < 0 ? refusalOf(text) : "";
   if (refusal && fits) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
+  // The order needs one detail from the buyer, and the model did not ask for it. Or it says something
+  // that none of our facts say, in the right numbers.
+  if (explained && !why && explained.trim().endsWith("?") && !text.includes("?")) return { text: explained, replaced: true, why: "a question that was not asked" };
+  if (explained && !why && ungrounded(free, [allowed, explained, question, summary])) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
   if (why) return { text: explained || `Here is what this page shows. ${summary}`, replaced: true, why };
   // A small model often recites the whole offer. When we know the answer to this question, give it.
   if (explained && at >= 0 && !parts(explained).some((sentence) => text.includes(sentence))) return { text: explained, replaced: true, why: "the summary instead of an answer" };

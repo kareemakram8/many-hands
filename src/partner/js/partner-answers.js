@@ -2,6 +2,7 @@
 // A number that is not in our own rules, or a hold that we do not keep, never reaches the visitor.
 import { answersFor, readOrder } from "./about-us.js";
 import { DATA } from "./workshop-data.js";
+import { ungrounded } from "./grounded.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|after|before|once|if)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
@@ -19,6 +20,8 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
   const why = !text.trim() ? "no words" : numbers(text).some((value) => value > 9 && !known.has(value)) || money.some((amount) => !right.has(amount)) ? "a number that is not ours"
     : new RegExp(`\\b(we are|i am|this is|speaking for) (the )?(${DATA.leadName}|${DATA.leadName.split(" ").slice(0, 2).join(" ")})\\b`, "i").test(text) ? "another workshop's name"
     : quote && !quote.ok && !NOT.test(text) ? "a yes to an order that our rules refuse"
+    : answers && /\b(EGP|price|cost\w*|cheap\w*|discount|sell)\b/i.test(question) && own.includes(`EGP ${DATA.price}`) && !numbers(text).includes(DATA.price) ? "no price in an answer about the price"
+    : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)]) ? "a sentence that our facts do not hold"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
   if (!why) return { text, replaced: false, why };
   // A quote for numbers that the visitor never said is no answer to this question.
