@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startModel } from "./mock-model.mjs";
-import { CHROME, addresses, fromServer, replaceFile, scriptAI, chromeIsReady } from "./stage.mjs";
+import { CHROME, addresses, fromServer, replaceFile, scriptAI, chromeIsReady, toOffer, toOrder } from "./stage.mjs";
 const slow = process.argv.includes("--slow");
 const [kit, tools, shots = join(tmpdir(), "story-shots")] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const need = createRequire(`${tools}/`);
@@ -139,7 +139,7 @@ try {
   check("a quote holds nothing", (await Promise.all(PARTNERS.map(recordsAt))).every((list) => list.length === 0));
   check("no hold can be opened before approval", (await page.locator("button[data-kind]").count()) === 0);
   await shot("04-first-offer", page, true);
-  await page.dblclick("#approve");
+  (await toOffer(page), await page.dblclick("#approve"));
   check("approval, even with a double click, is one approval and holds nothing", (await view()).approved && !(await view()).allHeld && (await recordsAt(BLUE)).length === 0 && (await text("#state")).includes("not every workshop"));
   const win = await press(BLUE, "hold");
   await win.getByRole("button", { name: "Hold 144 pieces" }).waitFor();
@@ -179,7 +179,7 @@ try {
   const line = await steps();
   check("the journey shows the withdrawal and the ended approval", ["First approval:ended", "Blue Thimble left:done", "Changed offer:done", "New approval:now", "All held:next"].every((item) => line.includes(item)), line);
   await shot("09-changed-offer", page, true);
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
   check("Safsaf's earlier hold does not count yet", !(await view()).allHeld && (await row(SAFSAF).innerText()).includes("Held for your earlier offer, same terms"));
   await hold(CORNER);
   check("Corner Loom held, Safsaf not checked: not all held", !(await view()).allHeld);
@@ -299,13 +299,13 @@ try {
   end = await say("Change to 280 uniforms in 12 days");
   await proposal.waitFor({ timeout: 15000 });
   const rival = await newPage(`${LEAD}/`);
-  await rival.fill("#pieces", "400"); await rival.click("#order-form button");
+  await toOrder(rival); await rival.fill("#pieces", "400"); await rival.click("#order-form button");
   await wait(400);
   await proposal.getByRole("button", { name: "Change the order" }).click();
   await turnOver(end);
   check("chat change: a confirmation for an order that has since changed does nothing", (await view()).job.pieces === 400 && (await view()).job.days === 10, (await view()).job);
   await rival.close();
-  await page.fill("#pieces", "500"); await page.click("#order-form button");
+  await toOrder(page); await page.fill("#pieces", "500"); await page.click("#order-form button");
   check("the page's own form changes the order at once, with no dialog", (await view()).job.pieces === 500 && (await page.locator("dialog[open]").count()) === 0);
   const refBefore = (await view()).orderRef;
   end = await say("Change to 150 uniforms in 10 days");
@@ -315,10 +315,10 @@ try {
   check("chat change: confirming writes one new order, and the partner's old hold stays", (await view()).orderRef !== refBefore && (await page.evaluate(() => JSON.parse(localStorage.getItem("many-hands-order-v1")).log.filter((item) => item.event === "order").length)) === 1 && (await recordsAt(BLUE))[0].status === "held");
   state = await view();
   check("the chat can change the order, which starts again unapproved", state.job.pieces === 150 && !state.approved);
-  check("an order without partners has its own honest final text", state.offer.total === 57000 && !(await page.isVisible("#ask")) && (await page.click("#approve"), (await text("#state")) === "Offer approved. We make every piece ourselves, so no partner hold is needed.") && !(await view()).allHeld && !(await steps()).some((item) => item.startsWith("Holds")), await text("#state"));
+  check("an order without partners has its own honest final text", state.offer.total === 57000 && !(await page.isVisible("#ask")) && ((await toOffer(page), await page.click("#approve")), (await text("#state")) === "Offer approved. We make every piece ourselves, so no partner hold is needed.") && !(await view()).allHeld && !(await steps()).some((item) => item.startsWith("Holds")), await text("#state"));
 
   // ---- a refresh in the middle of asking ----
-  await page.fill("#pieces", "500"); await page.click("#order-form button");
+  await toOrder(page); await page.fill("#pieces", "500"); await page.click("#order-form button");
   await page.click("#ask");
   await page.locator(".ns-consent:has(.ns-consent-actions)").first().waitFor({ timeout: 15000 });
   await page.evaluate(async () => (await import("/script.js")).App.page.order.consentGiven("blue_thimble", true));
@@ -326,19 +326,19 @@ try {
   check("a refresh while asking does not leave Asking on screen", !(await text("#shops")).includes("Asking") && (await page.isVisible("#ask")));
 
   // ---- refusals and "Always allow" ----
-  await page.fill("#days", "4"); await page.click("#order-form button");
+  await toOrder(page); await page.fill("#days", "4"); await page.click("#order-form button");
   await ask();
   state = await view();
   check("a partner that cannot help refuses with its own reason", of(state, BLUE).answer === "refused" && (await row(BLUE).innerText()).includes("Our minimum order is 40 pieces") && of(state, CORNER).answer === "offered" && state.offer.missing > 0 && !(await page.isVisible("#approve")), state.partners);
-  await page.fill("#days", "10"); await page.click("#order-form button");
+  await toOrder(page); await page.fill("#days", "10"); await page.click("#order-form button");
   await ask({ [SAFSAF]: "Always allow", [BLUE]: "Always allow", [CORNER]: "Always allow" });
-  await page.click("#order-form button");
+  await toOrder(page); await page.click("#order-form button");
   const past = await turns();
   await page.click("#ask");
   await turnOver(past + 1);
   check("only after Always allow, the next order asks partners without new cards", (await view()).offer.total === 181226 && (await view()).partners.every((partner) => partner.answer === "offered"));
   await page.reload(); await ready();
-  await page.click("#order-form button");
+  await toOrder(page); await page.click("#order-form button");
   await page.click("#ask");
   await page.locator(".ns-consent:has(.ns-consent-actions)").first().waitFor({ timeout: 15000 });
   check("after a refresh the buyer is asked again", true);
@@ -362,7 +362,7 @@ try {
     console.log(`      stuck partners: the page gave up after ${Math.round((Date.now() - started) / 1000)} seconds`);
     check("a stuck partner becomes No answer, with no invented quote", Date.now() - started > 20000 && (await view()).partners.every((partner) => partner.answer === "no_answer") && (await view()).offer.missing === 300 && (await page.isVisible("#ask")));
     model.stuck = false;
-    await fresh(); await ask(); await page.click("#approve");
+    await fresh(); await ask(); (await toOffer(page), await page.click("#approve"));
     const open = await press(BLUE, "hold");
     await open.getByRole("button", { name: "Hold 144 pieces" }).waitFor();
     started = Date.now();

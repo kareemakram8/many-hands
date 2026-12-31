@@ -3,7 +3,7 @@ import { DATA } from "./js/workshop-data.js";
 import { GARMENT, money } from "./js/garments.js";
 import { HoldStore } from "./js/hold-store.js";
 import { aboutUs } from "./js/quote-words.js";
-import { watchAssistant } from "./js/assistant-ui.js";
+import { setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 const $ = (selector) => document.querySelector(selector);
 const make = (tag, className, content = "") => Object.assign(document.createElement(tag), { className, textContent: content });
 const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?", "Do you hold pieces for an order now?"];
@@ -17,6 +17,7 @@ class WorkshopPage {
     });
     for (const button of document.querySelectorAll(".tries button")) button.addEventListener("click", () => { $("#pieces").value = button.dataset.pieces; $("#days").value = button.dataset.days; $("#quote-form").requestSubmit(); });
     watchAssistant(QUESTIONS);
+    setUpFolds();
     const dialog = $("#clear-dialog");
     $("#clear").addEventListener("click", () => dialog.showModal());
     $("#clear-no").addEventListener("click", () => dialog.close());
@@ -54,6 +55,14 @@ class WorkshopPage {
       line.dataset.state = hold.status;
       return line;
     }));
+    const last = holds.findLast((hold) => hold.status === "held") ?? holds.findLast((hold) => hold.status === "withdrawn");
+    $("#hold-now").hidden = !last;
+    if (last) {
+      const kept = last.status === "held";
+      $("#hold-now").dataset.state = last.status;
+      $("#hold-words").textContent = kept ? `We hold ${last.pieces} pieces for ${DATA.leadName}'s order.` : `We left ${DATA.leadName}'s order. We hold nothing for it.`;
+      $("#hold-next").textContent = kept ? `This demo hold ends ${time(last.createdAt + 24 * 60 * 60 * 1000)}. To leave before that, press "Demo: play their owner" beside our name on ${DATA.leadName}'s page. It opens our own window.` : `The buyer has to approve a changed offer without us.`;
+    }
     $("#no-holds").hidden = holds.length > 0;
     $("#clear").hidden = $("#holds-table").hidden = holds.length === 0;
     const all = capacity(8);

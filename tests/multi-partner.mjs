@@ -6,7 +6,7 @@
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { chromeIsReady } from "./stage.mjs";
+import { chromeIsReady, toOffer, toOrder } from "./stage.mjs";
 const [kit, tools] = process.argv.slice(2);
 const { chromium } = createRequire(`${tools}/`)("playwright");
 const LEAD = "http://127.0.0.1:8080", SAFSAF = "http://localhost:8081", CORNER = "http://localhost:8084";
@@ -69,7 +69,7 @@ try {
   });
   let state = await view();
   check("first offer is 181,226 EGP", state.offer.total === 181226, state.offer);
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
   await hold("safsaf_stitch_house");
   const original = await recordsAt(SAFSAF);
   const firstVersion = state.offer.version;
@@ -80,7 +80,7 @@ try {
   check("the revised offer is 186,518 EGP and not approved", state.offer.total === 186518 && !state.approved && current > firstVersion, state.offer);
   const asked = await text("#change");
   check("no hold can be opened before the new approval", (await page.locator("button[data-kind=hold], button[data-kind=check]").count()) === 0);
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
 
   await hold("corner_loom");
   const corner = await recordsAt(CORNER);
@@ -131,7 +131,7 @@ try {
   // A new offer, then a reload.
   await page.evaluate(async () => { const { page: lead } = (await import("/script.js")).App; const { shares, sewing } = lead.order.s.offer; lead.order.makeOffer(() => ({ shares, pieces: 500, sewing })); lead.render(); });
   check("a new offer ends both checks and the approval", is(await checks(), false, false, false) && !(await view()).approved, await checks());
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
   check("approving it does not bring the checks back", is(await checks(), false, false, false));
   await recheck("safsaf_stitch_house");
   await recheck("corner_loom");

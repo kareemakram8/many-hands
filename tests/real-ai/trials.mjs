@@ -28,6 +28,7 @@
 // If the agents contact nobody, the page itself may start them one more time inside the same
 // press. The time still counts from the press, and the result says "started twice".
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
+import { everyPart } from "../stage.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -199,7 +200,7 @@ async function trial(number) {
     record.answer = (await page.locator("#ns-msgs .ns-msg.bot").last().innerText()).slice(0, 2000);
     record.summary = await page.evaluate(async () => { const { buyerSummary } = await import("/js/summary.js"); const { App } = await import("/script.js"); return buyerSummary(App.page.getState(), "three_needles"); });
     // Numbers in the answer that are nowhere on the page need a human look.
-    const shown = `${await page.innerText(".hero")} ${await page.innerText(".work")}`;
+    const shown = await everyPart(page);
     const amounts = (words) => [...words.matchAll(/EGP\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*EGP/g)].map((item) => (item[1] ?? item[2]).replaceAll(",", ""));
     record.amountsNotOnPage = amounts(record.answer).filter((item) => !amounts(shown).includes(item));
     const known = new Set((shown.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((item) => item.replaceAll(",", "")));

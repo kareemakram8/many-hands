@@ -2,7 +2,7 @@
 // states, the partners' answers, the links and the phone. The AI is scripted.
 //   node build.mjs KIT && node tests/experience.mjs KIT MODULES [folder for screenshots]
 import { mkdirSync } from "node:fs";
-import { openStage, wait } from "./stage.mjs";
+import { openStage, wait, toOffer, toOrder } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
 const stage = await openStage({ debugPort: 9461 });
 const { sites, LEAD, PARTNERS, context, check, newPage, view, status, press, hold, clean, run, settled } = stage;
@@ -55,12 +55,15 @@ run(async () => {
     check(`${name}: the headline changes when every piece has a workshop`, (await text(page, "#title")) === "Together, we can make all 500 uniforms in time");
     await page.click("#dock-close"); await wait(400);
     check(`${name}: the panel's own "See the offer" goes to the offer`, (await page.isHidden("#dock-head")) && (await page.evaluate(() => document.activeElement.id)) === "offer" && (await inView(page, "#offer-title")), await page.evaluate(() => [document.activeElement.id, document.querySelector("#offer-title").getBoundingClientRect().top, scrollY, document.elementFromPoint(900, 40)?.className]));
-    await page.click("#title"); await page.click("#next-actions button"); await wait(600);
+    await page.click("#journey button[data-step=quotes]"); await wait(200);
+    check(`${name}: a finished step opens again, and shows one part of the page at a time`, (await page.isVisible("#talk")) && (await page.isHidden("#offer")) && (await page.locator(".view:not([hidden])").count()) === 1 && (await page.isDisabled("#journey button[data-step=holds]")));
+    await page.click("#next-actions button"); await wait(600);
     check(`${name}: "See the offer" shows it and moves the focus there, and approves nothing`, (await page.evaluate(() => document.activeElement.id)) === "offer" && !(await view(page)).approved);
-    await page.click("#approve");
+    (await toOffer(page), await page.click("#approve"));
     check(`${name}: after approval, the page says that partners must still hold`, (await text(page, "#next-title")).includes("must hold") && !(await view(page)).allHeld && (await page.locator("#act-approve").getAttribute("data-state")) === "done" && (await page.locator("#act-hold").getAttribute("data-state")) === "now");
-    // The buttons in the next step open the partners' own windows, like the ones in the list.
-    for (const label of ["Safsaf Stitch House", "Blue Thimble"]) { const next = context.waitForEvent("page"); await page.locator("#next-actions button", { hasText: label }).click(); const win = await next; await win.getByRole("button", { name: /^Hold \d+ pieces/ }).click(); await wait(300); await settled(page, label === "Blue Thimble" ? BLUE : SAFSAF); }
+    // One hold button for each workshop that must hold, and no second copy of it.
+    check(`${name}: after approval the page shows who must hold, with one button for each`, (await page.locator("button:visible", { hasText: /to hold \d+$/ }).count()) === 2 && (await page.isHidden("#approve")) && (await page.isVisible("#shops")), await page.locator("button:visible").allInnerTexts());
+    for (const label of ["Safsaf Stitch House", "Blue Thimble"]) { const next = context.waitForEvent("page"); await page.locator(".shop button[data-kind=hold]", { hasText: label }).click(); const win = await next; await win.getByRole("button", { name: /^Hold \d+ pieces/ }).click(); await wait(300); await settled(page, label === "Blue Thimble" ? BLUE : SAFSAF); }
     check(`${name}: all held, with the honest words beside it`, (await view(page)).allHeld && (await text(page, "#title")) === "All 500 uniforms have a workshop" && (await text(page, "#state")).includes("can still change"));
     await shot(page, `${name}-all-held`, true);
     const next = context.waitForEvent("page"); await page.locator("#next-actions button", { hasText: "what if Blue Thimble leaves" }).click(); const desk = await next;
@@ -85,7 +88,7 @@ run(async () => {
   check("two answers already cover the order: the page shows the offer, and waits with the approval for the third", early.offer.missing === 0 && early.partners.find((item) => item.id === CORNER).answer === "asking" && (await page.isDisabled("#approve")) && (await text(page, "#next-title")).includes("Corner Loom is still answering") && (await text(page, "#dock-close")) === "Close", [await text(page, "#approve"), await text(page, "#next-title"), early.partners]);
   release();
   await page.waitForFunction(() => !document.querySelector("#approve").disabled, null, { timeout: 40000 });
-  await page.click("#approve"); await wait(2500);
+  (await toOffer(page), await page.click("#approve")); await wait(2500);
   check("after the third answer the approval is possible, and it stays", (await view(page)).approved && !(await view(page)).offer.replaces);
   await context.unroute(slow); await page.close();
 
@@ -100,12 +103,15 @@ run(async () => {
   const lanes = await Promise.all([SAFSAF, BLUE, CORNER].map(laneOf));
   check("each partner's agent speaks for itself, and its words agree with its own website's quote", [["160 of the 500", "20 pieces a day", "EGP 350"], ["144 of the 500", "18 pieces a day", "EGP 330"], ["160 of the 500", "20 pieces a day", "EGP 365"]].every((parts, index) => [...parts, "agree with the quote"].every((part) => lanes[index].includes(part))), lanes);
   check("the board adds the answers up to the whole order", (await text(page, "#talk-sum")).includes("200 Three Needles + 144 Blue Thimble + 156 Safsaf = 500 uniforms, for EGP 181,226") && lanes[0].includes("Adds 156") && lanes[1].includes("Adds 144") && lanes[2].includes("On standby"));
+  await page.click("#trail summary");
+  const steps = await page.$$eval("#trail-steps > div", (list) => list.map((box) => [box.querySelector("h3").textContent, [...box.querySelectorAll("li")].map((item) => [item.querySelector("time").textContent, item.querySelector("span").textContent])]));
+  check("every step of each contact is listed in order, with real times and the check by our code", steps.length === 3 && steps.every(([, list]) => ["Our agent wanted to ask", "You allowed it", "Its own rules gave a quote", "Our code accepted the quote"].every((name) => list.some(([time, words]) => time && words.startsWith(name)))) && steps[1][1].at(-1)[1] === "In the offer with 144 pieces" && steps[2][1].at(-1)[1] === "On standby, not in the offer", steps);
   await page.waitForFunction(() => document.querySelector("#assistant-activity").dataset.state === "answered", null, { timeout: 20000 });
   for (const [words, ...parts] of [["Why can Blue Thimble not make more?", "18 pieces a day"], ["Which partner is the cheapest?", "Blue Thimble EGP 330"], ["What happens if Blue Thimble leaves?", "its 144 pieces", "approve the new offer"], ["Are my uniforms reserved now?", "No. Nothing is approved"]]) { const reply = await ask(words); check(`the lead answers the question itself: ${words}`, parts.every((part) => reply.includes(part)) && !reply.startsWith("Your order is"), reply); }
   check("the ready questions fit the offer", (await text(page, "#questions")).includes("Why is Corner Loom not in the offer?") && (await text(page, "#questions")).includes("leaves?"));
   await page.reload(); await status(page, "connected");
   check("after a refresh, the board still shows who said what", (await page.locator(`.lane ${QUOTE}`).count()) === 3);
-  await page.click("#order-form button"); await wait(300);
+  await toOrder(page); await page.click("#order-form button"); await wait(300);
   check("a new order starts an empty board", (await page.locator(`.lane ${QUOTE}`).count()) === 0 && (await text(page, "#lanes")).match(/Not asked yet/g)?.length === 3);
   await context.route(slow, (route) => route.abort()); // Corner Loom's site cannot be reached
   await page.click("#ask");

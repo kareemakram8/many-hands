@@ -39,6 +39,14 @@ export function addresses() {
   return { published: Boolean(published), sites, judges: (published ? config.judges?.live : option("judges")) || null };
 }
 
+// The page shows one part at a time. A visitor closes the agents' panel to see the offer, and
+// opens the order from its link. These two helpers do exactly that, with real clicks.
+export const toOffer = async (page) => { if (await page.isVisible("#dock-close")) await page.click("#dock-close"); };
+export const toOrder = async (page) => { if (await page.isHidden("#order-form")) await page.click("#change-order"); };
+
+// The words of every part, also the ones that are closed now: a lie may not hide in a closed part.
+export const everyPart = (page) => page.evaluate(() => { const parts = [...document.querySelectorAll(".view")], was = parts.map((part) => part.hidden); for (const part of parts) part.hidden = false; const words = `${document.querySelector(".hero").innerText} ${document.querySelector(".work").innerText}`; parts.forEach((part, index) => { part.hidden = was[index]; }); return words; });
+
 export async function openStage({ debugPort }) {
   const [kit, tools] = words;
   if (!kit || !tools) throw new Error("Give the agentic-web folder and the node_modules folder first.");

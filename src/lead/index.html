@@ -5,10 +5,61 @@
 <body>
 <a class="skip" href="#title">Skip to the order</a>
 <header class="top"><p class="brand">{{brandMark}}Three Needles Cooperative</p>
-  <nav aria-label="On this page"><a href="#talk-title">Our agents</a><a href="#work-title">Who makes what</a><a href="#assistant">Ask us</a><a href="#network">For developers</a></nav></header>
-<section class="guide" aria-label="About this demo">
-  <p><b>This is a demo.</b> Every workshop here is invented, and no real order is made.</p>
-  <details id="guide"><summary>How this demo works</summary>
+  <nav aria-label="On this page"><a href="#guide">How it works</a><a href="#network">For developers</a><button id="open-chat" type="button" class="chat-button">Ask our agent</button></nav></header>
+<p class="demo-line"><b>This is a demo.</b> Every workshop here is invented, and no real order is made.</p>
+<main>
+  <nav class="progress" aria-label="Steps of this order"><ol id="journey" class="journey"></ol></nav>
+  <section class="hero" aria-labelledby="title">
+    <div class="hero-words"><h1 id="title" tabindex="-1">{{startTitle}}</h1>
+      <p class="promise">Some orders are too big for one small workshop. With <b>Many Hands</b>, we share them with workshops we already trust, and you still get one offer.</p></div>
+    <div class="measure">
+      <p id="before-label" class="before-label" hidden></p><div id="before" class="tape before" aria-hidden="true" hidden></div>
+      <div id="tape" class="tape" role="img"></div>
+      <div id="ruler" class="ruler" aria-hidden="true"></div>
+      <p class="under"><span id="sub"></span> <button id="change-order" type="button" class="link-button">Change the order</button></p>
+    </div>
+    <div id="next" class="next">
+      <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
+      <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
+    </div>
+  </section>
+  <div class="work">
+  <section class="view order-view" data-view="order" aria-label="Your order">
+    <form id="order-form" class="order" aria-label="Your order"><h2>Your order</h2>
+      <label class="field">Uniforms <input id="pieces" type="number" inputmode="numeric" min="1" max="5000" value="{{startPieces}}" required></label><label class="field">Needed in days <input id="days" type="number" inputmode="numeric" min="3" max="365" value="{{startDays}}" required></label>
+      <button class="quiet">Start a new order</button><p class="quietly">This clears earlier quotes and approval.</p></form>
+    <ol class="how"><li><b>Our agent asks theirs</b><span>Safsaf Stitch House, Blue Thimble and Corner Loom each have their own website, agent and rules.</span></li><li><b>Code checks every answer</b><span>A price counts only when it comes from that partner's own rules.</span></li><li><b>You decide</b><span>You see one offer. Nothing is approved or held before you say yes.</span></li></ol>
+  </section>
+  <div class="view" data-view="partners" hidden>
+    <section id="talk" class="talk" aria-labelledby="talk-title">
+      <div class="talk-top"><h2 id="talk-title">Our agent asks theirs</h2><p id="talk-status" role="status">Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it.</p></div>
+      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p></div>
+      <ol id="lanes" class="lanes">{{startLanes}}</ol>
+      <p id="talk-sum" class="talk-sum" hidden></p>
+      <details id="trail" class="trail" hidden><summary>Every step, with its time</summary><p>Only what really happened, as this page recorded it.</p><div id="trail-steps" class="trail-steps"></div></details>
+    </section>
+  </div>
+  <section class="view" data-view="offer" aria-label="The offer" hidden>
+    <div id="change-box" class="change" hidden><div><h2 id="change"></h2><p id="change-why"></p><p id="change-next">Your earlier approval ended. Partners must hold or check their pieces again after you approve.</p></div>
+      <table id="compare" class="compare"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col">You approved</th><th scope="col">Now</th></tr></thead><tbody></tbody></table></div>
+    <div class="offer-side">
+      <div id="offer-soon" class="offer-soon"><h2>Your offer will be here</h2><p>Once our partners answer, you see one offer: each workshop's pieces and price, our fee, transport and one total. You decide after that.</p></div>
+      <section id="offer" class="offer" hidden aria-labelledby="offer-title" tabindex="-1"><h2 id="offer-title">The offer</h2><p id="spec" class="quietly"></p>
+        <div class="offer-parts"><table id="costs" class="costs"><caption><span>Workshop, pieces and unit price</span><span>Subtotal</span></caption><tbody></tbody></table>
+        <div class="decide"><ol class="acts"><li id="act-approve"><b>You approve the offer</b><span id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</span></li><li id="act-hold"><b>Each partner holds its pieces</b><span>One by one, in a window on its own site. "All held" is what we saw at the last checks. We do not watch the holds.</span></li></ol>
+        <button id="approve" type="button" class="main-button">Approve this offer</button>
+        <p id="unallocated" class="spare"></p></div></div></section></div>
+  </section>
+  <section class="view" data-view="holds" aria-labelledby="work-title" hidden>
+    <div class="makers"><h2 id="work-title" tabindex="-1">Who holds what</h2>
+      <p class="quietly">Each workshop sets its own pieces aside, in a window on its own site.</p>
+      <ul id="shops" class="shops">{{startShops}}</ul>
+      <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p></div>
+  </section>
+  </div>
+  {{assistant}}
+  <section class="more" aria-label="About this demo">
+    <details id="guide"><summary>How this demo works</summary>
     <div class="guide-columns">
       <div><h2>What you will do</h2><ol>
         <li>You are the buyer. Press <b>Ask our partners</b> and allow each contact.</li>
@@ -20,53 +71,13 @@
         <p>To visit them: <span id="partner-links">{{partnerLinks}}</span>.</p></div>
 {{aiGuide}}
     </div>
-  </details>
-  <button id="reset" type="button" class="link-button">Reset this demo</button>
-</section>
-<main>
-  <section class="hero" aria-labelledby="title">
-    <div class="hero-words"><h1 id="title" tabindex="-1">{{startTitle}}</h1>
-      <p class="promise">Some orders are too big for one small workshop. With <b>Many Hands</b>, we share them with workshops we already trust, and you still get one offer.</p></div>
-    <form id="order-form" class="order" aria-label="Your order"><h2>Your order</h2>
-      <label class="field">Uniforms <input id="pieces" type="number" inputmode="numeric" min="1" max="5000" value="{{startPieces}}" required></label><label class="field">Needed in days <input id="days" type="number" inputmode="numeric" min="3" max="365" value="{{startDays}}" required></label>
-      <button class="quiet">Start a new order</button><p class="quietly">This clears earlier quotes and approval.</p></form>
-    <div class="measure">
-      <p id="before-label" class="before-label" hidden></p><div id="before" class="tape before" aria-hidden="true" hidden></div>
-      <div id="tape" class="tape" role="img"></div>
-      <div id="ruler" class="ruler" aria-hidden="true"></div>
-      <p id="sub" class="quietly"></p>
-    </div>
-    <div id="next" class="next">
-      <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
-      <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
-    </div>
-    <section id="talk" class="talk" aria-labelledby="talk-title">
-      <div class="talk-top"><h2 id="talk-title">Our agent asks theirs</h2><p id="talk-status" role="status">Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it.</p></div>
-      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p></div>
-      <ol id="lanes" class="lanes">{{startLanes}}</ol>
-      <p id="talk-sum" class="talk-sum" hidden></p>
-    </section>
-    <ol id="journey" class="journey" aria-label="Progress of this order"></ol>
-  </section>
-  <section class="work" aria-label="Workshops and offer">
-    <div id="change-box" class="change" hidden><div><h2 id="change"></h2><p id="change-why"></p><p id="change-next">Your earlier approval ended. Partners must hold or check their pieces again after you approve.</p></div>
-      <table id="compare" class="compare"><thead><tr><th scope="col"><span class="sr">What</span></th><th scope="col">You approved</th><th scope="col">Now</th></tr></thead><tbody></tbody></table></div>
-    <div class="makers"><h2 id="work-title">Who makes what</h2>
-      <ul id="shops" class="shops">{{startShops}}</ul>
-      <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p></div>
-    <div class="offer-side">
-      <div id="offer-soon" class="offer-soon"><h2>Your offer will be here</h2><p>Once our partners answer, you see one offer: each workshop's pieces and price, our fee, transport and one total. You decide after that.</p></div>
-      <section id="offer" class="offer" hidden aria-labelledby="offer-title" tabindex="-1"><h2 id="offer-title">The offer</h2><p id="spec" class="quietly"></p>
-        <table id="costs" class="costs"><caption><span>Workshop, pieces and unit price</span><span>Subtotal</span></caption><tbody></tbody></table>
-        <ol class="acts"><li id="act-approve"><b>You approve the offer</b><span id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</span></li><li id="act-hold"><b>Each partner holds its pieces</b><span>One by one, in a window on its own site. "All held" is what we saw at the last checks. We do not watch the holds.</span></li></ol>
-        <button id="approve" type="button" class="main-button">Approve this offer</button>
-        <p id="unallocated" class="spare"></p></section></div>
-  </section>
-  {{assistant}}
+    </details>
   <details class="log" id="log"><summary>Activity log <span id="log-count"></span></summary>
     <p>What this page recorded for this order, newest first. It is saved in this browser only.</p>
     <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer</th><th scope="col">Result</th></tr></thead><tbody id="log-rows"></tbody></table>
   </details>
+    <p><button id="reset" type="button" class="link-button">Reset this demo</button></p>
+  </section>
   {{network}}
 </main>
 <footer><nav aria-label="Our partner workshops"><ul class="others">{{others}}</ul></nav><p>Three Needles and its partners are invented workshops. One team built all of these sites for a demonstration. No real orders are taken.</p></footer>

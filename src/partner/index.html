@@ -4,29 +4,31 @@
 <script type="module" src="script.js"></script><script type="module" src="site.js"></script></head>
 <body class="{{folder}}">
 <a class="skip" href="#check">Skip to checking an order</a>
-<header class="top"><p class="brand">{{brandMark}}{{name}}</p><nav aria-label="On this page"><a href="#check">Check an order</a><a href="#holds-title">Our holds</a><a href="#assistant">Ask our assistant</a><a href="#network">For developers</a></nav></header>
+<header class="top"><p class="brand">{{brandMark}}{{name}}</p><nav aria-label="On this page"><a href="#check">Check an order</a><a href="#holds-title">Shared orders</a><a href="#assistant">Ask our agent</a><a href="#network">For developers</a></nav></header>
+<p class="demo demo-line"><b>This is a demo.</b> {{name}} is an invented workshop and a partner of <a href="{{leadPage}}">{{leadName}}</a>. It decides what it offers, and keeps its own records.</p>
 <main>
   {{hero}}
-  <p class="demo notice">This invented workshop is a partner in the <b>Many Hands</b> demo. <a href="{{leadPage}}">{{leadName}}</a> asks it for help when an order is too big. This site decides what it offers, and keeps its own records.</p>
-  <section class="space" aria-labelledby="capacity-title"><h2 id="capacity-title">How much can {{name}} take?</h2>
-    <p>It depends on your time. In 8 sewing days we can make {{inEight}} pieces. With more days we can make more, but never more than {{freePieces}} at once.</p>
-    <div class="scale" style="--window: {{window}}%; --from: {{from}}%"><div class="scale-tape"><div id="capacity" class="tape" role="img"></div><p class="beyond">More days needed</p></div>
-      <ul class="marks"><li><b>{{minimum}}</b> smallest order</li><li><b>{{inEight}}</b> in 8 sewing days</li><li><b>{{freePieces}}</b> most at once</li></ul></div>
-    <p id="capacity-text">{{perDay}} pieces a day for 8 days gives {{inEight}}.</p></section>
   <section class="check" id="check" aria-labelledby="check-title">
     <div class="check-ask"><h2 id="check-title">Can we make your order?</h2><p>Our own rules answer at once. It needs no AI, and it holds nothing.</p>
       <form id="quote-form" class="quote"><label class="field">Pieces <input id="pieces" type="number" inputmode="numeric" min="1" value="100" required></label><label class="field">Sewing days <input id="days" type="number" inputmode="numeric" min="1" max="365" value="8" required></label><div class="buttons"><button>Check this order</button></div></form>
       <p class="tries">Or try: <button type="button" class="link-button" data-pieces="{{minimum}}" data-days="8">our smallest order</button> <button type="button" class="link-button" data-pieces="500" data-days="8">a 500-uniform order</button></p></div>
     <div id="answer" class="answer" role="status"><p class="answer-empty">Your answer will be here.</p></div>
   </section>
+  <section class="space" aria-labelledby="capacity-title"><h2 id="capacity-title">How much can {{name}} take?</h2>
+    <p>It depends on your time. In 8 sewing days we can make {{inEight}} pieces. With more days we can make more, but never more than {{freePieces}} at once.</p>
+    <div class="scale" style="--window: {{window}}%; --from: {{from}}%"><div class="scale-tape"><div id="capacity" class="tape" role="img"></div><p class="beyond">More days needed</p></div>
+      <ul class="marks"><li><b>{{minimum}}</b> smallest order</li><li><b>{{inEight}}</b> in 8 sewing days</li><li><b>{{freePieces}}</b> most at once</li></ul></div>
+    <p id="capacity-text">{{perDay}} pieces a day for 8 days gives {{inEight}}.</p></section>
   <section class="terms" aria-labelledby="terms-title"><h2 id="terms-title">What we sew</h2>
     <div class="terms-columns"><div><p class="rule">{{rule}}</p><p>{{spec}} ({{specVersion}}).</p></div>
       <div><h3>We say no to</h3><ul><li>fewer than {{minimum}} pieces</li><li>any other garment or specification</li><li>more pieces than we can sew in the time</li><li>a hold at a price that is not ours</li></ul></div></div></section>
-  <section class="holds" aria-labelledby="holds-title"><h2 id="holds-title">Demo holds in this browser</h2>
-    <p>{{name}} keeps these records itself. They are demo records in this browser only: other people and devices cannot see them, and no real owner has agreed.</p>
-    <p id="no-holds" class="nothing">None yet. A hold starts from <a href="{{leadPage}}">{{leadName}}</a>'s page, after you approve an offer there.</p>
+  <section class="holds" aria-labelledby="holds-title"><h2 id="holds-title">Our part in shared orders</h2>
+    <ol class="duties"><li><b>We answer</b> when {{leadName}}'s agent asks.</li><li><b>We hold</b> our pieces, in our own window, after the buyer approves.</li><li><b>We may leave</b> before sewing starts. The buyer then sees a changed offer.</li></ol>
+    <p id="no-holds" class="nothing">Nothing is held in this browser yet. A hold starts from <a href="{{leadPage}}">{{leadName}}</a>'s page, after you approve an offer there.</p>
+    <div id="hold-now" class="hold-now" hidden><p id="hold-words"></p><p id="hold-next" class="quietly"></p></div>
     <table id="holds-table" hidden><thead><tr><th scope="col">Pieces</th><th scope="col">State</th><th scope="col">Order</th><th scope="col">Made for</th><th scope="col">Made at</th><th scope="col">Ends</th></tr></thead><tbody id="holds"></tbody></table>
-    <button id="clear" class="plain" type="button">Clear demo holds</button></section>
+    <button id="clear" class="plain" type="button">Clear demo holds</button>
+    <p class="quietly">{{name}} keeps these demo records itself, in this browser only. Other people and devices cannot see them, and no real owner has agreed.</p></section>
   {{assistant}}
   {{network}}
 </main>

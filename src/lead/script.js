@@ -5,10 +5,10 @@ import { money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
-import { canAsk, comparison, headline, nextStep, stillAnswering } from "./js/next-step.js";
-import { isWorking, needsKey, sayInChat, watchAssistant } from "./js/assistant-ui.js";
+import { canAsk, comparison, headline, nextStep, openView, stillAnswering, VIEW_OF } from "./js/next-step.js";
+import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 import { DATA } from "./js/workshop-data.js";
-import { AgentTalk, laneView } from "./js/agent-talk.js";
+import { AgentTalk, laneView, trail } from "./js/agent-talk.js";
 import { explainFor, explanations, goodQuestions } from "./js/explain.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -30,9 +30,22 @@ class LeadPage {
     $("#approve").addEventListener("click", () => this.approve({ offerVersion: this.shownVersion }));
     this.setUpReset();
     this.setUpAssistant();
+    this.setUpParts();
     window.addEventListener("storage", (event) => { if (event.key === "many-hands-order-v1" || event.key === null) { this.order.reload(); this.render(); } });
     setInterval(() => this.render(), 30000);
     this.render();
+  }
+  // The parts of the page: the open one follows the order, and the folded ones open from a link.
+  setUpParts() {
+    $("#change-order").addEventListener("click", () => { this.openPart("order"); $("#pieces").focus(); $("#pieces").select(); });
+    $("#open-chat").addEventListener("click", () => this.talkToAgent());
+    setUpFolds();
+  }
+  openPart(name) { this.chosen = { name, instead: this.autoView }; this.render(); }
+  // On a wide screen the assistant is always beside the order. On a small one it opens over it.
+  talkToAgent() {
+    if (!this.docked && getComputedStyle($("#assistant")).display === "none") { this.talking = true; this.dock(true); }
+    const box = $("#ns-input"); (box && !box.disabled ? box : $("#agent-app")).focus();
   }
   // Clears only this site's order. Partners' records belong to the partners.
   setUpReset() {
@@ -40,7 +53,7 @@ class LeadPage {
     $("#reset-order").textContent = `${CONFIG.example.pieces} uniforms in ${CONFIG.example.days} days`;
     $("#reset").addEventListener("click", () => dialog.showModal());
     $("#reset-no").addEventListener("click", () => dialog.close());
-    $("#reset-yes").addEventListener("click", () => { dialog.close(); this.setOrder(CONFIG.example); $("#title").focus(); });
+    $("#reset-yes").addEventListener("click", () => { dialog.close(); this.setOrder(CONFIG.example); $("#title").focus(); scrollTo({ top: 0 }); });
   }
   // The kit asks for each permission inside the chat. While partners are asked from the button,
   // the chat comes to the side of the screen, so no question waits where nobody sees it.
@@ -65,13 +78,20 @@ class LeadPage {
   dock(open) {
     if (this.docked === open) return;
     this.docked = open;
+    if (!open) this.talking = false;
     $("#assistant").classList.toggle("docked", open);
+    $("#assistant").classList.toggle("talk", open && Boolean(this.talking));
     document.body.classList.toggle("has-dock", open);
     this.render();
+    const talk = $("#ns-msgs"); if (!open && talk) setTimeout(() => { talk.scrollTop = talk.scrollHeight; });
     if (open) { $("#agent-app").tabIndex = -1; $("#agent-app").focus({ preventScroll: true }); } else { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "nearest" }); }
   }
   renderDock(view) {
     const cards = view.partners.filter((partner) => !["not_asked", "asking"].includes(partner.answer)).length, missing = view.offer.missing > 0 || (!view.approved && stillAnswering(view).length > 0);
+    if (this.talking && !this.needsKey && !this.waitingFor?.length) {
+      $("#dock-title").textContent = "Ask Three Needles"; $("#dock-text").textContent = ""; $("#dock-close").textContent = "Close"; $("#dock-again").hidden = true;
+      return;
+    }
     $("#dock-title").textContent = this.needsKey ? "Add an AI key to ask partners" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
     $("#dock-text").textContent = this.needsKey ? "Our agents need an AI provider. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
     $("#dock-close").textContent = missing ? "Close" : "See the offer";
@@ -80,7 +100,7 @@ class LeadPage {
     $("#dock-close").classList.toggle("main-button", done); $("#dock-close").classList.toggle("quiet", !done);
     // The newest question must be whole on screen, also right after the panel changed its size.
     const card = this.waitingFor?.length ? [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions)")][0] : null;
-    if (this.docked && card && card !== this.seenCard) { this.seenCard = card; const box = $("#ns-msgs"); box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12; }
+    if (card && card !== this.seenCard) { this.seenCard = card; const box = $("#ns-msgs"); box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12; }
   }
   getState() { return this.order.view(); }
   setOrder(job) {
@@ -118,6 +138,7 @@ class LeadPage {
   }
   // Start the agents with the exact order, through the same chat box a visitor uses.
   askInChat() {
+    this.talking = false; $("#assistant").classList.remove("talk");
     const { pieces, sewingDays, specVersion } = this.order.askTerms();
     if (this.needsKey) {
       this.message = "Asking partners needs an AI key. Add one under AI model settings in the chat, then press the button again. Nobody was contacted.";
@@ -149,7 +170,7 @@ class LeadPage {
     if (document.activeElement !== $("#days")) $("#days").value = job.days;
     $("#message").textContent = this.message;
     if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
-    $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs. ${alone ? "No partner is needed." : `We trust ${PARTNERS.length === 1 ? "a partner workshop" : `${PARTNERS.length} partner workshops`} to help with the rest.`}`;
+    $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs.${alone ? " No partner is needed." : ""}`;
     this.renderTape(view, changed);
     $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
@@ -158,12 +179,39 @@ class LeadPage {
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
     this.renderState(view);
-    this.renderNext(nextStep(view, { working: this.working, waitingFor, docked: this.docked }));
+    const now = { working: this.working, waitingFor, docked: this.docked && !this.talking }, auto = openView(view, now);
+    // The order moved on: open the part that it needs, also when the visitor was looking elsewhere.
+    if (auto !== this.autoView) { this.autoView = auto; this.chosen = null; }
+    const open = this.chosen?.name ?? auto;
+    if (document.body.dataset.view !== open) document.body.dataset.view = open;
+    const lost = document.activeElement?.closest?.(".view");
+    for (const part of document.querySelectorAll(".view")) part.hidden = part.dataset.view !== open;
+    // The button that was pressed is gone: go on at the next step, not at the top of the page.
+    if (lost?.hidden) { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "center" }); }
+    $("#change-order").hidden = open === "order";
+    $("#ask").classList.toggle("main-button", offer.missing > 0); $("#ask").classList.toggle("quiet", !offer.missing);
+    this.renderSteps(open);
+    this.renderNext(nextStep(view, now), open);
     this.renderDock(view);
     this.renderTalk(view);
     this.renderLog();
   }
 
+  // The steps are also the way back: a step that has begun opens its part of the page.
+  renderSteps(open) {
+    const last = [...document.querySelectorAll("#journey button:enabled")].findLast((button) => VIEW_OF[button.dataset.step] === open);
+    for (const button of document.querySelectorAll("#journey button")) { if (button === last) button.dataset.open = "yes"; else delete button.dataset.open; }
+  }
+  renderTrail(view, lanes) {
+    const lists = view.partners.map((partner) => ({ partner, steps: trail(partner, lanes[partner.id], view) })).filter(({ steps }) => steps.length);
+    $("#trail").hidden = !lists.length;
+    $("#trail-steps").replaceChildren(...lists.map(({ partner, steps }) => {
+      const box = make("div"), list = make("ol");
+      list.append(...steps.map((step) => { const item = make("li"); item.append(make("time", "", step.at ? new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""), make("span", "", step.detail ? `${step.name}: ${step.detail}` : step.name)); return item; }));
+      box.append(make("h3", "", partner.name), list);
+      return box;
+    }));
+  }
   // The board shows what the agents did: our question, each partner's own words, and what it adds.
   renderTalk(view) {
     const { offer, job } = view, lanes = this.talk.lanes(), questions = Object.values(lanes).map((lane) => lane.question).filter(Boolean);
@@ -172,6 +220,7 @@ class LeadPage {
     const made = JSON.stringify([seen, offer.version, view.leadCanMake]);
     if (made === this.shownTalk) return;
     this.shownTalk = made;
+    this.renderTrail(view, lanes);
     $("#lanes").replaceChildren(...seen.map(({ partner, lane }) => {
       const item = make("li", "lane"), top = make("div", "lane-top"), title = make("h3");
       item.dataset.lane = partner.id;
@@ -196,10 +245,15 @@ class LeadPage {
     this.lookAgain?.();
   }
   showOffer() {
+    this.openPart("offer");
     const target = $("#change-box").hidden ? $("#offer") : $("#change-box");
     target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });
   }
-  renderNext(step) {
+  renderNext(step, open) {
+    // The hold buttons are beside each workshop, and the offer holds its own button. Do not repeat them.
+    if (open === "holds") step = { ...step, actions: step.actions.filter((action) => action.kind === "owner") };
+    else if (step.id === "hold") step = { ...step, actions: [{ kind: "holds", label: "See who must hold", main: true }] };
+    if (open === "offer") step = { ...step, actions: step.actions.filter((action) => action.kind !== "offer") };
     $("#next").dataset.step = step.id;
     if ($("#next-title").textContent !== step.title) $("#next-title").textContent = step.title;
     $("#next-note").textContent = step.note ?? "";
@@ -212,6 +266,7 @@ class LeadPage {
       button.type = "button";
       button.addEventListener("click", () => {
         if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
+        if (kind === "holds") return this.openPart("holds");
         if (kind !== "offer") return this.partnerWindow(id, kind);
         this.showOffer();
       });
@@ -240,13 +295,23 @@ class LeadPage {
   }
   renderJourney(steps) {
     const words = { done: "Done", now: "Now", next: "Later", ended: "No longer counts" };
+    const made = JSON.stringify(steps);
+    if (made === this.shownSteps) return;
+    this.shownSteps = made;
+    const focused = document.activeElement?.dataset?.step;
     $("#journey").replaceChildren(...steps.map((step) => {
-      const item = make("li", "step");
+      const item = make("li", "step"), button = make("button");
       item.dataset.state = step.state;
       if (step.state === "now") item.setAttribute("aria-current", "step");
-      item.append(make("strong", "", step.name), make("span", "", step.detail), make("span", "sr", `. ${words[step.state]}`));
+      button.type = "button";
+      button.dataset.step = step.id;
+      button.disabled = step.state === "next";
+      button.addEventListener("click", () => this.openPart(VIEW_OF[step.id]));
+      button.append(make("strong", "", step.name), make("span", "", step.detail), make("span", "sr", `. ${words[step.state]}`));
+      item.append(button);
       return item;
     }));
+    if (focused) $(`#journey button[data-step="${focused}"]`)?.focus();
   }
   // Each bar uses the same scale as the order, so workshops can be compared.
   bar(id, share, canMake, pieces) {

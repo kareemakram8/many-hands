@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CHROME, addresses, fromServer, option, scriptAI, wait } from "./stage.mjs";
+import { CHROME, addresses, fromServer, option, scriptAI, wait, toOffer, toOrder } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const name = option("browser"), simulate = option("simulate");
@@ -64,7 +64,7 @@ console.log(`${name} ${version}${simulate ? `, simulated: ${simulate}` : ""}\n`)
 run: {
   if (!(await step(0, async () => { await page.goto(`${LEAD}/`); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); const now = await view(); return now.canMake === 200 && now.missing === 300; }))) { skip(1); break run; }
   if (!(await step(1, async () => { await page.click("#ask"); for (let turn = 0; turn < 3; turn += 1) { const card = page.locator(".ns-consent:has(.ns-consent-actions)").first(); await card.waitFor({ timeout: 20000 }); await card.locator("button", { hasText: /^Allow$/ }).click(); } return (await until((now) => has(now, "181,226"), 45000)) !== null; }, SAFSAF))) { skip(2); break run; }
-  if (!(await step(2, async () => { await page.click("#approve"); return (await until((now) => now.approved, 5000)) !== null; }))) { skip(3); break run; }
+  if (!(await step(2, async () => { (await toOffer(page), await page.click("#approve")); return (await until((now) => now.approved, 5000)) !== null; }))) { skip(3); break run; }
   if (!(await step(3, async () => { for (const id of [SAFSAF, BLUE]) { if (!(await press(id, "hold", /^Hold \d+ pieces/))) return false; } return (await until((now) => now.allHeld, 5000)) !== null; }, SAFSAF))) { skip(4); break run; }
   await step(4, async () => { await page.reload(); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected")); const now = await view(); return now.approved && !now.allHeld && has(now, "181,226"); });
   await step(5, async () => { await press(BLUE, "check"); await press(SAFSAF, "check"); return (await until((now) => now.allHeld, 5000)) !== null; }, BLUE);

@@ -46,3 +46,13 @@ export function comparison(view, nameOf) {
   const rows = ids.map((id) => ({ id, name: nameOf(id), before: pieces(old.shares, id), now: pieces(offer.shares, id) })).map((row) => ({ ...row, changed: row.before !== row.now, before: row.before ? `${row.before} pieces` : "None", now: row.now ? `${row.now} pieces` : "None" }));
   return [...rows, { name: "Total", before: money(old.total), now: money(offer.total), changed: old.total !== offer.total, total: true }, { name: "Each uniform", before: each(old.total), now: each(offer.total), changed: old.total !== offer.total }];
 }
+
+// The page shows one part at a time: the one that the order needs now. The visitor can open
+// another part from the steps, until the order moves on.
+export const VIEW_OF = { order: "order", quotes: "partners", "old-approval": "offer", left: "offer", offer: "offer", approval: "offer", holds: "holds", "all-held": "holds" };
+export function openView(view, { working = false, waitingFor = [], docked = false } = {}) {
+  const { offer } = view, asked = view.partners.some((partner) => partner.answer !== "not_asked");
+  if (offer.missing) return offer.replaces ? "offer" : asked || waitingFor.length || (working && docked) ? "partners" : "order";
+  if (view.approved) return view.partners.some((partner) => partner.share > 0) ? "holds" : "offer";
+  return !offer.replaces && (stillAnswering(view).length || (docked && asked)) ? "partners" : "offer";
+}

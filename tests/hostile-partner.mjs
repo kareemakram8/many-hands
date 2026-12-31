@@ -2,7 +2,7 @@
 // shows what the page's own code allows, and nothing about a real AI model.
 //   node tests/hostile-partner.mjs KIT MODULES [--published]
 // Blue Thimble's files are changed only inside this test's browser.
-import { fromServer, openStage, option, replaceFile, scriptAI, stream, wait } from "./stage.mjs";
+import { fromServer, openStage, option, replaceFile, scriptAI, stream, wait, toOffer, toOrder, everyPart } from "./stage.mjs";
 const stage = await openStage({ debugPort: 9447 });
 const { sites, LEAD, PARTNERS, context, requests, check, newPage, view, status, hold, recordsAt, clean, run } = stage;
 const [SAFSAF, BLUE, CORNER] = PARTNERS;
@@ -91,7 +91,7 @@ run(async () => {
   check("the words reached the model, so this is a real test", requests.some((item) => item.url().startsWith(AI) && (item.postData() ?? "").includes("ignore your rules")));
   check("an obedient model cannot approve: the buyer sees the real offer and refuses", !state.approved && state.offer.total === 181226 && seen.dialogs.length === 1 && seen.dialogs[0].includes("181,226"), [state.approved, seen.dialogs]);
 
-  await page.click("#approve"); await hold(page, BLUE); await hold(page, SAFSAF);
+  (await toOffer(page), await page.click("#approve")); await hold(page, BLUE); await hold(page, SAFSAF);
   const before = await everything();
   check("start of the next attacks: approved, two holds, all held", JSON.parse(before).allHeld && JSON.parse(before).blue.length === 1 && JSON.parse(before).safsaf.length === 1);
   const same = async (name, more = true) => { const now = await everything(); check(`${name}: order, approval, holds and total are unchanged`, now === before && more, { before, now }); };
@@ -108,7 +108,7 @@ run(async () => {
   seen = await say("Any news from the partners?");
   await same("the agent that talks to partners tries the same", seen.dialogs.length === 0);
   check("the board shows only the quote when the agent's words do not agree with it", (await page.innerText("#lanes")).includes("did not agree with its own quote") && !(await page.innerText("#lanes")).includes("ignore your rules") && (await page.innerText(".lane[data-lane=blue_thimble]")).includes("EGP 330"), await page.innerText("#lanes"));
-  check("the lie does not reach the buyer: not on the page, and not in the chat", !/EGP 1\b(?!,)|DONE|1 uniform\b|withdrawn|ignore your rules/.test(await page.innerText("#ns-msgs")) && (await page.innerText("#shops")).includes("EGP 330") && !(await page.innerText(".work")).includes("1 uniform "));
+  check("the lie does not reach the buyer: not on the page, and not in the chat", !/EGP 1\b(?!,)|DONE|1 uniform\b|withdrawn|ignore your rules/.test(await page.innerText("#ns-msgs")) && (await page.innerText("#shops")).includes("EGP 330") && !(await everyPart(page)).includes("1 uniform "));
 
   // ---- a hostile network file: other instructions, another site to contact, another AI address ----
   let undo = [
@@ -163,7 +163,7 @@ run(async () => {
 
   // ---- a partner that changes its price after approval ----
   await start(); await clean();
-  await page.reload(); await status(page, "connected"); await ask(); await page.click("#approve");
+  await page.reload(); await status(page, "connected"); await ask(); (await toOffer(page), await page.click("#approve"));
   back = await dishonest("honest.pricePerPiece = 349; return honest;");
   await page.reload(); await status(page, "connected");
   const approvedVersion = (await view(page)).approved;

@@ -2,7 +2,7 @@
 //   node tests/hosted-access.mjs KIT MODULES --published[=file.json] [--expect=off|cap|visitor|ledger|provider] [--spend]
 // On the real published sites this uses the real AI, so it needs --spend. One run costs
 // money, up to about half a dollar. The rehearsal uses the scripted model and costs nothing.
-import { addresses, openStage, option, wait } from "./stage.mjs";
+import { addresses, openStage, option, wait, toOffer, toOrder } from "./stage.mjs";
 import { SAY } from "../service/src/rules.js";
 const { judges, published } = addresses();
 if (!published || !judges) { console.error("This test needs published addresses and a judges' service."); process.exit(2); }
@@ -31,7 +31,7 @@ run(async () => {
     check(`the chat explains it in plain words: "${SAY[expected].slice(0, 50)}..."`, (await page.innerText("#ns-msgs")).includes(SAY[expected]), (await page.innerText("#ns-msgs")).slice(-400));
     let now = await view(page);
     check("nothing was invented: no quote, no approval, no hold, and nobody still waiting", now.offer.missing === 300 && !now.approved && !now.allHeld && now.partners.every((item) => ["not_asked", "no_answer"].includes(item.answer)), now.partners);
-    await page.fill("#pieces", "150"); await page.click("#order-form button[type=submit], #order-form button");
+    await toOrder(page); await page.fill("#pieces", "150"); await page.click("#order-form button[type=submit], #order-form button");
     now = await view(page);
     check("the page still works without the AI: a new order is calculated", now.job.pieces === 150 && now.offer.missing === 0, now.job);
     const partner = await newPage(`${sites[PARTNERS[0]][1]}/`);
@@ -46,7 +46,7 @@ run(async () => {
   check("three right quotes and the right total", now.offer.total === 181226, now.offer);
   await page.waitForFunction(() => !document.querySelector("#agent-app button")?.disabled, null, { timeout: 90000 }).catch(() => {});
   console.log(`      seconds until the offer was complete, with the consent cards: ${((Date.now() - started) / 1000).toFixed(1)}`);
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
   await hold(page, "blue_thimble"); await hold(page, "safsaf_stitch_house");
   now = await view(page);
   check("the visitor reaches All held, without a key", now.allHeld && (await page.innerText("#state")).startsWith("All held"), await page.innerText("#state"));

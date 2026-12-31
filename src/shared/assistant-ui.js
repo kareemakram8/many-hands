@@ -34,6 +34,14 @@ const ACTIVITY = {
   answered: "Answered. You can ask something else.",
   error: "That request did not finish. The chat says why.",
 };
+// Folded parts open from a link to them. The kit's own developer view belongs to the part for developers.
+export function setUpFolds() {
+  const unfold = (hash) => { const part = hash && document.getElementById(hash.slice(1)); if (part?.tagName === "DETAILS") { part.open = true; part.scrollIntoView({ block: "start" }); } };
+  for (const link of document.querySelectorAll('.top a[href^="#"]')) link.addEventListener("click", () => setTimeout(() => unfold(link.hash)));
+  unfold(location.hash);
+  const developers = document.querySelector("#network");
+  developers?.addEventListener("toggle", () => document.querySelector("#assistant").classList.toggle("dev", developers.open));
+}
 export function watchAssistant(questions, onChange = () => {}, again = sayInChat) {
   const status = document.querySelector("#assistant-status"), list = document.querySelector("#questions"), activity = document.querySelector("#assistant-activity"), tries = document.querySelector("#assistant-tries");
   if (!status) return;

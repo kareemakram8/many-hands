@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { cpSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { startModel } from "./mock-model.mjs";
-import { chromeIsReady } from "./stage.mjs";
+import { chromeIsReady, toOffer, toOrder } from "./stage.mjs";
 const [kit, tools] = process.argv.slice(2);
 const { chromium } = createRequire(`${tools}/`)("playwright");
 const LEAD = "http://127.0.0.1:8080", BLUE = "http://localhost:8082", EVIL = "http://localhost:8090";
@@ -53,7 +53,7 @@ const clearBlue = async () => { const page = await context.newPage(); await page
 const answers = (page) => page.evaluate(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length);
 const turnOver = (page, before = 0) => page.waitForFunction((n) => document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && [...document.querySelectorAll("#agent-app button")].some((item) => item.textContent.trim() === "Send"), before, { timeout: 30000 });
 const ask = async (page, answer = "Allow") => { const before = await answers(page); await page.click("#ask"); await page.locator(".ns-consent-actions button", { hasText: new RegExp(`^${answer}`) }).first().click({ timeout: 15000 }); await turnOver(page, before); };
-const approve = async (page) => { await page.click("#approve"); };
+const approve = async (page) => { (await toOffer(page), await page.click("#approve")); };
 const ready = async () => { await clearBlue(); const page = await open(); await ask(page); await approve(page); return page; };
 const popup = async (page, kind) => { const next = context.waitForEvent("page"); next.catch(() => {}); await page.click(`button[data-kind=${kind}]`); return next; };
 const settled = async (page) => { for (let i = 0; i < 2000; i += 1) { await wait(100); if (!(await blue(page)).waiting) return; } throw new Error("still waiting for the partner"); };
@@ -119,7 +119,7 @@ try {
   await page.evaluate(async () => { const { page: lead } = (await import("/script.js")).App; const { shares, sewing } = lead.order.s.offer; lead.order.makeOffer(() => ({ shares, pieces: 300, sewing })); lead.render(); });
   state = await view(page);
   check("a revised offer ends the approval and the earlier check", !state.approved && !state.allHeld && !state.partners[0].hold.verified);
-  await page.click("#approve");
+  (await toOffer(page), await page.click("#approve"));
   check("after the new approval, an earlier hold still needs a fresh check", !(await view(page)).allHeld && (await page.innerText("#shops")).includes("Held for your earlier offer"));
   await page.screenshot({ path: "/tmp/trial-6-carried.png" });
   await popup(page, "check");
@@ -192,8 +192,8 @@ try {
   const stored = await holdsAtBlue();
   check("two windows for one order make one hold", stored.length === 1, JSON.stringify(stored));
   await twin.close();
-  await page.fill("#pieces", "290");
-  await page.click("#order-form button");
+  await toOrder(page); await page.fill("#pieces", "290");
+  await toOrder(page); await page.click("#order-form button");
   await ask(page).catch(() => {});
   await approve(page);
   win = await popup(page, "hold");

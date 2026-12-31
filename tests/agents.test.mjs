@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { disagreement, tidy } from "../src/lead/js/partner-words.js";
-import { AgentTalk, laneView } from "../src/lead/js/agent-talk.js";
+import { AgentTalk, laneView, trail } from "../src/lead/js/agent-talk.js";
 import { explainFor, explanations, goodQuestions } from "../src/lead/js/explain.js";
 import { checkedAnswer } from "../src/lead/js/answer-guard.js";
 import { checkedReply } from "../src/partner/js/partner-answers.js";
@@ -114,4 +114,16 @@ test("a partner's agent explains its limits and holds from its own rules, and no
   assert.equal(check("Your pieces are reserved with us.", "Do you hold pieces for me?").text, facts.holds);
   assert.equal(check("144 pieces at EGP 300 each.", "500 in 8 days?", { quote: said }).text, said.reply);
   assert.match(aboutUs([{ status: "held", pieces: 144 }]).holds, /we hold 144 pieces/); assert.match(aboutUs([{ status: "withdrawn", pieces: 144 }]).holds, /We withdrew/);
+});
+test("the list of steps holds only what happened, for a yes, a no, a failure and a partner that left", () => {
+  const all = { offer: { missing: 0 } }, names = (partner, lane, view = all) => trail(partner, lane, view).map((step) => step.name);
+  const quote = { ok: true, canMake: 144, pricePerPiece: 330 }, yes = { times: { permission: 1, contact: 2, reads: 3, answer: 4, done: 5 }, started: 2, quote, problem: null };
+  assert.deepEqual(names({ answer: "not_asked" }, {}), []);
+  assert.deepEqual(names({ answer: "declined" }, { times: { permission: 1, done: 2 } }), ["Our agent wanted to ask", "You said no, so nothing was sent"]);
+  assert.deepEqual(names({ ...offered }, yes), ["Our agent wanted to ask", "You allowed it", "The question reached its website's agent", "Its own rules gave a quote", "Its agent answered in its own words", "Our code accepted the quote", "In the offer with 144 pieces"]);
+  const failed = names({ answer: "no_answer" }, { times: { permission: 1, contact: 2, done: 3 }, started: 2, failed: true });
+  assert.ok(failed.includes("The contact failed") && !failed.some((name) => /accepted|quote$|answered/.test(name)), failed.join());
+  const left = trail({ answer: "left", share: 0 }, yes, all);
+  assert.equal(left.at(-1).name, "It left the order later");
+  assert.equal(left.at(-2).detail, "144 pieces at EGP 330");
 });

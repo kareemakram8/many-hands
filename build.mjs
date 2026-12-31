@@ -79,23 +79,23 @@ function siteScript({ greeting, dialogs, details }) {
 // What each site publishes, in plain words. Built from the same lists as its agent files.
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
-const networkSection = ({ role, address, name, agents, actions, limits }) => `<section class="developers" id="network" aria-labelledby="network-title"><h2 id="network-title">For developers and connected agents</h2>
+const networkSection = ({ role, address, name, agents, actions, limits }) => `<details class="developers" id="network"><summary><h2 id="network-title">For developers and connected agents</h2></summary>
     <p><b>This site on the agentic web.</b> ${escape(role)} It has its own address: <code>${escape(address)}</code></p>
     <div class="network-columns"><div><h3>${agents.length === 1 ? "Its agent" : "Its agents"}</h3>${list(agents.map((agent) => `<code>${agent.name}</code>: ${escape(agent.does)}`))}</div>
       <div><h3>What it can do</h3>${list(actions.map((action) => `<code>${action.name}</code>: ${escape(action.does)}`))}</div>
       <div><h3>What it cannot do</h3>${list(limits.map(escape))}</div></div>
-    <p class="files">Public files: <a href="agent-manifest.json">manifest</a> <a href="${name}.network.json">network</a> <a href="${name}.hocon">agent instructions</a> <a href="agent-mcp.json">MCP</a></p></section>`;
+    <p class="files">Public files: <a href="agent-manifest.json">manifest</a> <a href="${name}.network.json">network</a> <a href="${name}.hocon">agent instructions</a> <a href="agent-mcp.json">MCP</a></p></details>`;
 
 // The kit's section, with our own words around it. Its ids and its message about data stay.
 const assistant = (heading, sentence, can) => {
-  const kit = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("TODO: one sentence on what the assistant can do here.", sentence);
+  const kit = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\n/, "").replace("Ask <Site name>", heading).replace("<p>TODO: one sentence on what the assistant can do here.", `<p class="assistant-lead">${sentence}`);
   const start = kit.indexOf("  <h2"), app = kit.indexOf('  <div id="agent-app">');
   if (start < 0 || app < 0) throw new Error("The kit's assistant section changed. Look at assistant() in build.mjs.");
   const words = kit.slice(start, app).replace("Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.", "The assistant needs JavaScript to start. The facts on this page do not.");
   return `${kit.slice(0, start)}  <div id="dock-head"><h2 id="dock-title"></h2><p id="dock-text" role="status"></p><button id="dock-close" type="button" class="quiet">Close</button><button id="dock-again" type="button" class="main-button" hidden>Ask again</button></div>
   <div class="assistant-intro">
 ${words}    <p id="assistant-activity" class="activity" role="status"></p><div id="assistant-tries" class="buttons"></div>
-    <p>${can}</p>
+    <p class="can">${can}</p>
     <ul id="questions" class="questions" aria-label="Questions to start with" hidden></ul>
   </div>
 ${kit.slice(app)}`;

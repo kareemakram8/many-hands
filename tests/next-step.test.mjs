@@ -1,7 +1,7 @@
 // The headline, the next step and the comparison only describe the order. They never decide it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canAsk, comparison, headline, nextStep } from "../src/lead/js/next-step.js";
+import { canAsk, comparison, headline, nextStep, openView } from "../src/lead/js/next-step.js";
 const partner = (id, more = {}) => ({ id, name: id, answer: "offered", share: 0, hold: null, waiting: false, ...more });
 const view = (more = {}) => ({ job: { pieces: 500, days: 10 }, leadCanMake: 200, approved: false, allHeld: false, partners: [partner("Safsaf", { share: 156 }), partner("Blue", { share: 144 }), partner("Corner")], offer: { missing: 0, total: 181226, unallocated: 164, shares: [{ workshop: "lead", pieces: 200 }, { workshop: "Blue", pieces: 144 }, { workshop: "Safsaf", pieces: 156 }], replaces: null }, ...more });
 const gap = () => view({ partners: ["Safsaf", "Blue", "Corner"].map((id) => partner(id, { answer: "not_asked" })), offer: { missing: 300, shares: [], replaces: null } });
@@ -49,4 +49,15 @@ test("the comparison shows both offers and marks only what changed, with the pri
   const rows = Object.fromEntries(comparison(now, (id) => id).map((row) => [row.name, [row.before, row.now, row.changed]]));
   assert.deepEqual(rows, { lead: ["200 pieces", "200 pieces", false], Blue: ["144 pieces", "None", true], Safsaf: ["156 pieces", "156 pieces", false], Corner: ["None", "144 pieces", true], Total: ["EGP 181,226", "EGP 186,518", true], "Each uniform": ["EGP 362.45", "EGP 373.04", true] });
   assert.deepEqual(comparison(view(), (id) => id), []);
+});
+test("the page opens the part that the order needs now", () => {
+  const offer = view().offer, all = [partner("Safsaf", { share: 156 }), partner("Blue", { share: 144 })];
+  assert.equal(openView(gap()), "order");
+  assert.equal(openView(gap(), { waitingFor: ["Blue"] }), "partners");
+  assert.equal(openView(view({ partners: [partner("Safsaf", { answer: "declined" })], offer: { ...offer, missing: 300 } })), "partners");
+  assert.equal(openView(view(), { docked: true }), "partners", "the answers stay on screen until the visitor goes on");
+  assert.equal(openView(view()), "offer");
+  assert.equal(openView(view({ approved: true, partners: all })), "holds");
+  assert.equal(openView(view({ approved: true, partners: [partner("Safsaf")] })), "offer", "nobody has to hold");
+  assert.equal(openView(view({ offer: { ...offer, replaces: { total: 1, shares: [] } } }), { docked: true }), "offer", "a changed offer is never hidden");
 });

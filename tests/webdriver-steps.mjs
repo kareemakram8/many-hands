@@ -64,7 +64,7 @@ await step("Approval", async () => { await click("//button[@id='dock-close']"); 
 await step("A hold in each partner's own window", async () => { await press(SAFSAF, "hold", "Hold"); await press(BLUE, "hold", "Hold"); await until(async () => (await state()).startsWith("All held"), 8000, "all held"); });
 await step("A refresh keeps the order", async () => { await call("POST", `${at}/refresh`, {}); await ready(); await until(async () => (await state()).includes("only our last record"), 10000, "approved, with holds that are only last known"); });
 await step("A second look at both holds", async () => { await press(BLUE, "check"); await press(SAFSAF, "check"); await until(async () => (await state()).startsWith("All held"), 8000, "all held again"); });
-await step("A partner withdraws, and the offer changes", async () => { await press(BLUE, "owner", "Withdraw"); await until(async () => (await shows("186,518")) && (await shows("Left this order")) && (await state()) === "Not approved yet.", 10000, "the changed offer, not approved"); });
+await step("A partner withdraws, and the offer changes", async () => { await press(BLUE, "owner", "Withdraw"); await until(async () => (await shows("186,518")) && (await shows("Blue Thimble left")) && (await state()) === "Not approved yet.", 10000, "the changed offer, not approved"); });
 try { mkdirSync("browser-results", { recursive: true }); writeFileSync(`browser-results/${name}.png`, Buffer.from(await call("GET", `${at}/screenshot`), "base64")); } catch (error) { console.log("      no picture:", error.message); }
 await call("DELETE", at).catch(() => {});
 console.log(failed ? "\nFAILED" : "\nALL SEVEN STEPS WORK");

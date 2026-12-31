@@ -20,7 +20,7 @@ export class AgentTalk {
     if (this.s?.orderRef !== ref) this.s = { format: 1, orderRef: ref, lanes: {} };
     return id ? (this.s.lanes[id] ??= {}) : null;
   }
-  set(id, changes) { Object.assign(this.lane(id), changes); try { this.storage.setItem(KEY, JSON.stringify(this.s)); } catch { /* full or closed: the board still works now */ } this.onChange(); }
+  set(id, changes) { const lane = Object.assign(this.lane(id), changes); if (changes.stage) (lane.times ??= {})[changes.stage] ??= this.now(); try { this.storage.setItem(KEY, JSON.stringify(this.s)); } catch { /* full or closed: the board still works now */ } this.onChange(); }
   idOf(host) { return this.order.partners.find((partner) => new URL(partner.origin).host === host)?.id; }
 
   // The permission card holds the exact words of the question.
@@ -67,7 +67,29 @@ export function laneView(partner, lane = {}, view) {
   const words = ["offered", "refused", "left"].includes(answer) ? lane.words ?? "" : "";
   const checked = answer === "offered" ? (words ? "Its words agree with the quote from its own website." : lane.problem && lane.problem !== "no words" ? "Its agent's words did not agree with its own quote, so we show only the quote." : "The quote comes from its own website's rules.") : "";
   const [state, label] = open ? ["busy", STEPS[lane.stage] ?? "Waiting for an answer"]
-    : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : "No usable answer"], left: ["bad", "Left this order"], asking: ["busy", "Waiting for an answer"] }[answer];
+    : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : lane.quote && !lane.refused ? "Answered, but its quote was not valid" : "No usable answer"], left: ["bad", "Left this order"], asking: ["busy", "Waiting for an answer"] }[answer];
   const adds = partner.share ? `Adds ${partner.share} pieces to your order` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : answer === "left" ? "Adds nothing now" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
   return { state, label, facts, words, checked, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
+}
+
+// What really happened with one partner, in order, with the times that this page recorded.
+// A step that did not happen is not in the list.
+export function trail(partner, lane = {}, view) {
+  const times = lane.times ?? {}, steps = [], add = (name, at, detail = "") => steps.push({ name, at: at ?? null, detail });
+  if (!times.permission) return steps;
+  add("Our agent wanted to ask", times.permission);
+  if (lane.started) add("You allowed it", lane.started); else if (times.done) return add("You said no, so nothing was sent", times.done), steps;
+  if (times.reads) add("The question reached its website's agent", times.reads);
+  if (times.answer) add(lane.refused ? "Its own rules refused" : "Its own rules gave a quote", times.answer);
+  if (lane.failed) add("The contact failed", times.done);
+  else if (times.done && lane.problem !== undefined) add("Its agent answered in its own words", times.done, lane.problem === "" || lane.problem === null ? "" : "We do not show them");
+  if (partner.answer === "offered" || partner.answer === "left") {
+    // After it left, the order no longer keeps its quote. The recorded answer still has the numbers.
+    const pieces = partner.canMake ?? lane.quote?.canMake, price = partner.pricePerPiece ?? lane.quote?.pricePerPiece;
+    add("Our code accepted the quote", times.answer, pieces && price ? `${pieces} pieces at ${money(price)}` : "");
+  } else if (partner.answer === "refused") add("Our code left it out of the offer", times.answer);
+  else if (partner.answer === "no_answer") add("Our code found no quote that it can use", times.done);
+  if (partner.answer === "left") add("It left the order later");
+  else if (partner.answer === "offered" && !view.offer.missing) add(partner.share ? `In the offer with ${partner.share} pieces` : "On standby, not in the offer");
+  return steps;
 }
