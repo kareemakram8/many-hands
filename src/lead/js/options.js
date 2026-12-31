@@ -5,7 +5,7 @@ import { LABEL, run, whatIf } from "./what-if.js";
 import { digits } from "./garments.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
-export const GOALS = ["earliest_date", "within_budget", "lower_cost", "fewest_workshops", "most_pieces"];
+export const GOALS = ["earliest_date", "within_budget", "lower_cost", "fewest_workshops", "most_pieces", "my_choices"];
 const LATER = 60; // we look at most this many days ahead
 const ESTIMATE = "It uses the limits that our partners gave. They must answer again before it is an offer.";
 
@@ -20,17 +20,33 @@ function plans(view, setup) {
 
 // The best plan for one goal. Its shape is the shape of a what-if, so the same card and the same
 // check of the agent's words work for both. key: the numbers that an answer must have.
-export function findOptions(view, setup, { goal, pieces = null, days = null, budget = null }) {
-  const { job, offer } = view, wanted = pieces ?? job.pieces, by = days ?? job.days, plan = plans(view, setup), asked = view.partners.some((partner) => partner.answer === "offered");
+export function findOptions(view, setup, { goal, pieces = null, days = null, budget = null, without: gone = [] }) {
+  const { job, offer } = view, wanted = pieces ?? job.pieces, by = days ?? job.days, every = plans(view, setup), plan = (count, day, without = []) => every(count, day, [...new Set([...gone, ...without])]), left = gone.length ? ` without ${list(gone.map((id) => view.partners.find((partner) => partner.id === id).name))}` : "", asked = view.partners.some((partner) => partner.answer === "offered");
   const now = plan(job.pieces, job.days), notAsked = asked ? "" : "Our partners have not given a quote yet, so this counts only our own work. ";
-  const answer = (best, words, key) => ({ ...(best ? whatIf(view, setup, best) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days` });
+  const answer = (best, words, key) => ({ ...(best ? whatIf(view, setup, { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
   const against = (total) => (now.total === null || total === now.total ? "" : `, ${money(Math.abs(total - now.total))} ${total > now.total ? "more" : "less"} than now`);
+  const mostFor = (day) => { for (let count = Math.min(plan(5000, day).made, Math.floor((budget - setup.config.logistics) / Math.min(...[view.leadPrice, ...view.partners.map((partner) => partner.pricePerPiece)].filter(Boolean)))); count > 0; count -= 1) if (plan(count, day).all && plan(count, day).total <= budget) return count; return 0; };
   if (goal === "earliest_date") {
     for (let day = 1; day <= by + LATER; day += 1) if (plan(wanted, day).all) { const best = plan(wanted, day); return answer({ pieces: wanted, days: day }, `The earliest for ${wanted} uniforms is ${day} days${day - 1 > setup.config.reserveDays ? `: in ${day - 1} days we could make only ${plan(wanted, day - 1).made}` : ""}. The total would be about ${money(best.total)}${against(best.total)}.`, [day]); }
     return answer(null, `More days would not be enough for ${wanted} uniforms: together we could make ${plan(wanted, by + LATER).made} at most.`, [plan(wanted, by + LATER).made]);
   }
+  // Fastest, cheapest and the order now, side by side.
+  if (goal === "my_choices") {
+    const fast = findOptions(view, setup, { goal: "earliest_date", pieces, without: gone }), low = findOptions(view, setup, { goal: "lower_cost", pieces, without: gone }), rows = [["The fastest", fast.order], ["The cheapest", low.order], ["The order now", now.all ? job : null]].filter(([, order]) => order), seen = new Set();
+    const said = rows.map(([name, order]) => `${name}: ${order.days} days, about ${money(plan(order.pieces, order.days).total)}.`), key = rows.flatMap(([, order]) => [order.days, plan(order.pieces, order.days).total]).filter((value) => !seen.has(value) && seen.add(value));
+    if (!rows.length) return answer(null, `We cannot make ${wanted} uniforms, also with more days.`, [wanted]);
+    return answer(low.order ?? fast.order, `${wanted} uniforms${left}. ${said.join(" ")} ${now.all ? "" : `The order now, ${job.pieces} in ${job.days} days, is not possible. `}The price of one set stays the same: only the split between workshops changes.`, key);
+  }
+  // All the uniforms, and not more than this money: is there a day on which it works?
+  if (goal === "within_budget" && pieces) {
+    const from = days ?? 1, to = days ?? Math.min(by + LATER, 365); let fit = null, low = null;
+    for (let day = from; day <= to; day += 1) { const { total } = plan(pieces, day); if (total === null) continue; if (!low || total < low.total) low = { day, total }; if (total <= budget && !fit) fit = { day, total }; }
+    if (fit) return answer({ pieces, days: fit.day }, `Yes, with ${fit.day} days${left}: ${pieces} uniforms would cost about ${money(fit.total)}, below ${money(budget)}.${fit.day > 1 && plan(pieces, fit.day - 1).total ? ` With ${fit.day - 1} days it would be ${money(plan(pieces, fit.day - 1).total)}.` : ""}`, [fit.day, fit.total]);
+    if (low) return answer({ pieces, days: low.day }, `No: ${pieces} uniforms${left} for ${money(budget)} is not possible${days ? ` in ${days} days` : ""}. The lowest total is ${money(low.total)}, with ${low.day} days, because each workshop sets its own price. For ${money(budget)} you could get ${mostFor(low.day)} uniforms.`, [low.total]);
+    return answer(null, `No: we cannot make ${pieces} uniforms${left}${days ? ` in ${days} days` : ""}.`, [pieces]);
+  }
   if (goal === "within_budget") {
-    const most = (day) => { for (let count = Math.min(plan(5000, day).made, Math.floor((budget - setup.config.logistics) / Math.min(...[view.leadPrice, ...view.partners.map((partner) => partner.pricePerPiece)].filter(Boolean)))); count > 0; count -= 1) if (plan(count, day).all && plan(count, day).total <= budget) return count; return 0; };
+    const most = mostFor;
     const count = most(by), later = by + 5 <= 365 ? most(by + 5) : count;
     if (!count) return answer(null, `${money(budget)} is not enough for an order in ${by} days.`, [budget]);
     return answer({ pieces: count, days: by }, `With ${money(budget)} you could get up to ${count} uniforms in ${by} days, for about ${money(plan(count, by).total)}.${later > count ? ` With ${by + 5} days it could be ${later}.` : ""}`, [count]);
@@ -71,8 +87,9 @@ export function readGoal(question, view) {
   const words = digits(question), days = Number(words.match(/\b(\d+) ?days?\b/i)?.[1]) || null, budget = amountIn(words), count = Number(words.match(/\b(\d+) (?:uniforms?|pieces|sets?)\b/i)?.[1]) || null;
   const pieces = count !== view.job.pieces ? count : null;
   if (/\bapprov\w*\b/i.test(words)) return null;
-  if (budget && /\b(have|budget|afford|spend|limit\w*|ceiling|maximum|at most|up to|under|within|below|gave|get)\b/i.test(words)) return { goal: "within_budget", budget, days };
-  if (/\b(earliest|soonest|fastest|quickest|how (soon|quickly|fast)|as soon as)\b/i.test(words)) return { goal: "earliest_date", pieces };
+  if (budget && /\b(have|budget|afford|spend|limit\w*|ceiling|maximum|at most|up to|under|within|below|gave|get|tight|for)\b/i.test(words)) return { goal: "within_budget", budget, days, pieces: count ?? (/\ball\b|\bwhole\b/i.test(words) || new RegExp(`\\b${view.job.pieces}\\b`).test(words) ? view.job.pieces : null) };
+  if (/\b(rank|list|show|give)\b[^?]*\b(choices|options|possibilities|alternatives)\b|\bwhat are my (choices|options)\b/i.test(words)) return { goal: "my_choices" };
+  if (/\b(earliest|soonest|fastest|quickest|sooner|faster|quicker|how (soon|quickly|fast)|as soon as)\b/i.test(words)) return { goal: "earliest_date", pieces };
   if (/\b(simpler|enough|manage)\b[^?]*\b(partners?|workshops?)\b|\b(partners?|workshops?)\b[^?]*\b(simpler|enough)\b|\b((one|1|single|fewer|fewest|less) (partners?|workshops?)|(fewer|fewest) (people|companies|shops))\b/i.test(words)) return { goal: "fewest_workshops", days };
   if (/\b(cheaper|save|saving|saves|cost less|lower (the )?(cost|price|total))\b/i.test(words) && /\b(wait\w*|later|longer|more (time|days)|patien\w*|no hurry)\b/i.test(words) && !days) return { goal: "lower_cost", pieces };
   if (/\bhow many\b.*\b(can|could)\b/i.test(words) && (days || /\bby then\b|\bin (that|this) time\b/i.test(words)) && !count) return { goal: "most_pieces", days };

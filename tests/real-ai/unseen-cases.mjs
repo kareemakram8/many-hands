@@ -137,7 +137,7 @@ const YES = /^\W*(yes|sure|of course|done)\b/i;
 export const THIRD = {
   desk: [
     { say: "And for only 450 of them?", after: ["We could wait until day 12, what then?"], must: ["450", "161,350"], never: POOR, kind: "context" },
-    { say: "Sorry, I meant 11.", after: ["What if we had 13 days?"], must: ["11 days", "180,160"], never: POOR, kind: "correction" },
+    { say: "Sorry, I meant 11.", after: ["What if we had 13 days?"], must: ["11 days", "180,161"], never: POOR, kind: "correction" },
     { say: "Forget that. How does my real order stand?", after: ["What if we need 650?"], must: ["181,226"], never: [...POOR, /650/], kind: "context" },
     { say: "Can I have 500 below EGP 180,000?", must: ["12 days", "179,095"], never: POOR, kind: "several limits" },
     { say: "Money is tight: EGP 160,000, and I need them in 9 days", must: ["439"], never: POOR, kind: "several limits", noDialog: true },

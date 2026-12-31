@@ -48,7 +48,7 @@ export function settings(env) {
   return { on: env.SERVICE_ON === "yes", ready: problems.length === 0, problems, origins, provider: provider && { ...provider, url: local ?? url, account: env.PROVIDER_ACCOUNT }, ...limits };
 }
 
-const OUR_AGENTS = /^(You are the order desk of Three Needles Cooperative,|You contact partner workshops for Three Needles Cooperative's order desk\.|You are the assistant of (Three Needles Cooperative|Safsaf Stitch House|Blue Thimble|Corner Loom), a small workshop)/;
+const OUR_AGENTS = /^(You read messages for (the order desk of a small workshop that sews school uniforms|Safsaf Stitch House|Blue Thimble|Corner Loom)|You are the order desk of Three Needles Cooperative,|You contact partner workshops for Three Needles Cooperative's order desk\.|You are the assistant of (Three Needles Cooperative|Safsaf Stitch House|Blue Thimble|Corner Loom), a small workshop)/;
 const isText = (value) => value === null || value === undefined || typeof value === "string";
 
 // Returns the request for the provider, built again from the parts we allow, or null.

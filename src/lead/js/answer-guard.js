@@ -64,7 +64,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     // The answer must name the plan when it is not the order on the page. A yes or no before a plan for a
     // goal is a guess: real answers began "No, we cannot. The earliest is 9 days" and "Not cheaper".
     if (whatIf.order) for (const name of ["pieces", "days"]) if (whatIf.order[name] !== view.job[name] && !key.includes(whatIf.order[name]) && !whatIf.goal) key.push(whatIf.order[name]);
-    const guess = whatIf.goal && /^(\W*)(no|not|yes|sorry|unfortunately)\b/i.test(text);
+    const starts = (words) => words.match(/^\W*(no|not|yes|sorry|unfortunately)\b/i)?.[1].toLowerCase(), guess = whatIf.goal && starts(text) && starts(text) !== starts(whatIf.words);
     const fine = text && !guess && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && !ungrounded(text, [whole, question, "possible not enough together yes calculation compare option"]) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
     if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };

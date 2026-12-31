@@ -12,7 +12,7 @@ const memory = () => { const map = new Map(); return { getItem: (key) => map.get
 export const LABEL = "This is only a what-if. Your order has not changed.";
 
 // What a partner could make of another order, from its own limits. null: we do not know.
-function estimate(partner, limits, job, terms) {
+export function estimate(partner, limits, job, terms) {
   const same = terms.pieces === job.pieces && terms.sewingDays === job.sewingDays;
   if (same) return { canMake: partner.canMake, minimumPieces: partner.minimumPieces, pricePerPiece: partner.pricePerPiece };
   const { piecesPerDay: pace, mostAtOnce: most } = limits ?? {};
@@ -95,14 +95,19 @@ function dearest(words, view) {
   if (/\b(most|more|too|highest|worst)\b[^.]*\b(expensive|price|cost\w*|dear)\b|\b(price|cost\w*)\b[^.]*\b(most|highest|worst)\b/i.test(words)) return [used[0].id];
   return /\bcheapest\b/i.test(words) ? [used.at(-1).id] : null;
 }
+const GOES_ON = /^\s*(and|also|or|same|then|sorry|no,? i meant|i meant|i mean|actually|rather|make (it|that)|ok(ay)?,? (and|then)|what about|how about)\b/i;
+const UNIT = /\b(days?|weeks?|months?|uniforms?|pieces|sets?|students?|pupils|children|kids|EGP|pounds?|percent)\b|%/i;
 const PEOPLE = "uniforms?|pieces|sets?|students?|pupils|children|kids|boys|girls";
 const FEWER = new RegExp(`\\b\\d+ (fewer|less)\\b|\\b\\d+ (${PEOPLE}) (\\w+ )?(leav\\w*|left|drop\\w*|go(ing)? away)\\b`, "i");
 // trial: the what-if of the last answer, so that "And in 12 days?" goes on from it.
 export function readScenario(question, view, { last = null, trial = null } = {}) {
-  const more = trial?.order && /^\s*(and|also|or|same|ok(ay)?,? and|what about|how about)\b/i.test(question) ? trial.order : null;
+  const more = trial?.order && GOES_ON.test(question) ? trial.order : null;
+  // "Sorry, I meant 11": a number without a unit takes the place of the number that changed last.
+  const bare = more && !UNIT.test(question) ? Number(question.match(/\b(\d{1,4})\b/)?.[1]) || null : null;
+  if (bare) { const fixes = /^\s*(sorry|no,? i mean\w*|i mean\w*|actually|rather)\b/i.test(question), other = !fixes || bare > 365 ? (bare < 60 ? "days" : "pieces") : more.days !== view.job.days && more.pieces === view.job.pieces ? "days" : more.pieces !== view.job.pieces && more.days === view.job.days ? "pieces" : bare < 60 ? "days" : "pieces"; return { pieces: more.pieces, days: more.days, without: trial.without ?? [], [other]: bare }; }
   const found = readOne(more ? `What if ${question.replace(/^\s*(what|how) about\b/i, "")}` : question, view, { last });
   if (!found || !more) return found;
-  return { ...found, pieces: found.pieces ?? more.pieces, days: found.days ?? more.days };
+  return { pieces: found.pieces ?? more.pieces, days: found.days ?? more.days, without: found.without.length ? found.without : trial.without ?? [] };
 }
 function readOne(question, view, { last }) {
   const words = digits(question), named = view.partners.filter((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(words)).map((partner) => partner.id);
@@ -110,14 +115,15 @@ function readOne(question, view, { last }) {
   const counts = [...words.replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds?|percent|minutes?|hours?)\b|\d+\s*%|\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra )?days?\b/gi, " ").matchAll(/\b(\d{1,5})\b/g)].map((item) => Number(item[1])).filter((value) => value > 0);
   const theirs = /\b(it|they|them|that one|this one)\b/i.test(words) && !named.length && last ? [last] : named;
   // "The most expensive one": the words say which workshop, so nobody has to guess.
-  const without = LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : dearest(words, view) ?? theirs) : [];
+  const outOf = named.length > 0 && /\b(drop\w*|los(e|t|ing)|skip\w*|remove\w*|kick\w* out)\b/i.test(words);
+  const without = outOf || LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : dearest(words, view) ?? theirs) : [];
   // "We need 280 uniforms in 12 days. Can you do it?" is an order, not a what-if.
   if (/^\s*(hi|hello|hey)?[,!. ]*(we|i)('d| would)? (need|want|like)\b/i.test(words) && !/\bif\b/i.test(words)) return null;
   // "We might get 50 more students": not sure, so it is no change. A plain question that names
   // another number is a what-if too. Trying it changes nothing.
   const unsure = /\b(might|may|maybe|perhaps|possibly|probably|not sure)\b/i.test(words) && (counts.length || days);
   const other = /\?\s*$/.test(words) && !/\b(change|make it|set|approv\w*|quotes?)\b/i.test(words) && ((days && days !== view.job.days) || (new RegExp(`\\b\\d+ (more |extra |new |additional )?(${PEOPLE})\\b`, "i").test(words) && counts[0] !== view.job.pieces));
-  if (!ASKS_IF.test(words) && !(without.length && /\bwithout\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
+  if (!ASKS_IF.test(words) && !(outOf && !view.partners.some((partner) => named.includes(partner.id) && partner.answer === "left")) && !(without.length && /\bwithout\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
   // "Could Safsaf make 180?" is about one workshop's part, and not about another order.
   if (named.length && !without.length) return null;
   const added = (unit) => new RegExp(`\\b\\d+ (more|extra|new|additional)${unit}\\b`, "i").test(words);

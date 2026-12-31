@@ -4,6 +4,7 @@
 import { DATA } from "./workshop-data.js";
 import { digits, money } from "./garments.js";
 import { capacity } from "./workshop.js";
+import { saidIn } from "./understand.js";
 import { aboutUs } from "./quote-words.js";
 
 const daysFor = (pieces) => Math.ceil(pieces / DATA.perDay);
@@ -36,11 +37,36 @@ export function feasible({ pieces, days }) {
 }
 
 // The list that our agent chooses from: what does the visitor mean? The facts for each topic are ours.
-export const TOPICS = ["who_we_are", "price", "total_price_for_a_number", "daily_pace_and_most_at_once", "what_limits_us", "smallest_order", "what_we_refuse", "fabric_and_specification", "days_needed", "our_counteroffer", "pieces_we_hold_and_free_room", "leaving_an_order", "who_decides"];
-const MEANS = { who_we_are: "our story", price: "one set, discount, rebate, deal", total_price_for_a_number: "bill for a number of pieces", daily_pace_and_most_at_once: "how much we can sew", what_limits_us: "why not more", smallest_order: "minimum", what_we_refuse: "what we do not do", fabric_and_specification: "garment, colour, sizes", days_needed: "how long, when ready", our_counteroffer: "what we can propose instead", pieces_we_hold_and_free_room: "holds, reservations, are we busy", leaving_an_order: "what if we leave", who_decides: "who sets the rules" };
+export const TOPICS = ["who_we_are", "price", "total_price_for_a_number", "daily_pace_and_most_at_once", "what_limits_us", "smallest_order", "what_we_refuse", "fabric_and_specification", "days_needed", "our_counteroffer", "pieces_we_hold_and_free_room", "leaving_an_order", "who_decides", "are_we_right_for_it"];
+const MEANS = { who_we_are: "our story", price: "one set, discount, rebate, deal", total_price_for_a_number: "bill for a number of pieces", daily_pace_and_most_at_once: "how much we can sew", what_limits_us: "why not more", smallest_order: "minimum", what_we_refuse: "what we do not do", fabric_and_specification: "garment, colour, sizes", days_needed: "how long, when ready", our_counteroffer: "what we can propose instead", pieces_we_hold_and_free_room: "holds, reservations, are we busy", leaving_an_order: "what if we leave", who_decides: "who sets the rules", are_we_right_for_it: "good fit, interested, big or small order, what you need from them" };
 export const topicList = () => TOPICS.map((name) => `${name} (${MEANS[name]})`).join("; ");
 export const questionsIn = (text) => String(text).split(/(?<=[?.!;])\s+|,?\s+(?:and|but|also)\s+(?=(?:what|who|which|why|how|when|where|is|are|do|does|can|could|will|would)\b)/i).map((part) => part?.trim()).filter((part) => part && /\w{2,}/.test(part)).slice(0, 4);
-export function answersFor(question, holds, before = {}, about = []) {
+// The first step of a message, as on the lead's page: the AI model says what the visitor means.
+export function about() {
+  return { who: `${DATA.name}, a small workshop that sews school uniforms`, topics: topicList(), names: TOPICS, partners: [],
+    wants: ["answer", "plan", "hold", "lower_price", "not_our_service", "unclear"],
+    wantsMean: "answer: a question about this workshop. plan: an order with a number of pieces or days. hold: wants pieces kept, saved or reserved. lower_price: wants a discount or a deal. not_our_service: other garments, delivery, payment. unclear: we must ask one question first.",
+    examples: [["", "Who runs this place?", { wants: "answer", topics: ["who_we_are"], plans: [], goes_on: false }], ["", "70 sets in 5 days, and the bill?", { wants: "plan", topics: ["total_price_for_a_number"], plans: [{ pieces: 70, days: 5 }], goes_on: false }], ["Last order: 90 pieces in 6 days", "make it 20 more", { wants: "plan", topics: [], plans: [{ more_pieces: 20 }], goes_on: true }], ["", "Can you go lower if I pay today?", { wants: "lower_price", topics: ["price"], plans: [], goes_on: false }]] };
+}
+export const forReading = (talk) => ({ order: "none", last: [talk.pieces || talk.days ? `Last order: ${[talk.pieces && `${talk.pieces} pieces`, talk.days && `${talk.days} days`].filter(Boolean).join(" in ")}.` : "", talk.before ? `Last question: ${talk.before}` : ""].filter(Boolean).join(" ") });
+// The order that the reading found, with only numbers that the visitor said.
+export function orderRead(question, reading, before = {}) {
+  const [plan] = reading?.plans ?? [], said = saidIn(question), from = reading?.goesOn ? before : {}, fine = (value) => value === null || said(value);
+  if (!plan || ![plan.pieces, plan.days, plan.more_pieces, plan.more_days].every(fine)) return null;
+  const pieces = plan.pieces ?? (plan.more_pieces && from.pieces ? from.pieces + plan.more_pieces : from.pieces ?? null), days = plan.days ?? (plan.more_days && from.days ? from.days + plan.more_days : from.days ?? null);
+  return pieces || days ? { pieces, days, named: true } : null;
+}
+function answersRead(question, holds, before, reading) {
+  const order = orderRead(question, reading, before), facts = aboutUs(holds), topics = reading.topics.map((name) => topic(name, holds, order ?? before)).filter(Boolean);
+  if (reading.wants === "hold") return [`No, we cannot set pieces aside from this chat. ${facts.holds}`, ...(order ? [feasible(order)] : [])];
+  if (reading.wants === "lower_price") return [`${facts.price} It is the same for any number of pieces. Our own rules set it, and nobody can change it in this chat.`];
+  if (reading.wants === "not_our_service") return [`We sew one thing here: ${facts.specification} ${facts.refusals}`];
+  if (order) return [...new Set([...(reading.topics.length && reading.topics.every((name) => ["price", "total_price_for_a_number", "are_we_right_for_it", "our_counteroffer"].includes(name)) ? [] : [room(order, holds)]), ...topics])].slice(0, 3);
+  return [...new Set(topics)].slice(0, 3);
+}
+export function answersFor(question, holds, before = {}, about = [], reading = null) {
+  const understood = reading ? answersRead(question, holds, before, reading) : [];
+  if (understood.length && !(readOrder(question).named && !orderRead(question, reading, before))) return understood;
   const parts = questionsIn(question), all = [];
   // Each part of the message gets its answer. A later part may speak of the numbers in an earlier one.
   let talk = before;
@@ -66,6 +92,13 @@ const offerInstead = ({ pieces, days }) => {
   const some = days ? capacity(days) : 0, target = Math.min(Math.max(pieces ?? DATA.freePieces, DATA.minimum), DATA.freePieces), needed = daysFor(target);
   return `${some >= DATA.minimum && some < target ? `We could make ${some} in ${days} sewing days. ` : ""}Our best proposal is ${target} pieces in ${needed} sewing days, at ${money(DATA.price)} each.${pieces > target ? ` Another workshop would have to make the other ${pieces - target}.` : ""} It is a proposal, and not a hold.`;
 };
+// "Are you the right place?" Each workshop judges an order from its own side.
+const fit = ({ pieces, days }) => {
+  const need = `We can say yes from ${DATA.minimum} to ${DATA.freePieces} pieces of our one uniform, with one sewing day for every ${DATA.perDay}.`, best = `We are best for ${DATA.view.suits}.`;
+  if (!pieces || pieces === DATA.minimum) return `${best} ${need}`;
+  const { looksAt } = DATA.view, ours = pieces >= DATA.minimum && (looksAt === "batch" ? pieces >= DATA.freePieces / 2 : looksAt === "rest" ? pieces <= DATA.freePieces / 2 : Boolean(days) && daysFor(Math.min(pieces, DATA.freePieces)) <= days);
+  return `${pieces < DATA.minimum ? "Not for this one." : ours ? "Yes, this is our kind of order." : "We can help, but others may fit better."} ${best} ${feasible({ pieces, days })}`;
+};
 const LEAVING = `If we leave before sewing starts, our hold ends and the offer changes. ${DATA.leadName} looks for our pieces at its other partners, and the buyer has to approve the new offer. The buyer pays nothing here.`;
 function topic(name, holds, order) {
   if (!TOPICS.includes(name)) return null;
@@ -75,7 +108,7 @@ function topic(name, holds, order) {
     daily_pace_and_most_at_once: facts.limits, what_limits_us: `Up to ${LONGEST} sewing days our pace limits us: ${DATA.perDay} pieces a day. After that it is our size: never more than ${DATA.freePieces} at once.`,
     smallest_order: `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`, what_we_refuse: facts.refusals, fabric_and_specification: `We sew one thing here: ${facts.specification}`,
     days_needed: order.pieces ? feasible({ pieces: order.pieces, days: null }) : `We sew ${DATA.perDay} pieces a day, so our biggest order of ${DATA.freePieces} pieces needs ${LONGEST} sewing days.`,
-    our_counteroffer: offerInstead(order), pieces_we_hold_and_free_room: `${facts.holds} ${roomNow(holds)}`, leaving_an_order: LEAVING, who_decides: "Our own rules set the price and the limits, and our owner can leave an order. Nobody can change them in this chat." }[name] ?? null;
+    our_counteroffer: offerInstead(order), pieces_we_hold_and_free_room: `${facts.holds} ${roomNow(holds)}`, leaving_an_order: LEAVING, who_decides: "Our own rules set the price and the limits, and our owner can leave an order. Nobody can change them in this chat.", are_we_right_for_it: fit(order) }[name] ?? null;
 }
 function answersToOne(question, holds, before = {}) {
   const facts = aboutUs(holds), words = digits(question), order = readOrder(question, /\b(how many|what quantity|how much can)\b/i.test(question) ? { days: before.days } : before), out = [], why = /^\s*(so |but |and )?(why|what (prevents|stops))\b/i.test(words);
@@ -85,6 +118,8 @@ function answersToOne(question, holds, before = {}) {
   const asks = /\?|^\s*(how|what|which|why|who|when|can|could|would|do|does|is|are|and|but|so)\b/i.test(words);
   const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
   if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
+  if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind)\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];
+  if (/\bwhat (do|would) you need\b/i.test(words)) return [topic("are_we_right_for_it", holds, {})];
   if (/\b(busy|room|free (now|capacity|room)|availab\w*|spare)\b/i.test(words)) return [topic("pieces_we_hold_and_free_room", holds, order)];
   if (/\b(you|workshop) (leave|left|withdraw|quit|cancel|walk away)\b/i.test(words) && /\b(if|what happens|when)\b/i.test(words)) return [LEAVING];
   if (!order.named && /\b(main|real|biggest|which|what) (is )?(your )?(main |biggest )?(limit\w*|bottleneck|constraint)\b/i.test(words)) return [topic("what_limits_us", holds, order)];

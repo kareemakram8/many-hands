@@ -98,12 +98,12 @@ export class LeadOrder {
   // ---- one other plan ----
   // The buyer lets us ask the partners about other days or pieces. It is a question and no change:
   // the answers are kept apart from the order, and at most two plans are asked for each order.
-  openOther({ pieces, days }) {
+  openOther({ pieces, days, only = null }) {
     const { job } = this.s;
     if (pieces === job.pieces && days === job.days) return no("That is the order on this page.", "same_order");
     if (!isWhole(pieces, 1, 5000) || !isWhole(days, this.config.reserveDays + 1, 365)) return no(`We need 1 to 5,000 pieces and at least ${this.config.reserveDays + 1} days.`, "bad_plan");
     if ((this.s.otherPlans ?? 0) >= MOST_OTHER_PLANS) return no(`We already asked the partners about ${MOST_OTHER_PLANS} other plans for this order. Choose one, and change the order to it.`, "enough");
-    this.other = { orderRef: this.s.orderRef, job: { pieces, days }, terms: { ...this.askTerms(), pieces, sewingDays: days - this.config.reserveDays }, answers: {} };
+    this.other = { orderRef: this.s.orderRef, job: { pieces, days }, terms: { ...this.askTerms(), pieces, sewingDays: days - this.config.reserveDays }, only, answers: {} };
     return { ok: true, terms: this.other.terms };
   }
   otherAllowed(id, allowed) {

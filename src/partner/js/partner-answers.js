@@ -1,6 +1,7 @@
 // Checks what this workshop's agent says to a visitor of this site. The agent chooses the words.
 // A number that is not in our own rules, or a hold that we do not keep, never reaches the visitor.
-import { answersFor, readOrder } from "./about-us.js";
+import { about, answersFor, forReading, orderRead, readOrder } from "./about-us.js";
+import { understand } from "./understand.js";
 import { DATA } from "./workshop-data.js";
 import { ungrounded } from "./grounded.js";
 import { digits } from "./garments.js";
@@ -50,15 +51,18 @@ export function checkAnswers(engine, facts, { talk, holds }) {
     quote = null;
     const question = String(args[0]);
     talk.question = question; talk.picked = [];
-    const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked), said = numbers(digits(question));
+    // First: what does this visitor mean? A question from another site's agent has its own exact form.
+    if (!engine.top) await engine.loadTop();
+    talk.reading = /uniform_set/.test(question) ? null : await understand(engine.top.llm, engine.callerModel(), question, about(), forReading(talk));
+    const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked, talk.reading), said = numbers(digits(question));
     // A quote for days that the visitor never said is a guess of the model: "half of 300" became 3 days.
     if (quote && !/uniform_set/.test(question) && !said.includes(quote.sewingDays) && quote.sewingDays !== talk.days) quote = null;
     const checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
     // Remember the order that the talk is about, for "And in 12 days?" and "Why not?"
-    const order = readOrder(question, talk);
+    const order = (talk.reading && orderRead(question, talk.reading, talk)) ?? readOrder(question, talk);
     if (quote) Object.assign(talk, { pieces: quote.askedFor ?? order.pieces, days: quote.sewingDays ?? order.days, refused: quote.ok ? null : quote.reason });
     else if (order.named) Object.assign(talk, { pieces: order.pieces, days: order.days, refused: null });
-    talk.question = null;
+    talk.question = null; talk.before = question; talk.reading = null;
     if (checked.replaced) {
       console.info("Answer replaced by our own facts:", checked.why);
       result.text = checked.text;

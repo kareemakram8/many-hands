@@ -3,6 +3,7 @@
 // conversation with all five agents and then three practice orders, and saves what it prints.
 //   node tests/real-ai/run.mjs            conversation, then three practice orders. Not counted
 //   node tests/real-ai/run.mjs --unseen   first the questions that nobody prepared the agents for, then the same
+//   node tests/real-ai/run.mjs --read     only the first step: what the model understands. Short
 //   node tests/real-ai/run.mjs --counted  the ten counted runs, on the final version
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -41,17 +42,19 @@ if (built.status) stop(`The build failed:\n${built.stderr.slice(-800)}`);
 
 const lines = [`Version: ${version}`, `Started: ${new Date().toISOString()}${dry ? " DRY RUN" : ""}`], hide = [env.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID].filter(Boolean);
 const clean = (text) => hide.reduce((now, value) => now.replaceAll(value, "[hidden]"), text);
-const run = (title, ...options) => new Promise((done) => {
+const run = (title, ...options) => start(title, ["tests/real-ai/trials.mjs", kit, modules, "--provider=cloudflare", ...options]);
+const start = (title, words) => new Promise((done) => {
   console.log(`\n===== ${title} =====`); lines.push(`\n===== ${title} =====`);
-  const child = spawn(process.execPath, ["tests/real-ai/trials.mjs", kit, modules, "--provider=cloudflare", ...options, ...(dry ? ["--dry-run"] : [])], { env });
+  const child = spawn(process.execPath, [...words, ...(dry ? ["--dry-run"] : [])], { env });
   for (const from of [child.stdout, child.stderr]) { from.setEncoding("utf8"); from.on("data", (text) => { const words = clean(text); process.stdout.write(words); lines.push(words.replace(/\n$/, "")); }); }
   child.on("close", done);
 });
 let status = 0;
-if (process.argv.includes("--counted")) status = await run("Ten counted runs");
+if (process.argv.includes("--read")) status = await start("What the model understands", ["tests/real-ai/read.mjs"]);
+else if (process.argv.includes("--counted")) status = await run("Ten counted runs");
 else { if (process.argv.includes("--unseen")) status = await run("Questions that nobody prepared the agents for", "--talk=unseen"); if (!status) status = await run("A conversation with all five agents", "--talk"); if (!status) status = await run("Three practice orders", "--pilot", "--runs=3"); else console.log("\nThe conversation stopped early, so the practice orders were not started."); }
 mkdirSync("real-ai-results", { recursive: true });
-const file = resolve("real-ai-results", `SEND-THIS-${process.argv.includes("--counted") ? "counted" : "talk"}.txt`);
+const file = resolve("real-ai-results", `SEND-THIS-${process.argv.includes("--counted") ? "counted" : process.argv.includes("--read") ? "read" : "talk"}.txt`);
 writeFileSync(file, `${lines.join("\n")}\n`);
 console.log(`\nFinished. Attach this file in the chat:\n  ${file}\nIt does not contain your token.`);
 process.exit(status);

@@ -12,7 +12,7 @@ const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can y
 class WorkshopPage {
   constructor() {
     this.store = new HoldStore();
-    this.talk = { question: null, pieces: null, days: null, refused: null };
+    this.talk = { question: null, pieces: null, days: null, refused: null, reading: null, before: "" };
     $("#quote-form").addEventListener("submit", (event) => {
       event.preventDefault();
       this.showAnswer(quote({ garment: GARMENT, specVersion: DATA.specVersion, pieces: Number($("#pieces").value), sewingDays: Number($("#days").value) }));
@@ -30,7 +30,7 @@ class WorkshopPage {
     $("#quote-form").requestSubmit(); // an example answer, so the first look is not an empty box
   }
   // answers comes first: our own sentences for the question that the visitor just asked.
-  getState() { return { ...(this.talk.question ? { answers: answersFor(this.talk.question, this.store.all(), this.talk, this.talk.picked) } : {}), ...facts(), ...aboutUs(this.store.all()) }; }
+  getState() { return { ...(this.talk.question ? { answers: answersFor(this.talk.question, this.store.all(), this.talk, this.talk.picked, this.talk.reading) } : {}), ...facts(), ...aboutUs(this.store.all()) }; }
   // The rules in workshop.js decide. This only shows their answer: all, a part, or no.
   showAnswer(result) {
     const box = $("#answer");

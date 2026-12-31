@@ -47,6 +47,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
     if (partner && retry.has(partner.id)) return "decline";
     if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.other?.terms ?? order.askTerms())) { misread = true; console.info("Not sent: a question about another order.", info.requestText); return "decline"; }
+    if (partner && order.other?.only && !order.other.only.includes(partner.id)) return "decline"; // the buyer named another workshop
     contacted = true;
     if (order.other) { const answer = await consent(info); if (partner && info.kind === "network") order.otherAllowed(partner.id, answer !== "decline"); onChange(); return answer; }
     if (partner) talk?.asks(partner.id, info.requestText);
@@ -64,6 +65,8 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       const before = [...(engine.history ?? [])];
       // "Ask them if they could do it in 11 days": one question about one other plan. The partners get
       // the same exact kind of line as for the order, and the order stays as it is.
+      // First: what does this person mean? The button needs no reading, because it is our own line.
+      if (page && !asked.startsWith(ASK_WORDS)) { if (!engine.top) await engine.loadTop(); await page.understand(engine.top.llm, engine.callerModel(), asked); }
       const plan = page?.otherPlan(asked);
       if (plan) {
         const open = order.openOther(plan), line = open.ok && askLine(open.terms);
@@ -95,7 +98,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         if (!contacted) misread = true;
       }
       order.turnEnded();
-      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(asked), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

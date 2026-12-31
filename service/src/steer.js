@@ -29,6 +29,7 @@ export function steer(request) { const next = choose(request); return { ...next,
 function choose({ messages, tools = [] }) {
   const free = { tools, choice: "auto" };
   if (!tools.length) return free;
+  if (tools.length === 1 && tools[0].function.name === "understood") return { tools, choice: "required" };
   const system = String(messages[0].content), from = messages.findLastIndex((item) => item.role === "user");
   const question = String(messages[from]?.content ?? ""), since = messages.slice(from + 1);
   const used = since.flatMap((item) => item.tool_calls ?? []).map((call) => call.function.name);

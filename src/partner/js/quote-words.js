@@ -9,9 +9,12 @@ export const whyNotMore = (days) => (DATA.perDay * days <= DATA.freePieces ? `We
 // own price, and always inside our own limits. A proposal, so nothing is quoted or held by it.
 export function counteroffer(result, { garment, specVersion, pieces, sewingDays }) {
   if (garment !== "uniform_set" || specVersion !== DATA.specVersion) return {};
-  const target = Math.min(Math.max(pieces, DATA.minimum), DATA.freePieces), days = Math.max(sewingDays, Math.ceil(target / DATA.perDay));
+  // Each workshop has its own way to help. One offers its full batch and needs the time for it. One keeps
+  // the date, and moves it by two days at most. One takes a part that others leave.
+  const most = Math.min(Math.max(pieces, DATA.minimum), DATA.freePieces), soon = Math.min(most, DATA.perDay * (sewingDays + 2));
+  const target = DATA.view.looksAt === "date" && result.ok && soon > result.canMake ? soon : most, days = Math.max(sewingDays, Math.ceil(target / DATA.perDay));
   if (days > 365 || target <= (result.canMake ?? 0) || (result.ok && days === sewingDays)) return {};
-  return { counteroffer: { pieces: target, sewingDays: days, pricePerPiece: DATA.price, words: `With ${days} sewing days we could make ${target} pieces, at the same price.` } };
+  return { counteroffer: { pieces: target, sewingDays: days, pricePerPiece: DATA.price, words: `${{ batch: "We would rather sew one full batch", date: "If the date can move a little", rest: "We are glad to take what the others leave" }[DATA.view.looksAt]}: with ${days} sewing days we could make ${target} pieces, at the same price.` } };
 }
 
 export function explained(result, asked) {
