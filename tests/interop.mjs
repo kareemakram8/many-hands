@@ -17,14 +17,15 @@ for (const from of sites) {
     const seen = await page.evaluate(async ([base, id]) => {
       const get = async (path) => { try { const reply = await fetch(`${base}/${path}`, { cache: "no-store" }); return { status: reply.status, body: await reply.text() }; } catch (error) { return { status: 0, body: String(error) }; } };
       const manifest = await get("agent-manifest.json"), entry = (() => { try { return JSON.parse(manifest.body).networks[0]; } catch { return null; } })();
-      return { manifest, network: entry ? await get(new URL(entry.hocon, `${base}/`).pathname.slice(1)) : null, links: await get("links.json"), mcp: await get("agent-mcp.json"), page: await get("") , id };
+      return { manifest, network: entry ? await get(new URL(entry.hocon, `${base}/`).pathname.slice(1)) : null, links: await get("links.json"), mcp: await get("agent-mcp.json"), control: await fetch(`${base}/agent-manifest.json`, { headers: { "X-Many-Hands": "1" } }).then((reply) => reply.status, () => 0), here: location.origin, id };
     }, [to.origin, to.id]);
     const json = (item) => { try { return JSON.parse(item.body); } catch { return null; } }, manifest = json(seen.manifest), network = seen.network && json(seen.network);
     read[to.id] = { manifest, network };
     check(`${from.name} finds ${to.name}: manifest, front agent and network file`, seen.manifest.status === 200 && manifest?.networks?.[0]?.name === to.id && Boolean(manifest.networks[0].front_man) && seen.network?.status === 200 && network?.tools?.some((tool) => tool.name === manifest.networks[0].front_man), [seen.manifest.status, manifest?.networks, seen.network?.status]);
     check(`${from.name} may read ${to.name}'s links.json and MCP file`, seen.links.status === 200 && json(seen.links) && seen.mcp.status === 200 && json(seen.mcp), [seen.links.status, seen.mcp.status]);
-    // The control: a file without permission must not be readable, or this test would prove nothing.
-    check(`the browser still refuses ${to.name}'s ordinary page to ${from.name}`, seen.page.status === 0, seen.page.status);
+    // The control: a request that needs more permission than "read a public file" must be refused, or
+    // this test would not prove that the browser applies its cross-origin rules here.
+    check(`the browser applies its cross-origin rules between ${from.name} and ${to.name}`, seen.here === from.origin && seen.here !== to.origin && seen.control === 0, [seen.here, seen.control]);
   }
   check(`${from.name}: no page error`, !errors.length, errors); await page.context().close();
 }

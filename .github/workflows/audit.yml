@@ -62,11 +62,11 @@ jobs:
       - name: The whole story on the live sites
         if: env.LIVE && env.LIVE != 'none'
         shell: bash
-        run: cd tree-$LIVE; node tests/story.mjs ../kit ../node_modules shots --published 2>&1 | tee ../report/story.txt; exit ${PIPESTATUS[0]}
+        run: cd tree-$LIVE; node tests/story.mjs $GITHUB_WORKSPACE/kit $GITHUB_WORKSPACE/node_modules shots --published 2>&1 | tee ../report/story.txt; exit ${PIPESTATUS[0]}
       - name: A dishonest partner on the live sites
         if: always() && env.LIVE && env.LIVE != 'none'
         shell: bash
-        run: cd tree-$LIVE; node tests/hostile-partner.mjs ../kit ../node_modules --published 2>&1 | tee ../report/hostile.txt; exit ${PIPESTATUS[0]}
+        run: cd tree-$LIVE; node tests/hostile-partner.mjs $GITHUB_WORKSPACE/kit $GITHUB_WORKSPACE/node_modules --published 2>&1 | tee ../report/hostile.txt; exit ${PIPESTATUS[0]}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: live-report, path: report/ }
