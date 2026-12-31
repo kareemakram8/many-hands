@@ -1,7 +1,7 @@
 import { LeadOrder } from "./js/lead-order.js";
 import { CONFIG, LEAD, PARTNERS } from "./js/partners.js";
 import { quote } from "./js/workshop.js";
-import { money } from "./js/garments.js";
+import { digits, money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { journey, changes, eventName } from "./js/journey.js";
@@ -95,7 +95,7 @@ class LeadPage {
   }
   forAgents() {
     const view = this.getState(), all = this.explanations(), fits = this.question ? fitting(resolve(this.question, view, this.last), all) : [], trial = this.question ? this.trialOf(this.question) : null;
-    return { ...(trial ? { whatIf: trial.words } : {}), answers: (fits.length ? fits : all.slice(0, 4)).map((item) => item.text), otherTopics: all.filter((item) => !fits.includes(item)).map((item) => item.topic).join("; "),
+    return { ...(trial ? { whatIf: trial.words } : {}), answers: (fits.length ? fits : all.filter((item) => ["is anything in the way", "what to do next"].includes(item.topic))).map((item) => item.text), otherTopics: all.filter((item) => !fits.includes(item)).map((item) => item.topic).join("; "),
       check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words };
   }
   turnStarts(question) { this.question = question; this.tried = null; this.proposal = null; this.happened = ""; }
@@ -148,8 +148,15 @@ class LeadPage {
   checkApproval(args) { return this.order.checkApproval(args.offerVersion); }
   // ---- a change proposed in the chat: checked first, shown second, written last ----
   // The rules in lead-order.js judge the new numbers on an order that is never saved.
-  // A number that the buyer did not give stays as it is.
-  checkChange({ pieces = this.order.s.job.pieces, days = this.order.s.job.days } = {}) {
+  // A number that the buyer did not give stays as it is. A small model sometimes writes another
+  // number than the buyer said, so each one must be in the buyer's words, or the old one plus or minus it.
+  wanted({ pieces, days } = {}) {
+    const { job } = this.order.s, said = (digits(this.question ?? "").match(/\d+/g) ?? []).map(Number);
+    const meant = (value, now) => (value === undefined ? now : !said.length || value === now || said.some((number) => value === number || value === now + number || value === now - number) ? value : now);
+    return { pieces: meant(pieces, job.pieces), days: meant(days, job.days) };
+  }
+  checkChange(args) {
+    const { pieces, days } = this.wanted(args);
     const { job, orderRef, approved } = this.order.s;
     const trial = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, storage: { getItem: () => null, setItem: () => {} } });
     const result = trial.startOrder({ pieces, days });
@@ -160,7 +167,8 @@ class LeadPage {
     return { ok: true, before: { pieces: job.pieces, days: job.days }, after: { pieces, days }, quotes: partners.filter((partner) => partner.answer === "offered").length, approved: approved !== null, holds: partners.filter((partner) => ["held", "different", "unknown"].includes(partner.hold?.status)).map((partner) => partner.name) };
   }
   // Runs only after the visitor confirms, and only for the change and the order they saw.
-  changeFromChat({ pieces = this.order.s.job.pieces, days = this.order.s.job.days } = {}) {
+  changeFromChat(args) {
+    const { pieces, days } = this.wanted(args);
     const seen = this.proposal;
     this.proposal = null;
     if (!seen || seen.pieces !== pieces || seen.days !== days || seen.orderRef !== this.order.s.orderRef) return { ok: false, code: "not_confirmed", reason: "The order changed before you confirmed, so nothing was changed. Look at the page first." };

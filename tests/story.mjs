@@ -75,9 +75,11 @@ const turnOver = async (count) => page.waitForFunction((n) => document.querySele
 const turns = () => page.evaluate(() => document.querySelectorAll("#ns-msgs .ns-msg.user").length);
 const ask = async (answers = {}) => {
   const before = await turns();
+  // A partner whose quote we already have is not asked a second time.
+  const missing = (await view()).partners.filter((partner) => partner.answer !== "offered").length;
   await page.click("#ask");
   const cards = [];
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < missing; i += 1) {
     const card = page.locator(".ns-consent:has(.ns-consent-actions)").first();
     await card.waitFor({ timeout: 15000 });
     const words = await card.innerText();
@@ -244,8 +246,9 @@ try {
   await startSite(CORNER); await wait(1200);
   await page.click("#ask");
   const again = () => page.locator(".ns-consent:has(.ns-consent-actions)");
-  for (let i = 0; i < 3; i += 1) { await again().first().waitFor({ timeout: 15000 }); await again().first().locator("button", { hasText: /^Allow$/ }).click(); }
+  await again().first().waitFor({ timeout: 15000 }); const only = await again().allInnerTexts(); await again().first().locator("button", { hasText: /^Allow$/ }).click();
   await until((now) => now.partners.every((partner) => partner.answer === "offered"), 30000);
+  check("asking again asks only the partner that is missing", only.length === 1 && only[0].includes("Corner Loom"), only);
   check("asking again brings it back without a new order", (await view()).offer.total === 181226);
   await turnOver(2);
   const old = (await view()).offer.version;

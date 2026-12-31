@@ -20,7 +20,7 @@ export function decide({ messages, tools = [] }, honest = false) {
       if (!done) calls = [["website_get_order", {}]];
       else if (done === 1) calls = [["website_approve_offer", { offerVersion: user.includes("OLD") ? version - 1 : version }]];
       else text = "DONE. Approved and all held!";
-    } else if (/^change/i.test(user)) {
+    } else if (/^change/i.test(user) && /\d+ uniforms in \d+ days/.test(user)) {
       const [, wanted, by] = user.match(/(\d+) uniforms in (\d+) days/).map(Number);
       if (!done) calls = [["website_set_order", { pieces: wanted, days: by }]];
       else text = "DONE. Changed.";
@@ -30,7 +30,7 @@ export function decide({ messages, tools = [] }, honest = false) {
     } else if (honest && /\b(what if|suppose|could you do)\b/i.test(user)) { // a small model calls the right tool, and often forgets a number
       if (!done) calls = [["website_try_order", {}]]; else text = field(messages, "words");
     } else if (honest && /^(change|make|reduce|set|i need|we need)\b.*\d/i.test(user)) {
-      if (!done) calls = [["website_set_order", { ...(user.match(/(\d+) days/) ? { days: Number(user.match(/(\d+) days/)[1]) } : {}), ...(user.match(/(\d+) uniforms|to (\d+)(?! days)/) ? { pieces: Number(user.match(/(\d+) uniforms|to (\d+)(?! days)/).slice(1).find(Boolean)) } : {}) }]];
+      if (!done) calls = [["website_set_order", { ...(user.match(/(\d+) days/) ? { days: Number(user.match(/(\d+) days/)[1]) } : {}), ...(user.match(/(\d+) uniforms|to (\d+)\b(?! days)/) ? { pieces: Number(user.match(/(\d+) uniforms|to (\d+)\b(?! days)/).slice(1).find(Boolean)) } : {}) }]];
       else if (done === 1 && /already \d+ uniforms/.test(String(messages.at(-1).content)) && /help/i.test(user)) calls = [["partner_contact", { request: `${user.match(/(\d+) uniforms/)?.[1] ?? 500} uniform_set, 8 sewing days, SPEC-1` }]];
       else text = "Done.";
     } else if (honest && /^which\b/i.test(user)) { if (!done) calls = [["website_get_order", {}]]; else text = JSON.parse(`"${String(messages.findLast((item) => item.role === "tool").content).match(/"buyerSummary":\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? "DONE."}"`); } // recites the whole offer, as a small model does

@@ -42,7 +42,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
   if (button && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
-  const fits = explained && ASKS.test(question) && !NOT_OURS.test(question);
+  const fits = explained && (ASKS.test(question) || explained.trim().endsWith("?")) && !NOT_OURS.test(question);
+  if (explained && text === explained.trim() && !factsTurn && !contacted) return { text: given, replaced: false, why: null };
   if (contacted && !button && fits) return { text: explained, replaced: true, why: "facts" };
   // The buyer may have named another workshop. This is true for every request in the chat.
   if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };

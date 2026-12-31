@@ -20,7 +20,8 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : quote && !quote.ok && !NOT.test(text) ? "a yes to an order that our rules refuse"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
   if (!why) return { text, replaced: false, why };
-  if (answers && !quote) return { text: own, replaced: true, why };
+  // A quote for numbers that the visitor never said is no answer to this question.
+  if (answers && !(quote && numbers(question).includes(quote.askedFor))) return { text: own, replaced: true, why };
   // Say something useful instead: the part of our facts that the question is about.
   const about = /\bhold|held|reserv|withdr/i.test(question) ? facts.holds : /\bwho|story|about you|family|team\b/i.test(question) ? `${facts.aboutUs} ${facts.howWeWork}` : quote ? quote.reply : /\bprice|cost|much\b.*\b(is|for)|EGP/i.test(question) ? facts.price : facts.limits;
   return { text: about, replaced: true, why };

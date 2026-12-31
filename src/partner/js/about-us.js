@@ -21,6 +21,7 @@ export function readOrder(question, before = {}) {
 export function feasible({ pieces, days }) {
   if (!pieces && days) return `In ${days} sewing days we can make ${capacity(days)} pieces: ${DATA.perDay} a day${capacity(days) === DATA.freePieces && DATA.perDay * days > DATA.freePieces ? `, and never more than ${DATA.freePieces} at once` : ""}.${capacity(days) < DATA.minimum ? ` That is below our smallest order of ${DATA.minimum}, so we would say no.` : ""}`;
   if (pieces < DATA.minimum) return `No. Our smallest order is ${DATA.minimum} pieces, and this one has ${pieces}.`;
+  if (pieces > DATA.freePieces && days && capacity(days) < DATA.freePieces) return capacity(days) < DATA.minimum ? `No. In ${days} sewing days we could make only ${capacity(days)}, and our smallest order is ${DATA.minimum}.` : `Not all of them. In ${days} sewing days we can make ${capacity(days)} of the ${pieces}, and we never take more than ${DATA.freePieces} at once.`;
   if (pieces > DATA.freePieces) return `Not all of them. We never take more than ${DATA.freePieces} pieces at once, and that needs ${LONGEST} sewing days. Another workshop would have to make the other ${pieces - DATA.freePieces}.`;
   const needed = daysFor(pieces);
   if (!days) return `Yes, if you give us ${needed} sewing days: we sew ${DATA.perDay} pieces a day. In 8 sewing days we can make ${capacity(8)}.`;

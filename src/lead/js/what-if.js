@@ -63,9 +63,10 @@ export function whatIf(view, setup, changes) {
     if (help) words.push(help.words);
     else if (!asked) words.push("Our partners have not given a quote yet, so this counts only our own work.");
   }
+  const freed = view.partners.filter((partner) => without.includes(partner.id) && partner.share).reduce((sum, partner) => sum + partner.share, 0), other = pieces !== job.pieces || days !== job.days;
+  if (freed && !other) words.push(possible ? `The others would take over its ${freed} pieces, and you would have to approve the new offer.`.replace("its", without.length > 1 ? "their" : "its") : `The others could not take over all of ${without.length > 1 ? "their" : "its"} ${freed} pieces.`);
   if (tooSmall.length) words.push(`${list(tooSmall)} would refuse: ${tooSmall.length > 1 ? "what they could make is below their smallest order" : "what it could make is below its smallest order"}.`);
   if (unknown.length && asked) words.push(`We have no quote from ${list(unknown)}, so ${unknown.length > 1 ? "they are" : "it is"} not counted.`);
-  const other = pieces !== job.pieces || days !== job.days;
   if (other && asked) words.push("It uses the limits that our partners gave. They must answer again before it is an offer.");
   words.push(LABEL);
   return { hypothetical: true, scenario, order: { pieces, days }, without, possible, couldMake: made, missing: trial.offer.missing, shares, total: possible ? trial.offer.total : null, difference: possible && !offer.missing ? trial.offer.total - offer.total : null, help, estimate: other, words: words.join(" "), label: LABEL };

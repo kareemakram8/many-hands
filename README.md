@@ -35,7 +35,7 @@ To click through the demo by hand with a scripted AI: `node build.mjs KIT`, then
 Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4.177.0, Google Chrome for Testing 159.0.8154.112 and agentic-web commit `b747a43`, on Linux.
 
     node build.mjs KIT
-    KIT=KIT node --test tests/four-sites.test.mjs tests/unit.test.mjs tests/lifecycle.test.mjs tests/monitor.test.mjs tests/next-step.test.mjs tests/agents.test.mjs
+    KIT=KIT node --test tests/*.test.mjs
     node tests/story.mjs KIT MODULES screenshots --slow
     node tests/multi-partner.mjs KIT MODULES
     node tests/key-isolation.mjs KIT MODULES
@@ -43,6 +43,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/hostile-partner.mjs KIT MODULES
     node tests/lazy-model.mjs KIT MODULES
     node tests/experience.mjs KIT MODULES
+    node tests/conversation.mjs KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
     node tests/browser.mjs KIT MODULES --slow
@@ -52,6 +53,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `story` | The full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits |
 | `browser` | Wrong, late and repeated messages on one partner link. It uses the two-site build |
 | `hostile-partner` | A partner that sends orders, false quotes and code, with an AI model that obeys it |
+| `conversation` | Five agents, one order: follow-ups, what-ifs, changes, a partial answer, asking again, a partner that leaves, and each partner's own agent |
 | `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
 | `webdriver-steps` | The seven main steps in an installed Safari, Firefox or WebKitGTK |
 | `lazy-model` | An AI model that does not do its work, as a real one did once in ten runs |
@@ -84,8 +86,19 @@ They use the open model GLM-4.7-Flash on Cloudflare's free plan. The plan has a 
     node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare --pilot
     node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare
     node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare --questions
+    node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare --talk
 
-Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go through the same code as in the judges' service. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a token. `--provider=anthropic` uses Claude Sonnet 5.6 instead. It costs money, and needs `--max-usd`.
+Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go through the same code as in the judges' service. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. `--talk` is a whole conversation with all five agents, judged by the rules in `tests/real-ai/talk-cases.mjs`. It also says how often an agent's own words were good enough, and how often our code answered. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a token. `--provider=anthropic` uses Claude Sonnet 5.6 instead. It costs money, and needs `--max-usd`.
+
+## Five agents, and who decides what
+
+| Agent | Where | What it does | What it cannot do |
+| --- | --- | --- | --- |
+| `order_desk` | Three Needles | Understands the buyer, explains the order, works out what-ifs, prepares changes | Set a price, split the order, hold pieces, or change anything without the buyer's yes |
+| `partner_contact` | Three Needles | Asks the three partners' agents, after a permission for each, and only those that are missing | Contact anybody else, or read the buyer's chat to a partner |
+| Three workshop agents | Each partner's own site | Quote and explain from their own rules, refuse, say what they hold | Change a price, hold, withdraw, or speak for another workshop |
+
+One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this order?" goes through all five. Each partner's answer is counted only if its own code gave the quote, and its words are shown only if they agree with that quote. A what-if runs the real rules on an order that is never saved (`src/lead/js/what-if.js`), so its numbers are the ones that the real offer would have.
 
 ## Where things are
 

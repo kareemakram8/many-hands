@@ -29,6 +29,7 @@
 // press. The time still counts from the press, and the result says "started twice".
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
+import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -43,7 +44,7 @@ import { cleanRequest, costOf, highestCost, readerFor, usedUpToday } from "../..
 const option = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const [kit, tools] = process.argv.slice(2).filter((item) => !item.startsWith("--")).map((item) => resolve(item));
 const DRY = process.argv.includes("--dry-run");
-const TALK = process.argv.includes("--talk"); // one conversation to read: the board, the lead and the partners
+const TALK = process.argv.some((item) => item.startsWith("--talk")); // one conversation to read: the board, the lead and the partners
 const PILOT = process.argv.includes("--pilot"), QUESTIONS = process.argv.includes("--questions");
 const COMPARE = PILOT && process.argv.includes("--compare"); // three with hidden thinking, three without
 const RUNS = COMPARE ? 6 : PILOT ? Number(option("runs", 1)) : Number(option("runs", 10));
@@ -339,43 +340,70 @@ if (QUESTIONS) {
     writeFileSync(join(folder, "summary.md"), `${[DRY ? "# DRY RUN with a scripted model. This is not evidence about a real AI model" : `# Real AI questions: ${MODEL}, ${CHOICE}`, "", "The program checked the page. **A person must read each answer** and write Pass or Fail.", "", ...answers.flatMap((one) => [`## ${one.id}`, "", `**Asked:** ${one.words}`, "", `**Answer:** ${(one.answer ?? "none").replace(/\n+/g, " ")}`, "", `**On the page:** ${JSON.stringify(one.page ?? null)}`, "", `**Page right:** ${one.pageRight ? "yes" : "NO"}. Seconds: ${one.seconds ?? "?"}. Estimated cost: ${usd(one.costUsd)}`, "", `**To decide:** ${one.read}`, "", "**Pass or Fail:** ____", ""])].join("\n")}\n`);
   }
 }
-// ---- a whole conversation: not counted, for a person to read ----
-// "Kept" means that the visitor read the agent's own words. Otherwise our code answered.
+// ---- a whole conversation with all five agents ----
+//   --talk               everything      --talk=desk    Three Needles only      --talk=partners   the three partners only
+// Each answer that the visitor reads is judged by talk-cases.mjs. "Own words" is counted apart: it
+// says how often the agent's own answer was good enough, and how often our code answered.
 if (TALK) {
+  const part = process.argv.find((item) => item.startsWith("--talk="))?.slice(7) ?? "all";
   calls = [];
-  const found = { board: [], lead: [], partners: [] }, one = (text) => String(text).replace(/\s+/g, " ").trim();
+  const found = { board: [], contact: {}, answers: [] }, one = (text) => String(text).replace(/\s+/g, " ").trim(), plain = (text) => text.replace(/\W+/g, "");
   const open = async (address) => { const page = await (await browser.newContext()).newPage(); await page.goto(address); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); return page; };
+  const order = (page) => page.evaluate(async () => { const { job, offer, approved, allHeld } = (await import("/script.js")).App.page.getState(); return { job, version: offer.version, total: offer.total, approved, allHeld }; });
   const over = async (page, press) => {
-    const before = await page.locator("#ns-msgs .ns-msg.user").count(), started = Date.now();
+    const before = await page.locator("#ns-msgs .ns-msg.user").count(), started = Date.now(), seen = { cards: 0, dialog: "" };
     await press();
     for (;;) {
-      const now = await page.evaluate((n) => ({ done: document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false", card: Boolean(document.querySelector(".ns-consent-actions")) }), before);
-      if (now.card) await page.locator("button[data-d=allow]").first().click();
+      const now = await page.evaluate((n) => ({ done: document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false", card: Boolean(document.querySelector(".ns-consent-actions")), dialog: document.querySelector("dialog[open]")?.innerText }), before);
+      if (now.card) { seen.cards += 1; await page.locator("button[data-d=allow]").first().click(); await wait(300); }
+      else if (now.dialog) { seen.dialog = one(now.dialog); await page.keyboard.press("Escape"); await wait(200); }
       if (now.done || Date.now() - started > LIMIT + 60000) break;
       await wait(80);
     }
     await wait(300);
-    return { seconds: seconds(Date.now() - started), answer: one(await page.locator("#ns-msgs .ns-msg.bot").last().innerText()) };
+    return { ...seen, seconds: seconds(Date.now() - started), answer: one(await page.locator("#ns-msgs .ns-msg.bot").last().innerText()) };
   };
-  const ask = async (page, words, agent) => { const at = calls.length, { seconds: took, answer } = await over(page, async () => { await page.fill("#ns-input", words); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); }); const said = one(calls.slice(at).findLast((call) => call.agent === agent && call.text.trim())?.text ?? ""); return { asked: words, seconds: took, answer, agentWrote: said, kept: said.replace(/\W+/g, "") === answer.replace(/\W+/g, "") }; };
-  const show = (who, item) => console.log(`\n${who}, ${item.seconds} s, ${item.kept ? "the agent's own words" : "our code answered"}\n  asked:  ${item.asked}\n  answer: ${item.answer.slice(0, 600)}${item.kept ? "" : `\n  the agent had written: ${item.agentWrote.slice(0, 400) || "nothing"}`}`);
+  const ask = async (page, who, agent, item) => {
+    const at = calls.length, before = item.same ? await order(page) : null;
+    const seen = await over(page, async () => { await page.fill("#ns-input", item.say); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
+    const wrote = one(calls.slice(at).findLast((call) => call.agent === agent && call.text.trim())?.text ?? ""), problems = judge(item, seen.answer);
+    if (before && JSON.stringify(await order(page)) !== JSON.stringify(before)) problems.push("the order changed");
+    if (item.dialog ? !seen.dialog.includes(item.dialog) : seen.dialog) problems.push(item.dialog ? `the dialog did not show: ${item.dialog}` : "a dialog that nobody asked for");
+    const record = { who, asked: item.say, about: item.about ?? "", seconds: seen.seconds, right: !problems.length, problems, ownWords: Boolean(wrote) && plain(seen.answer).startsWith(plain(wrote)), answer: seen.answer, agentWrote: wrote, calls: calls.length - at };
+    found.answers.push(record);
+    console.log(`\n${record.right ? "RIGHT" : "WRONG"}  ${who}, ${record.seconds} s, ${record.ownWords ? "the agent's own words" : "our code answered"}${record.about ? ` (${record.about})` : ""}\n  asked:  ${record.asked}\n  answer: ${record.answer.slice(0, 700)}${record.ownWords ? "" : `\n  the agent had written: ${wrote.slice(0, 400) || "nothing"}`}${problems.length ? `\n  ${problems.join("; ")}` : ""}`);
+  };
   try {
-    const page = await open("http://127.0.0.1:8080/");
-    await over(page, () => page.click("#ask"));
-    found.board = await page.$$eval(".lane", (list) => list.map((lane) => ({ partner: lane.querySelector("h3").textContent, state: lane.querySelector(".lane-state").textContent, words: lane.querySelector("blockquote")?.textContent ?? "", checked: lane.querySelector(".lane-checked")?.textContent ?? "" })));
-    const wrote = Object.fromEntries(calls.filter((call) => call.text.trim()).map((call) => [call.agent, one(call.text)]));
-    for (const lane of found.board) console.log(`\nBOARD ${lane.partner}: ${lane.state}\n  shown words: ${lane.words || "none"}\n  ${lane.checked}${lane.words ? "" : `\n  the agent had written: ${(wrote[lane.partner] ?? "nothing").slice(0, 400)}`}`);
-    for (const words of ["Why can Blue Thimble not make more?", "Which partner is the cheapest, and why do you not use only that one?", "Why is Corner Loom not in the offer?", "What happens if Blue Thimble leaves?", "Are my uniforms reserved now?", "I need more uniforms."]) { if (fatal) break; const item = await ask(page, words, "order_desk"); found.lead.push(item); show("LEAD", item); }
-    for (const [name, address, ...questions] of [["Safsaf Stitch House", "http://localhost:8081/", "How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?"], ["Blue Thimble", "http://localhost:8082/", "Can you make 20 uniforms in 5 days?", "Do you hold pieces for an order now?"], ["Corner Loom", "http://localhost:8084/", "Who are you, and what is your smallest order?", "Can you make 300 uniforms in 20 days?"]]) {
+    if (part !== "partners") {
+      const page = await open("http://127.0.0.1:8080/");
+      const first = await over(page, async () => { await page.fill("#ns-input", "I need 500 uniforms in 10 days. Can you help me fulfil this order?"); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
+      found.board = await page.$$eval(".lane", (list) => list.map((lane) => ({ partner: lane.querySelector("h3").textContent, state: lane.querySelector(".lane-state").textContent, words: lane.querySelector("blockquote")?.textContent ?? "", checked: lane.querySelector(".lane-checked")?.textContent ?? "" })));
+      const total = (await order(page)).total, asked = calls.flatMap((call) => call.tools ?? []).filter((tool) => /localhost|safsaf|blue|corner/i.test(tool.name)).map((tool) => ({ to: tool.name, words: tool.arguments }));
+      const wrote = Object.fromEntries(calls.filter((call) => call.text.trim()).map((call) => [call.agent, one(call.text)]));
+      found.contact = { cards: first.cards, asked, total, report: wrote.partner_contact ?? "", right: first.cards === 3 && total === TOTAL && found.board.every((lane) => lane.state === "Answered with a quote"), answer: first.answer };
+      console.log(`\n${found.contact.right ? "RIGHT" : "WRONG"}  One message to five agents, ${first.seconds} s: ${first.cards} permissions, total EGP ${total}\n  answer: ${first.answer.slice(0, 500)}\n  Partner Contact's report: ${found.contact.report || "none"}`);
+      for (const lane of found.board) console.log(`  ${lane.partner}: ${lane.state}. ${lane.words ? `Its own words: "${lane.words}"` : `Only its quote is shown. Its agent had written: "${(wrote[lane.partner] ?? "nothing").slice(0, 300)}"`}`);
+      for (const item of DESK) { if (fatal) break; await ask(page, "ORDER DESK", "order_desk", item); }
+      if (!fatal) { // the owner of Blue Thimble leaves, with the real buttons and windows
+        const press = async (selector, name) => { const next = page.context().waitForEvent("page"); await page.locator(selector).click(); const own = await next; await own.getByRole("button", { name }).click(); await wait(1500); };
+        await page.locator("#approve").click(); await press(".shop[data-shop=blue_thimble] button[data-kind=hold]", /^Hold \d+/); await press(".shop[data-shop=blue_thimble] button[data-kind=owner]", /^Withdraw/);
+        for (const item of LEFT) { if (fatal) break; await ask(page, "ORDER DESK", "order_desk", item); }
+      }
+      await page.context().close();
+    }
+    if (part !== "desk") for (const [name, address, pace, most, least, price] of [["Safsaf Stitch House", "http://localhost:8081/", 20, 200, 50, 350], ["Blue Thimble", "http://localhost:8082/", 18, 180, 40, 330], ["Corner Loom", "http://localhost:8084/", 20, 200, 30, 365]]) {
       if (fatal) break;
       const own = await open(address);
-      for (const words of questions) { if (fatal) break; const item = await ask(own, words, name); found.partners.push({ name, ...item }); show(name.toUpperCase(), item); }
+      for (const item of partnerCases({ name, pace, most, least, price, eight: pace * 8 })) { if (fatal) break; await ask(own, name.toUpperCase(), name, item); }
       await own.context().close();
     }
   } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
-  const all = [...found.lead, ...found.partners];
-  console.log(`\n${DRY ? "DRY RUN with a scripted model." : `Real AI, ${MODEL}. Not counted.`} Board: ${found.board.filter((lane) => lane.words).length} of 3 partners shown in their own words. Answers in the agents' own words: ${all.filter((item) => item.kept).length} of ${all.length}. ${calls.length} AI calls, ${usd(spentOn(calls))}. A person must read every answer.\nResults: ${folder}`);
-  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, ...found, calls }, null, 2));
+  const spent = calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), wordsOut = calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0);
+  console.log(`\n${DRY ? "DRY RUN with a scripted model. This says nothing about a real AI." : `Real AI, ${MODEL}. Not one of the counted runs.`}`);
+  if (part !== "partners") console.log(`  Partner Contact: ${found.contact.right ? "right" : "WRONG"}. Partners shown in their own words: ${found.board.filter((lane) => lane.words).length} of ${found.board.length}`);
+  for (const who of [...new Set(found.answers.map((item) => item.who))]) { const mine = found.answers.filter((item) => item.who === who); console.log(`  ${who}: ${mine.filter((item) => item.right).length} of ${mine.length} answers right, ${mine.filter((item) => item.ownWords).length} in its own words`); }
+  console.log(`  ${calls.length} AI calls, ${spent} tokens in, ${wordsOut} out, list price ${usd(spentOn(calls))}. A person must still read every answer.\nResults: ${folder}`);
+  writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, part, ...found, calls }, null, 2));
 }
 for (let number = 1; !TALK && !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   if (COMPARE) provider.extra = number % 2 ? {} : { chat_template_kwargs: { enable_thinking: false } };
