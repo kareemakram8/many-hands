@@ -6,8 +6,13 @@ const field = (messages, name) => JSON.parse(String(messages.findLast((item) => 
 const systemOf = (messages) => messages.filter((item) => item.role === "system").map((item) => item.content).join(" ");
 // What the scripted model does with one request: tool calls, or words.
 // honest: the partners' agents say what their own rules answered, as a good model would.
+export const READINGS = {};
 export function decide({ messages, tools = [] }, honest = false) {
   const system = systemOf(messages);
+  if (system.startsWith("You read messages for")) { // the first step. readings: what a good model understands, by message
+    const said = String(messages.at(-1).content).match(/The message: "([^]*)"$/)?.[1] ?? "";
+    return { calls: [["understood", { wants: "answer", topics: [], plans: [], ...READINGS[said] }]], text: "" };
+  }
   const user = String([...messages].reverse().find((item) => item.role === "user")?.content ?? "");
   const names = tools.map((item) => item.function.name);
   const [pieces, days] = [Number(user.match(/(\d+) (?:uniform|pieces)/)?.[1] ?? (user.includes("then tell me") ? 500 : 300)), Number(user.match(/(\d+) (?:sewing|days)/)?.[1] ?? 8)];
