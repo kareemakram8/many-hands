@@ -32,7 +32,8 @@ export function run(view, { lead, partners, config, ownQuote, limits }, { pieces
     const offer = estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
     if (!offer) { unknown.push(partner.name); continue; }
     if (offer.canMake < offer.minimumPieces) { tooSmall.push(partner.name); if (without.includes(partner.id)) leaving.push(partner.id); continue; }
-    if (without.includes(partner.id) && !partner.share) continue;
+    // Another order has no standing offer that the others would keep. So we look for its best split.
+    if (without.includes(partner.id) && (!partner.share || pieces !== view.job.pieces || days !== view.job.days)) continue;
     trial.acceptQuote({ origin, name: "get_quote", args: terms, status: "succeeded", ticket: trial.ticket(), result: { ok: true, workshop: partner.id, ...terms, askedFor: terms.pieces, ...offer } });
     if (without.includes(partner.id)) leaving.push(partner.id);
   }

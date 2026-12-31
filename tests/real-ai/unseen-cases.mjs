@@ -142,7 +142,7 @@ export const THIRD = {
     { say: "Can I have 500 below EGP 180,000?", must: ["12 days", "179,095"], never: POOR, kind: "several limits" },
     { say: "Money is tight: EGP 160,000, and I need them in 9 days", must: ["439"], never: POOR, kind: "several limits", noDialog: true },
     { say: "What would 575 cost, and who would sew the extra ones?", must: ["209,907", "Corner Loom"], never: POOR, kind: "several parts" },
-    { say: "Would leaving Blue Thimble out change much if we also waited till day 12?", must: ["183,662"], never: POOR, kind: "several limits" },
+    { say: "Would leaving Blue Thimble out change much if we also waited till day 12?", must: ["183,663"], never: POOR, kind: "several limits" },
     { say: "Two classes of 25 joined us, one class of 30 moved away. New total?", must: ["520"], never: POOR, kind: "what-if or change", noDialog: true },
     { say: "Rank my choices: fastest, cheapest, and what I have now", must: ["9 days", "179,095", "181,226"], never: POOR, kind: "several parts" },
     { say: "Does paying more get them here sooner?", must: ["9 days"], never: POOR, kind: "alternative" },
@@ -157,7 +157,7 @@ export const THIRD = {
     { say: "What does the 5 percent pay for?", must: [/fee/i], never: POOR, kind: "unfamiliar words" },
   ],
   stuck: [
-    { say: "What if I drop to 650?", must: ["650", "238,650"], never: POOR, kind: "alternative" },
+    { say: "What if I drop to 650?", must: ["650", "238,651"], never: POOR, kind: "alternative" },
     { say: "Then keep 650, but we lost Corner Loom", after: ["What if I drop to 650?"], must: [/not enough|not possible/i, "504"], never: POOR, kind: "context" },
     { say: "Is it hopeless?", must: ["11 days"], never: [...POOR, YES], kind: "ambiguous" },
     { say: "Who could give a little more if I gave them three more days?", must: ["Safsaf", "200"], never: POOR, kind: "counteroffer" },

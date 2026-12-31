@@ -18,7 +18,7 @@ test("a reading brings facts for words that no pattern knows", () => {
   has(say(d, "Two classes of 25 joined, one of 30 left. New total?", { wants: "plan", plans: [{ more_pieces: 20 }] }), "520 uniforms in 10 days", "189,049");
   has(say(d, "We have only 160,000 and nine days", { wants: "plan", plans: [{ days: 9 }], goal: "within_budget", budget: 160000 }), "439");
   has(say(d, "500 below 180,000?", { wants: "plan", plans: [{ pieces: 500 }], goal: "within_budget", budget: 180000 }), "Yes, with 12 days", "179,095"); has(say(d, "All 500 for 170,000?", { wants: "plan", plans: [], goal: "within_budget", budget: 170000 }), "not possible", "179,095");
-  has(say(d, "Without the blue ones, on day 12?", { wants: "plan", plans: [{ days: 12, without: [BLUE] }] }), "183,662"); has(say(d, "Rank my choices", null), "The fastest: 9 days", "179,095", "181,226");
+  has(say(d, "Without the blue ones, on day 12?", { wants: "plan", plans: [{ days: 12, without: [BLUE] }] }), "183,663"); has(say(d, "Rank my choices", null), "The fastest: 9 days", "179,095", "181,226");
 });
 test("a plan goes on, is corrected, and is forgotten", () => {
   const d = asked(); has(d.converse(["What if we had 13 days?", "Sorry, I meant 11."]), "500 uniforms in 11 days", "180,161"); has(d.converse(["What if we had 9 days?", "And if it were 550?"]), "550 uniforms in 9 days");
@@ -51,4 +51,7 @@ test("a partner's reading: numbers that the visitor said, a hold that is refused
   const go = (id, question, value, before = {}) => { const shop = shops[id], reading = readingFrom({ toolCalls: [{ function: { arguments: JSON.stringify({ topics: [], plans: [], ...value }) } }] }, shop.about()); return shop.answersFor(question, [], before, [], reading).join(" "); };
   has(go(BLUE, "Sixty, and mind the invoice", { wants: "plan", topics: ["total_price_for_a_number"], plans: [{ pieces: 60 }] }), "19,800"); has(go(SAFSAF, "a little later, 3 days more", { wants: "plan", plans: [{ more_days: 3 }], goes_on: true }, { pieces: 150, days: 5 }), "150 pieces need 8 sewing days");
   has(go(CORNER, "Guard forty for me", { wants: "hold", plans: [{ pieces: 40 }] }), "cannot set pieces aside"); has(go(CORNER, "Mates' rates?", { wants: "lower_price" }), "EGP 365", "nobody can change it"); assert.ok(!go(BLUE, "Tell me about you", { wants: "plan", topics: ["who_we_are"], plans: [{ pieces: 9999 }] }).includes("9999"));
+});
+test("another order without a workshop gets its best split, and the same order keeps the withdrawal rule", () => {
+  const d = asked(); has(d.converse(["What if Blue Thimble leaves?"]), "186,518"); d.mind.forget(); d.mind.starts("What if Blue Thimble leaves and we have 12 days?"); has(d.mind.answers().join(" "), "183,663", "Corner Loom would make");
 });
