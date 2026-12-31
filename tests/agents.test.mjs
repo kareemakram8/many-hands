@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { disagreement, tidy } from "../src/lead/js/partner-words.js";
 import { AgentTalk, laneView, trail } from "../src/lead/js/agent-talk.js";
 import { explainFor, explanations, goodQuestions } from "../src/lead/js/explain.js";
+import { readScenario } from "../dist/three-needles/js/what-if.js";
 import { checkedAnswer } from "../src/lead/js/answer-guard.js";
-import { checkedReply } from "../src/partner/js/partner-answers.js";
+import { checkedReply } from "../dist/blue-thimble/js/partner-answers.js";
 import { aboutUs, explained } from "../dist/blue-thimble/js/quote-words.js";
 import { quote } from "../dist/blue-thimble/js/workshop.js";
 
@@ -87,7 +88,8 @@ test("after a withdrawal the lead says what changed, and that the buyer approves
   assert.match(say("Why is Blue Thimble missing?", view), /left this order/);
   for (const view_ of [order(), view]) assert.equal(goodQuestions(view_).length, 3);
   for (const question of goodQuestions(view)) assert.ok(say(question, view), question);
-  for (const question of goodQuestions(order())) assert.ok(say(question), question);
+  // A what-if has its own code and tests, below.
+  for (const question of goodQuestions(order())) assert.ok(say(question) || readScenario(question, order()), question);
 });
 test("every partner state has an honest explanation", () => {
   for (const [state, words] of [[{ answer: "refused", reason: "Our minimum order is 40 pieces." }, "refused this order"], [{ answer: "declined" }, "You chose not to contact"], [{ answer: "no_answer" }, "gave no answer"], [{ answer: "not_asked" }, "have not asked"]])

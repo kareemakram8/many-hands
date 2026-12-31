@@ -6,7 +6,9 @@
 //      number, repeat the offer in other words, or claim a hold or approval that is not there.
 //      Then the page gives the answer that explain.js has for this question, or the facts.
 //   3. After our facts, nothing more: the model may not add to them.
-//   4. When the model says no, its first sentence is enough. Our code says what is possible,
+//   4. A what-if is worked out by what-if.js. The model may say it in its own words, with those
+//      numbers and as a what-if. Anything else becomes our own sentences.
+//   5. When the model says no, its first sentence is enough. Our code says what is possible,
 //      because the model went on to invent payment pages and contact pages.
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -17,6 +19,8 @@ const REFUSAL = /\b(cannot|can.?t|do(es)? not|don.?t|doesn.?t|unable|not able)\b
 // The words that the button "Ask our partners" writes in the chat.
 export const ASK_WORDS = "Please ask your partner workshops for quotes:";
 export const LIMITS = "This site does not take payment, deliver or embroider. In this chat I can change your order, ask our partners for quotes and explain the offer.";
+// The buyer spoke of our own partners, or gave an order. Then no other workshop was meant.
+const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(partners?|partner workshops?|workshops|others)\b|\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b|\bagain\b/i;
 const NOT_HERE = /\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // The first sentence, if it is a plain no without any number or promise.
 function refusalOf(text) {
@@ -26,16 +30,24 @@ function refusalOf(text) {
 
 // A question about this order. Our own answer to it is better than an empty no, or the whole offer.
 const ASKS = /^\s*(why|what|which|who|how|when|is|are|do|does|did|will|would)\b/i, NOT_OURS = /\b(card|pay(ment)?|embroider\w*|deliver\w*|ship\w*|phone|e-?mail|another workshop)\b/i;
-export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "" }) {
+export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", whatIf = null, before = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const text = given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
+  // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
+  if (whatIf && !factsTurn && !contacted) {
+    const right = new Set([...numbers(JSON.stringify(whatIf)), ...numbers(question), view.job.pieces, view.job.days, view.job.sewingDays]);
+    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
+    if (!fine) return { text: whatIf.words, replaced: given.trim() !== whatIf.words, why: "the numbers of the what-if" };
+    return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
+  }
   if (button && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
   const fits = explained && ASKS.test(question) && !NOT_OURS.test(question);
   if (contacted && !button && fits) return { text: explained, replaced: true, why: "facts" };
   // The buyer may have named another workshop. This is true for every request in the chat.
-  if (contacted && !button) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };
-  if (factsTurn || contacted) return { text: summary, replaced: given.trim() !== summary, why: "facts" };
+  if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };
+  if (factsTurn || contacted) { const facts = [before, summary].filter(Boolean).join(" "); return { text: facts, replaced: given.trim() !== facts, why: "facts" }; }
+  if (!text) return { text: explained || summary, replaced: true, why: "no words" };
   // Not the codes and times in the order: their digits are no facts.
   const facts = JSON.stringify(view, (key, value) => (["orderRef", "holdRef", "at", "page", "nonce", "replaces"].includes(key) ? undefined : value));
   const known = new Set([...numbers(facts), ...numbers(summary), ...numbers(question), ...numbers(allowed)]);

@@ -25,7 +25,7 @@ test("a partner answers a request for a quote with its own quote", () => {
   const system = "You are the assistant of Blue Thimble, a small workshop", list = ["website_get_workshop", "website_get_quote", "render_cruse"];
   assert.deepEqual(see(system, list, user("500 uniform_set, 8 sewing days, SPEC-1: how many?")), [["website_get_quote"], "required"]);
   assert.deepEqual(see(system, list, user("500 uniform_set, 8 sewing days, SPEC-1: how many?"), call("website_get_quote"), answer), [[], "none"]);
-  assert.deepEqual(see(system, list, user("What is your minimum order?")), [list, "auto"]);
+  assert.deepEqual(see(system, list, user("What is your minimum order?")), [["website_get_workshop"], "required"]);
 });
 test("other questions: a new order opens the change, and partners are contacted only when the buyer speaks of them", () => {
   assert.deepEqual(see(DESK, DESK_TOOLS, user("We need 280 uniforms in 12 days. Can you do it?")), [["website_set_order"], "required"]);

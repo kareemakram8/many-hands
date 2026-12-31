@@ -75,21 +75,21 @@ export function laneView(partner, lane = {}, view) {
 // What really happened with one partner, in order, with the times that this page recorded.
 // A step that did not happen is not in the list.
 export function trail(partner, lane = {}, view) {
-  const times = lane.times ?? {}, steps = [], add = (name, at, detail = "") => steps.push({ name, at: at ?? null, detail });
+  const times = lane.times ?? {}, steps = [], add = (who, name, at, detail = "") => steps.push({ who, name, at: at ?? null, detail });
   if (!times.permission) return steps;
-  add("Our agent wanted to ask", times.permission);
-  if (lane.started) add("You allowed it", lane.started); else if (times.done) return add("You said no, so nothing was sent", times.done), steps;
-  if (times.reads) add("The question reached its website's agent", times.reads);
-  if (times.answer) add(lane.refused ? "Its own rules refused" : "Its own rules gave a quote", times.answer);
-  if (lane.failed) add("The contact failed", times.done);
-  else if (times.done && lane.problem !== undefined) add("Its agent answered in its own words", times.done, lane.problem === "" || lane.problem === null ? "" : "We do not show them");
+  add("agent", "Our agent wanted to ask", times.permission);
+  if (lane.started) add("you", "You allowed it", lane.started); else if (times.done) return add("you", "You said no, so nothing was sent", times.done), steps;
+  if (times.reads) add("partner", "The question reached its website's agent", times.reads);
+  if (times.answer) add("partner", lane.refused ? "Its own rules refused" : "Its own rules gave a quote", times.answer);
+  if (lane.failed) add("code", "The contact failed", times.done);
+  else if (times.done && lane.problem !== undefined) add("partner", "Its agent answered in its own words", times.done, lane.problem === "" || lane.problem === null ? "" : "We do not show them");
   if (partner.answer === "offered" || partner.answer === "left") {
     // After it left, the order no longer keeps its quote. The recorded answer still has the numbers.
     const pieces = partner.canMake ?? lane.quote?.canMake, price = partner.pricePerPiece ?? lane.quote?.pricePerPiece;
-    add("Our code accepted the quote", times.answer, pieces && price ? `${pieces} pieces at ${money(price)}` : "");
-  } else if (partner.answer === "refused") add("Our code left it out of the offer", times.answer);
-  else if (partner.answer === "no_answer") add("Our code found no quote that it can use", times.done);
-  if (partner.answer === "left") add("It left the order later");
-  else if (partner.answer === "offered" && !view.offer.missing) add(partner.share ? `In the offer with ${partner.share} pieces` : "On standby, not in the offer");
+    add("code", "Our code accepted the quote", times.answer, pieces && price ? `${pieces} pieces at ${money(price)}` : "");
+  } else if (partner.answer === "refused") add("code", "Our code left it out of the offer", times.answer);
+  else if (partner.answer === "no_answer") add("code", "Our code found no quote that it can use", times.done);
+  if (partner.answer === "left") add("partner", "It left the order later");
+  else if (partner.answer === "offered" && !view.offer.missing) add("code", partner.share ? `In the offer with ${partner.share} pieces` : "On standby, not in the offer");
   return steps;
 }

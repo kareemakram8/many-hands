@@ -10,7 +10,9 @@ export function explained(result, { sewingDays }) {
   if (!result.ok) return { ...result, ...limits, reply: `No, we cannot take this order. ${result.reason}` };
   const { canMake, askedFor, pricePerPiece, minimumPieces } = result, all = canMake === askedFor;
   const why = all ? "" : ` ${whyNotMore(sewingDays)}`;
-  return { ...result, ...limits, reply: `${all ? `Yes, we can make all ${askedFor} pieces` : `We can make ${canMake} of the ${askedFor} pieces`}, at ${money(pricePerPiece)} each.${why} Our smallest order is ${minimumPieces} pieces.` };
+  // What would change the answer, for "What would make it possible?" Not a quote and not a promise.
+  const forAll = Math.ceil(askedFor / DATA.perDay), help = all ? "" : askedFor > DATA.freePieces ? `We never take more than ${DATA.freePieces} at once, so more days would not cover all ${askedFor}.` : `With ${forAll} sewing days we could make all ${askedFor}.`;
+  return { ...result, ...limits, ...(help ? { whatWouldHelp: help } : {}), reply: `${all ? `Yes, we can make all ${askedFor} pieces` : `We can make ${canMake} of the ${askedFor} pieces`}, at ${money(pricePerPiece)} each.${why} Our smallest order is ${minimumPieces} pieces.` };
 }
 
 // For questions about the workshop itself. holds: this site's own records in this browser.

@@ -3,14 +3,16 @@ import { DATA } from "./js/workshop-data.js";
 import { GARMENT, money } from "./js/garments.js";
 import { HoldStore } from "./js/hold-store.js";
 import { aboutUs } from "./js/quote-words.js";
+import { answersFor } from "./js/about-us.js";
 import { setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 const $ = (selector) => document.querySelector(selector);
 const make = (tag, className, content = "") => Object.assign(document.createElement(tag), { className, textContent: content });
-const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?", "Do you hold pieces for an order now?"];
+const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?", `Could you make ${DATA.freePieces} pieces?`, "Do you hold pieces for an order now?"];
 
 class WorkshopPage {
   constructor() {
     this.store = new HoldStore();
+    this.talk = { question: null, pieces: null, days: null, refused: null };
     $("#quote-form").addEventListener("submit", (event) => {
       event.preventDefault();
       this.showAnswer(quote({ garment: GARMENT, specVersion: DATA.specVersion, pieces: Number($("#pieces").value), sewingDays: Number($("#days").value) }));
@@ -27,7 +29,8 @@ class WorkshopPage {
     this.showHolds();
     $("#quote-form").requestSubmit(); // an example answer, so the first look is not an empty box
   }
-  getState() { return { ...facts(), ...aboutUs(this.store.all()) }; }
+  // answers comes first: our own sentences for the question that the visitor just asked.
+  getState() { return { ...(this.talk.question ? { answers: answersFor(this.talk.question, this.store.all(), this.talk) } : {}), ...facts(), ...aboutUs(this.store.all()) }; }
   // The rules in workshop.js decide. This only shows their answer: all, a part, or no.
   showAnswer(result) {
     const box = $("#answer");

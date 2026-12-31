@@ -9,11 +9,13 @@ import { canAsk, comparison, headline, nextStep, openView, stillAnswering, VIEW_
 import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 import { DATA } from "./js/workshop-data.js";
 import { AgentTalk, laneView, trail } from "./js/agent-talk.js";
-import { explainFor, explanations, goodQuestions } from "./js/explain.js";
+import { checkUp, explainFor, explanations, fitting, goodQuestions, mentioned, report, resolve } from "./js/explain.js";
+import { readScenario, wayOut, whatIf } from "./js/what-if.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nameOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id)).short;
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
+const WHO = { agent: "Our agent", you: "You", partner: "Partner", code: "Our code" };
 const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "You chose not to contact them", no_answer: "No answer. We plan without them", left: "Left this order" };
 
 class LeadPage {
@@ -39,9 +41,11 @@ class LeadPage {
   setUpParts() {
     $("#change-order").addEventListener("click", () => { this.openPart("order"); $("#pieces").focus(); $("#pieces").select(); });
     $("#open-chat").addEventListener("click", () => this.talkToAgent());
+    $("#what-if-close").addEventListener("click", () => { this.trial = null; this.render(); $("#next-title").focus({ preventScroll: true }); });
+    $("#what-if-use").addEventListener("click", () => { const { order } = this.trial; this.openPart("order"); $("#pieces").value = order.pieces; $("#days").value = order.days; this.typed = true; $("#order-form button").focus(); $("#order-form").scrollIntoView({ block: "center" }); });
     setUpFolds();
   }
-  openPart(name) { this.chosen = { name, instead: this.autoView }; this.render(); }
+  openPart(name) { this.typed = false; this.chosen = { name, instead: this.autoView }; this.render(); }
   // On a wide screen the assistant is always beside the order. On a small one it opens over it.
   talkToAgent() {
     if (!this.docked && getComputedStyle($("#assistant")).display === "none") { this.talking = true; this.dock(true); }
@@ -72,9 +76,40 @@ class LeadPage {
     $("#assistant").addEventListener("keydown", (event) => { if (event.key === "Escape" && this.docked) this.dock(false); });
   }
   // What the lead agent may tell, worked out from the order and from the partners' own limits.
-  explanations() { return explanations(this.getState(), { lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, talks: this.talk.limits() }); }
+  explanations() {
+    const view = this.getState(), stuck = view.offer.missing && view.partners.some((partner) => partner.answer === "offered");
+    return explanations(view, { lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, talks: this.talk.limits(), wayOut: stuck ? wayOut(view, this.rules(), view.job)?.words : "" });
+  }
   // With a question: the answer that fits it. With null: everything we can explain.
-  explain(question) { const all = this.explanations(); return question === null ? all.map((item) => item.text).join(" ") : explainFor(question, all); }
+  explain(question) { const all = this.explanations(); return question === null ? all.map((item) => item.text).join(" ") : this.trialOf(question)?.words ?? explainFor(resolve(question, this.getState(), this.last), all); }
+
+  // ---- what the agents hear of one question, and what-ifs ----
+  // The rules of a real order, with the limits that each partner's own code gave us.
+  rules() { return { lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
+  // Read in code from the buyer's own words, so a wrong number in the model's call changes nothing.
+  trialOf(question) { const scenario = readScenario(question, this.getState(), { last: this.last }); return scenario ? whatIf(this.getState(), this.rules(), scenario) : this.tried ?? null; }
+  tryOrder(args) {
+    const own = this.question && readScenario(this.question, this.getState(), { last: this.last });
+    this.tried = whatIf(this.getState(), this.rules(), own ?? { pieces: args.pieces ?? null, days: args.days ?? null, without: args.without ?? [] });
+    return this.tried;
+  }
+  forAgents() {
+    const view = this.getState(), all = this.explanations(), fits = this.question ? fitting(resolve(this.question, view, this.last), all) : [], trial = this.question ? this.trialOf(this.question) : null;
+    return { ...(trial ? { whatIf: trial.words } : {}), answers: (fits.length ? fits : all.slice(0, 4)).map((item) => item.text), otherTopics: all.filter((item) => !fits.includes(item)).map((item) => item.topic).join("; "),
+      check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words };
+  }
+  turnStarts(question) { this.question = question; this.tried = null; this.proposal = null; this.happened = ""; }
+  // After the turn the page remembers which workshop the talk was about, for "Can they make more?"
+  turnEnds(question, answer) {
+    const view = this.getState(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0];
+    this.last = mentioned(question, view) ?? first?.id ?? this.last ?? null;
+    const trial = this.trialOf(question);
+    this.trial = trial ? { ...trial, version: view.offer.version, orderRef: view.orderRef } : null;
+    this.question = this.tried = null;
+    this.render();
+  }
+  // An order change in the chat ends in one of three ways, and the buyer reads which.
+  whatHappened() { return this.happened || (this.proposal ? "You kept your order, so nothing was changed." : ""); }
   dock(open) {
     if (this.docked === open) return;
     this.docked = open;
@@ -104,6 +139,7 @@ class LeadPage {
   }
   getState() { return this.order.view(); }
   setOrder(job) {
+    this.typed = false;
     const result = this.order.startOrder(job);
     this.message = result.ok ? "" : result.reason;
     this.render();
@@ -112,21 +148,23 @@ class LeadPage {
   checkApproval(args) { return this.order.checkApproval(args.offerVersion); }
   // ---- a change proposed in the chat: checked first, shown second, written last ----
   // The rules in lead-order.js judge the new numbers on an order that is never saved.
-  checkChange({ pieces, days }) {
+  // A number that the buyer did not give stays as it is.
+  checkChange({ pieces = this.order.s.job.pieces, days = this.order.s.job.days } = {}) {
     const { job, orderRef, approved } = this.order.s;
     const trial = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, storage: { getItem: () => null, setItem: () => {} } });
     const result = trial.startOrder({ pieces, days });
-    if (!result.ok) return result;
-    if (pieces === job.pieces && days === job.days) return { ok: false, code: "same_order", reason: `The order is already ${pieces} uniforms in ${days} days. Nothing was changed.` };
+    if (!result.ok) { this.happened = `Nothing was changed. ${result.reason}`; return result; }
+    if (pieces === job.pieces && days === job.days) { this.happened = ""; return { ok: false, code: "same_order", reason: `The order is already ${pieces} uniforms in ${days} days. Nothing was changed.` }; }
     this.proposal = { orderRef, pieces, days };
     const { partners } = this.getState();
     return { ok: true, before: { pieces: job.pieces, days: job.days }, after: { pieces, days }, quotes: partners.filter((partner) => partner.answer === "offered").length, approved: approved !== null, holds: partners.filter((partner) => ["held", "different", "unknown"].includes(partner.hold?.status)).map((partner) => partner.name) };
   }
   // Runs only after the visitor confirms, and only for the change and the order they saw.
-  changeFromChat({ pieces, days }) {
+  changeFromChat({ pieces = this.order.s.job.pieces, days = this.order.s.job.days } = {}) {
     const seen = this.proposal;
     this.proposal = null;
     if (!seen || seen.pieces !== pieces || seen.days !== days || seen.orderRef !== this.order.s.orderRef) return { ok: false, code: "not_confirmed", reason: "The order changed before you confirmed, so nothing was changed. Look at the page first." };
+    this.happened = "I changed the order, as you confirmed.";
     return this.setOrder({ pieces, days });
   }
   approve(args) {
@@ -166,8 +204,9 @@ class LeadPage {
     const alone = view.leadCanMake >= job.pieces, waitingFor = this.waitingFor ?? [];
     const changed = changes(view);
     this.shownVersion = offer.version;
-    if (document.activeElement !== $("#pieces")) $("#pieces").value = job.pieces;
-    if (document.activeElement !== $("#days")) $("#days").value = job.days;
+    // Numbers that the buyer is about to use stay in the form until the order starts.
+    if (!this.typed && document.activeElement !== $("#pieces")) $("#pieces").value = job.pieces;
+    if (!this.typed && document.activeElement !== $("#days")) $("#days").value = job.days;
     $("#message").textContent = this.message;
     if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
     $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs.${alone ? " No partner is needed." : ""}`;
@@ -191,12 +230,27 @@ class LeadPage {
     $("#change-order").hidden = open === "order";
     $("#ask").classList.toggle("main-button", offer.missing > 0); $("#ask").classList.toggle("quiet", !offer.missing);
     this.renderSteps(open);
+    this.renderTrial(view);
     this.renderNext(nextStep(view, now), open);
     this.renderDock(view);
     this.renderTalk(view);
     this.renderLog();
   }
 
+  // A what-if beside the real order, drawn so that nobody can mix them up. Its numbers go into the
+  // order form only when the buyer wants that, and the form still asks the buyer to start the order.
+  renderTrial(view) {
+    const trial = this.trial, shown = Boolean(trial) && trial.version === view.offer.version && trial.orderRef === view.orderRef;
+    $("#what-if").hidden = !shown;
+    if (!shown || this.shownTrial === trial) return;
+    this.shownTrial = trial;
+    $("#what-if-title").textContent = `What if: ${trial.scenario}?`;
+    $("#what-if-words").textContent = trial.words.replace(`${trial.scenario}: `, "").replace(` ${trial.label}`, "").replace(/^./, (letter) => letter.toUpperCase());
+    $("#what-if-label").textContent = trial.label;
+    $("#what-if-tape").hidden = !trial.shares;
+    if (trial.shares) this.fillTape($("#what-if-tape"), trial.shares, trial.order.pieces, trial.missing);
+    $("#what-if-use").hidden = !trial.order || trial.without.length > 0 || (trial.order.pieces === view.job.pieces && trial.order.days === view.job.days);
+  }
   // The steps are also the way back: a step that has begun opens its part of the page.
   renderSteps(open) {
     const last = [...document.querySelectorAll("#journey button:enabled")].findLast((button) => VIEW_OF[button.dataset.step] === open);
@@ -207,7 +261,7 @@ class LeadPage {
     $("#trail").hidden = !lists.length;
     $("#trail-steps").replaceChildren(...lists.map(({ partner, steps }) => {
       const box = make("div"), list = make("ol");
-      list.append(...steps.map((step) => { const item = make("li"); item.append(make("time", "", step.at ? new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""), make("span", "", step.detail ? `${step.name}: ${step.detail}` : step.name)); return item; }));
+      list.append(...steps.map((step) => { const item = make("li"); item.dataset.who = step.who; item.append(make("b", "", WHO[step.who]), make("time", "", step.at ? new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""), make("span", "", step.detail ? `${step.name}: ${step.detail}` : step.name)); return item; }));
       box.append(make("h3", "", partner.name), list);
       return box;
     }));

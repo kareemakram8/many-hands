@@ -1,7 +1,7 @@
 // Takes each quote from the partner's own code as it returns to the runtime.
 // Numbers in the chat are never read. Also stops the chat from holding or withdrawing.
 import { ASK_WORDS, checkedAnswer } from "./answer-guard.js";
-export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "" } = {}) {
+export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "", page = null } = {}) {
   talk?.listen(engine.trace);
   let factsTurn = false; // an order change or approval was tried
   let contacted = false; // the buyer saw at least one card to contact a partner
@@ -28,10 +28,14 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     return receipts;
   };
 
+  // Asking again is for the partners that are missing. A partner that gave its quote for this
+  // order is not contacted a second time, so nobody waits for an answer that we already have.
+  let retry = new Set();
   // Follow each consent card, so "you said no" and "no answer" are never mixed up.
   const consent = engine.onConsent;
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
+    if (partner && retry.has(partner.id)) return "decline";
     contacted = true;
     if (partner) talk?.asks(partner.id, info.requestText);
     const decision = await consent(info);
@@ -41,6 +45,9 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   const turn = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
     factsTurn = contacted = false;
+    const asked = String(args[0]), start = order.view();
+    retry = new Set(asked.startsWith(ASK_WORDS) ? start.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id) : []);
+    page?.turnStarts(asked);
     try {
       const before = [...(engine.history ?? [])];
       let result = await turn(...args);
@@ -52,7 +59,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         result = await turn(...args);
       }
       order.turnEnded();
-      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: String(args[0]), explained: explain(String(args[0])), allowed: explain(null), factsTurn, contacted, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(asked), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;
@@ -61,7 +68,8 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         const last = engine.history?.at(-1);
         if (last?.role === "assistant") last.content = checked.text;
       }
+      page?.turnEnds(asked, result.text);
       return result;
-    } finally { order.turnEnded(); onChange(); }
+    } finally { retry.clear(); order.turnEnded(); onChange(); }
   };
 }
