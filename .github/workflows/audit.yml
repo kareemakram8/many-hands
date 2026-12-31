@@ -1,0 +1,72 @@
+# The submission audit, on GitHub's computers: the official checker, as it is today, against the four
+# published sites, the cross-origin test, and the whole story. It only reads the public sites. The AI
+# is scripted, or not used: no key, no cost.
+name: Submission audit
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/audit.yml", "tests/interop.mjs"]
+permissions:
+  contents: read
+concurrency: submission-audit
+env:
+  NODE_NO_WARNINGS: "1"
+jobs:
+  official:
+    name: "Official checker: ${{ matrix.host }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [three-needles-cooperative, safsaf-stitch-house, blue-thimble-uniforms, corner-loom-workshop]
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web, ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Check
+        shell: bash
+        run: |
+          mkdir -p report; echo "agentic-web commit $(git rev-parse HEAD)" | tee report/${{ matrix.host }}.txt
+          node conformance/check_site.mjs https://${{ matrix.host }}.pages.dev/ 2>&1 | tee -a report/${{ matrix.host }}.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "official-${{ matrix.host }}", path: report/ }
+  live:
+    name: "What is live, cross-origin files, and the whole story"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web, ref: b747a436d67a61ba09849e582977e732480575fd, path: kit }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: Cross-origin files
+        shell: bash
+        run: mkdir -p report; node tests/interop.mjs node_modules 2>&1 | tee report/interop.txt; exit ${PIPESTATUS[0]}
+      - name: Which commit is live
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p report; found=none
+          for commit in $(git rev-list -n 25 origin/four-sites); do
+            git worktree add -q -f tree-$commit $commit; cd tree-$commit; ln -s ../node_modules node_modules
+            if node build.mjs ../kit --live > /dev/null 2>&1 && node deploy/check-hosting.mjs > ../report/hosting.txt 2>&1; then found=$commit; cd ..; break; fi
+            cd ..
+          done
+          echo "live commit: $found" | tee report/live.txt; tail -1 report/hosting.txt; echo "LIVE=$found" >> $GITHUB_ENV; test $found != none
+      - name: The whole story on the live sites
+        if: env.LIVE && env.LIVE != 'none'
+        shell: bash
+        run: cd tree-$LIVE; node tests/story.mjs ../kit ../node_modules shots --published 2>&1 | tee ../report/story.txt; exit ${PIPESTATUS[0]}
+      - name: A dishonest partner on the live sites
+        if: always() && env.LIVE && env.LIVE != 'none'
+        shell: bash
+        run: cd tree-$LIVE; node tests/hostile-partner.mjs ../kit ../node_modules --published 2>&1 | tee ../report/hostile.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: live-report, path: report/ }
