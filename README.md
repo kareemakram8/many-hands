@@ -88,6 +88,8 @@ They use the open model GLM-4.7-Flash on Cloudflare's free plan. The plan has a 
     node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare --questions
     node tests/real-ai/trials.mjs KIT node_modules --provider=cloudflare --talk
 
+Or run `node tests/real-ai/run.mjs`: it asks for the account and the token, builds, runs `--talk` and three practice orders, and saves the output without the token.
+
 Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go through the same code as in the judges' service. First one pilot run, which is never counted. Then ten new browser profiles: at least nine must give three right quotes within 90 seconds, not counting consent cards. Then six questions, for a person to read. `--talk` is a whole conversation with all five agents, judged by the rules in `tests/real-ai/talk-cases.mjs`. It also says how often an agent's own words were good enough, and how often our code answered. The results go to `real-ai-results/`, which is not in Git. `--dry-run` tries the program with the scripted model, without a token. `--provider=anthropic` uses Claude Sonnet 5.6 instead. It costs money, and needs `--max-usd`.
 
 ## Five agents, and who decides what
