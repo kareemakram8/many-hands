@@ -42,7 +42,7 @@ run(async () => {
     page = await newPage(`${LEAD}/`); await page.setViewportSize({ width, height });
     await status(page, "connected");
     check(`${name}: every word in the cloth bar is whole`, await page.evaluate(() => { const tape = document.querySelector("#tape").getBoundingClientRect(); return [...document.querySelectorAll("#tape strong, #tape span, #tape .could")].filter((item) => item.offsetParent).every((item) => { const box = item.getBoundingClientRect(); return box.height > 10 && box.top >= tape.top && box.bottom <= tape.bottom && box.right <= tape.right + 1; }); }));
-    if (name === "laptop") check("laptop: the main button is on the first screen without scrolling", await inView(page, "#ask"));
+    check(`${name}: the main button is on the first screen without scrolling`, await inView(page, "#ask"), await page.evaluate(() => document.querySelector("#ask").getBoundingClientRect().bottom));
     await page.click("#ask");
     for (const [index, id] of [SAFSAF, BLUE, CORNER].entries()) {
       await page.locator(ALLOW).first().waitFor(); await wait(400);
