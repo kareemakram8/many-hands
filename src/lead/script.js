@@ -109,7 +109,12 @@ class LeadPage {
     this.render();
   }
   // An order change in the chat ends in one of three ways, and the buyer reads which.
-  whatHappened() { return this.happened || (this.proposal ? "You kept your order, so nothing was changed." : ""); }
+  whatHappened() {
+    // Too few days never reach our dialog: the tool itself refuses them. The buyer still reads why.
+    const few = Number(digits(this.question ?? "").match(/\b(\d+)[- ]?days?\b/)?.[1] ?? 0);
+    if (!this.happened && !this.proposal && few > 0 && few <= CONFIG.reserveDays) this.checkChange({ days: few });
+    return this.happened || (this.proposal ? "You kept your order, so nothing was changed." : "");
+  }
   dock(open) {
     if (this.docked === open) return;
     this.docked = open;

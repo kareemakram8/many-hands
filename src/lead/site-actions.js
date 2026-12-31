@@ -1,11 +1,11 @@
 import { App } from "./script.js";
-import { LEAD, PARTNERS } from "./js/partners.js";
+import { CONFIG, LEAD, PARTNERS } from "./js/partners.js";
 import { buyerSummary } from "./js/summary.js";
 // The agents get the order with its facts already in sentences, and first the ones that fit the
 // buyer's question. A small model answers better from three sentences than from twenty.
 const told = (result) => (result?.job && result?.offer ? { ...App.page.forAgents(), buyerSummary: buyerSummary(result, LEAD.id), ...result } : result);
 const input = (properties, required = Object.keys(properties)) => ({ type: "object", additionalProperties: false, required, properties });
-const pieces = { type: "integer", minimum: 1, maximum: 5000, description: "Uniform sets the visitor wants. Leave it out when only the days change." }, days = { type: "integer", minimum: 1, maximum: 365, description: "Days until they are needed, as the visitor said it. Leave it out when only the pieces change." };
+const pieces = { type: "integer", minimum: 1, maximum: 5000, description: "Uniform sets the visitor wants. Leave it out when only the days change." }, days = { type: "integer", minimum: CONFIG.reserveDays + 1, maximum: 365, description: "Days until they are needed, as the visitor said it. Leave it out when only the pieces change." };
 export function registerActions(actions) {
   actions.register({ name: "get_order", description: "Read the order. answers has the true sentences that fit the visitor's question. check says what is done and what is still open. partnerReport says who answered and who did not. buyerSummary has all facts in sentences. Also each partner's quote or state, the offer with its version and totals, and the holds. Call it before answering about them, and again after partners answer. Say \"held\" only for a hold with verified true.", effect: "read", inputSchema: input({}), execute: () => told(App.page.getState()) });
   actions.register({ name: "try_order", description: "Work out a what-if, and change nothing: other pieces, other days, or the order without some partners. Call it for every \"what if\" question. Its words are a correct answer from our own rules. The result is only an estimate for an order that does not exist.", effect: "read", inputSchema: input({ pieces, days, without: { type: "array", maxItems: PARTNERS.length, items: { type: "string", enum: PARTNERS.map((partner) => partner.id) }, description: "Partners to leave out." } }, []), execute: (args) => App.page.tryOrder(args) });
