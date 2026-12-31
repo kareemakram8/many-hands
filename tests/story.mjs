@@ -360,6 +360,7 @@ try {
     let started = Date.now();
     await until((now) => now.partners.every((partner) => partner.answer === "no_answer"), 200000);
     console.log(`      stuck partners: the page gave up after ${Math.round((Date.now() - started) / 1000)} seconds`);
+    await page.locator("#ask").waitFor({ timeout: 3000 }).catch(() => {}); // the button comes back a moment after the turn ends
     check("a stuck partner becomes No answer, with no invented quote", Date.now() - started > 20000 && (await view()).partners.every((partner) => partner.answer === "no_answer") && (await view()).offer.missing === 300 && (await page.isVisible("#ask")));
     model.stuck = false;
     await fresh(); await ask(); (await toOffer(page), await page.click("#approve"));

@@ -27,7 +27,7 @@ const ALLOW = ".ns-consent:has(.ns-consent-actions) button[data-d=allow]", DECLI
 run(async () => {
   await clean();
   let page = await newPage(`${LEAD}/`);
-  await status(page, "key");
+  await status(page, "key"); await page.waitForFunction(() => document.querySelector("#assistant-status").dataset.state === "key", null, { timeout: 3000 }).catch(() => {}); // set a moment after the words
   check("no key: the page says so, and offers no questions that cannot work", (await page.isHidden("#questions")) && (await page.getAttribute("#assistant-status", "data-state")) === "key");
   await page.click("#ask");
   check("no key: the button opens the settings at the side and says that nobody was contacted", (await inView(page, "#dock-title")) && (await text(page, "#dock-title")).includes("AI key") && (await text(page, "#message")).includes("Nobody was contacted"));
