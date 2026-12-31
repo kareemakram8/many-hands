@@ -42,9 +42,11 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const button = question.startsWith(ASK_WORDS);
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
-    const right = new Set([...numbers(JSON.stringify(whatIf)), ...numbers(question), view.job.pieces, view.job.days, view.job.sewingDays]);
-    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && (whatIf.possible === false && !whatIf.order ? true : numbers(text).includes(whatIf.possible ? whatIf.total : whatIf.couldMake)) && whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
-    if (!fine) return { text: whatIf.words, replaced: given.trim() !== whatIf.words, why: "the numbers of the what-if" };
+    // Several questions in one message: the what-if and the other answers are all ours.
+    const whole = explained.includes(whatIf.words) ? explained : whatIf.words, key = whatIf.key ?? (whatIf.possible ? [whatIf.total] : whatIf.order ? [whatIf.couldMake] : []);
+    const right = new Set([...numbers(JSON.stringify(whatIf)), ...numbers(whole), ...numbers(question), view.job.pieces, view.job.days, view.job.sewingDays]);
+    const fine = text && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && (whole === whatIf.words || !ungrounded(text, [whole, question])) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i);
+    if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
   if ((button || misread) && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };

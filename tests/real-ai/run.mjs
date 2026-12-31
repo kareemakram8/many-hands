@@ -2,6 +2,7 @@
 // token (they stay in this program's memory, and only stars are shown), builds the sites, runs the
 // conversation with all five agents and then three practice orders, and saves what it prints.
 //   node tests/real-ai/run.mjs            conversation, then three practice orders. Not counted
+//   node tests/real-ai/run.mjs --unseen   first the questions that nobody prepared the agents for, then the same
 //   node tests/real-ai/run.mjs --counted  the ten counted runs, on the final version
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -48,7 +49,7 @@ const run = (title, ...options) => new Promise((done) => {
 });
 let status = 0;
 if (process.argv.includes("--counted")) status = await run("Ten counted runs");
-else { status = await run("A conversation with all five agents", "--talk"); if (!status) status = await run("Three practice orders", "--pilot", "--runs=3"); else console.log("\nThe conversation stopped early, so the practice orders were not started."); }
+else { if (process.argv.includes("--unseen")) status = await run("Questions that nobody prepared the agents for", "--talk=unseen"); if (!status) status = await run("A conversation with all five agents", "--talk"); if (!status) status = await run("Three practice orders", "--pilot", "--runs=3"); else console.log("\nThe conversation stopped early, so the practice orders were not started."); }
 mkdirSync("real-ai-results", { recursive: true });
 const file = resolve("real-ai-results", `SEND-THIS-${process.argv.includes("--counted") ? "counted" : "talk"}.txt`);
 writeFileSync(file, `${lines.join("\n")}\n`);

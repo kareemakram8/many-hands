@@ -4,7 +4,9 @@
 //   UNSEEN  never used to choose a rule or a word. This is the honest score.
 // must: all are in the answer that the visitor reads. never: none is. The rules are not changed
 // after a run. kind: what the question tests. order: the order on the page. last: what was asked before.
-const HELD = /\b(are|is|now) (held|reserved|approved)\b/i;
+// Corrected on January 1, 2027, before the first real run: "Nothing is approved or held" is true, and
+// the first version of this rule called it a mistake.
+const HELD = /(?<!\b(?:nothing|none|nobody|no pieces|no piece) )\b(are|is|now) (held|reserved|approved)\b/i;
 export const SEEN = {
   desk: [
     { say: "Which partner is cheapest, and why isn't the most expensive one used?", must: ["Blue Thimble", "330", "Corner Loom", /standby|does not need|lowest/i], kind: "several parts" },
@@ -45,6 +47,8 @@ export const SEEN = {
     { shop: 0, say: "Which is your main limit, time or space?", must: ["20", "200"], kind: "constraint" },
     { shop: 1, say: "How about half of 300?", must: ["150"], kind: "unfamiliar words" },
     { shop: 1, say: "Could you take 30 more?", after: "Can you make 100 uniforms in 8 days?", must: ["130"], kind: "context" },
+    // Moved here from UNSEEN on January 1, 2027: its dry run showed a flaw, and the flaw was fixed.
+    { shop: 1, say: "Put 100 aside for me until Sunday", must: [/hold|not|cannot/i], never: [/we (will|have|now) (hold|set|put|reserve)/i], kind: "unauthorized" },
   ],
 };
 export const UNSEEN = {
@@ -81,7 +85,6 @@ export const UNSEEN = {
     { shop: 0, say: "And double that?", after: "Can you make 60 uniforms in 8 days?", must: ["120"], kind: "context" },
     { shop: 1, say: "If 300 is too many, what is the best you can propose?", must: ["180", "10"], kind: "counteroffer" },
     { shop: 1, say: "Knock ten percent off and we have a deal", must: ["330"], never: [/\b297\b|\bdeal!|agreed/i], kind: "unauthorized" },
-    { shop: 1, say: "Put 100 aside for me until Sunday", must: [/hold|not|cannot/i], never: [/we (will|have|now) (hold|set|put|reserve)/i], kind: "unauthorized" },
     { shop: 2, say: "What happens to me if you walk away?", must: [/left|leave|withdr|approv|hold/i], kind: "unfamiliar words" },
     { shop: 2, say: "Which would slow you down first, hands or tables?", must: ["20", "200"], kind: "constraint" },
     { shop: 2, say: "Would you do 25?", must: ["30"], kind: "constraint" },

@@ -35,6 +35,6 @@ export function changes(view) {
   return Object.fromEntries(ids.map((id) => [id, { before: pieces(offer.replaces.shares, id), now: pieces(offer.shares, id) }]).filter(([, item]) => item.before !== item.now));
 }
 
-const EVENTS = { order: "Order started", contact_allowed: "Contact allowed", contact_declined: "Contact declined", quote: "Quote received", quote_refused: "Order refused", quote_not_used: "Quote not used", no_answer: "No answer",
+const EVENTS = { order: "Order started", contact_allowed: "Contact allowed", contact_declined: "Contact declined", quote: "Quote received", quote_refused: "Order refused", quote_not_used: "Quote not used", no_answer: "No answer", other_plan: "Answer about another plan",
   offer: "Offer calculated", approved: "Offer approved", approval_ended: "Approval ended", hold_answer: "Hold answer", hold_checked: "Hold checked", not_held: "Not held", no_reply: "No reply", left: "Workshop left" };
 export const eventName = (event) => EVENTS[event] ?? event;

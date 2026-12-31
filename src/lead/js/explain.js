@@ -6,7 +6,7 @@ const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -
 
 // lead: this workshop's own { id, name, perDay, freePieces, price }. talks: what each partner's own
 // code said about its limits, by partner id.
-export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "" }) {
+export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "", options = {}, now = Date.now() }) {
   const { job, offer, partners } = view, used = partners.filter((partner) => partner.share), offered = partners.filter((partner) => partner.answer === "offered"), left = partners.filter((partner) => partner.answer === "left");
   const nameOf = (id) => (id === lead.id ? "Three Needles" : partners.find((partner) => partner.id === id).name), own = view.leadCanMake, gap = job.pieces - own;
   const list0 = [];
@@ -29,7 +29,7 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
   if (!offer.missing) {
     const shares = list(offer.shares.map((share) => `${share.workshop === lead.id ? "we" : nameOf(share.workshop)} make${share.workshop === lead.id ? "" : "s"} ${share.pieces}`));
     add("who makes how many, and why", /\b(split|share|allocat\w*|divid\w*|who makes|how many .*(each|make))\b/i, `${shares.replace(/^./, (letter) => letter.toUpperCase())}. ${offer.replaces && left.length ? `When ${list(left.map((partner) => partner.name))} left, the others kept their pieces where they could, and the missing pieces went to a workshop with room.` : "Our code looks for the lowest total that respects every workshop's limit and smallest order."}`);
-    add("the total", /\b(total|cost|fee|price|pay|expensive|much|charge)\b/i, `The total is ${money(offer.total)}: ${money(offer.sewing)} for sewing, ${money(offer.fee)} for our fee and ${money(offer.logistics)} for inspection and transport.`);
+    add("the total", /\b(total|cost|fee|price|pay\w*|expensive|much|charge)\b|\bwhere\b.*\bmoney\b/i, `The total is ${money(offer.total)}: ${money(offer.sewing)} for sewing, ${money(offer.fee)} for our fee and ${money(offer.logistics)} for inspection and transport.`);
     if (offer.replaces) add("what changed", /\b(chang\w*|differen\w*|happened|left|more|again|new offer|old offer|why .*(price|cost|total))\b/i, `${left.length ? `${list(left.map((partner) => partner.name))} left. ` : ""}The total went from ${money(offer.replaces.total)} to ${money(offer.total)}. ${view.approved ? "You approved the new offer." : "Your earlier approval ended with the old offer, so you need to approve again."}`);
     for (const partner of used) {
       const others = offered.filter((item) => item.id !== partner.id).reduce((sum, item) => sum + item.canMake - item.share, 0);
@@ -51,7 +51,7 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
     add("who can make the most", /\b(most|highest|biggest|largest|greatest|more)\b.*\b(capacity|pieces|uniforms|make|produce|room)\b|\bwho has (the most|more) (room|capacity)\b|\b(most|highest) capacity\b|\b(make|produce|sew)\w* the most\b/i, `In ${job.sewingDays} sewing days: ${list([...(own ? [{ name: "we ourselves", canMake: own }] : []), ...most].sort((a, b) => b.canMake - a.canMake).map((item) => `${item.name} ${item.canMake}`))}. Of our partners, ${list(top.map((partner) => partner.name))} can make the most.`);
     if (!offer.missing) {
       const spare = offered.filter((partner) => partner.canMake > partner.share);
-      add("unused quotes", /\b(unallocated|unused|spare|left ?over|not used|extra (capacity|pieces|room)|standby)\b/i, offer.unallocated ? `Our partners quoted ${offer.unallocated} pieces that this order does not need: ${list(spare.map((partner) => `${partner.name} ${partner.canMake - partner.share}`))}. They are not made or held. They help only if a workshop leaves.` : "This order uses every piece that our partners quoted, so nothing is left if a workshop leaves.");
+      add("unused quotes", /\b(isn.?t|not|never)\b[^?]*\bused\b|\b(unallocated|unused|spare|left ?over|not used|extra (capacity|pieces|room)|standby)\b/i, offer.unallocated ? `Our partners quoted ${offer.unallocated} pieces that this order does not need: ${list(spare.map((partner) => `${partner.name} ${partner.canMake - partner.share}`))}. They are not made or held. They help only if a workshop leaves.` : "This order uses every piece that our partners quoted, so nothing is left if a workshop leaves.");
       const biggest = [...offer.shares].sort((a, b) => b.pieces - a.pieces)[0], first = [...used].sort((a, b) => b.share - a.share)[0];
       add("who makes the most of this order", /\b(contribut\w*|biggest (part|share)|largest (part|share)|makes? (the )?most)\b/i, `${nameOf(biggest.workshop).replace("Three Needles", "We").replace("We", "We ourselves")} make${biggest.workshop === lead.id ? "" : "s"} the most: ${biggest.pieces} of ${job.pieces}.${first ? ` Of our partners, ${first.name} makes the most, with ${first.share}.` : ""}`);
       if (used.length) {
@@ -66,6 +66,7 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
     const all = own + offered.reduce((sum, partner) => sum + partner.canMake, 0);
     add("what limits a bigger order", /\b(constraint\w*|limit\w*|maximum|larger order|bigger order|how (big|large)|most we can order)\b/i, `Sewing time. In ${job.sewingDays} sewing days we and the partners that answered can make ${all} at most: ${list([`we ${own}`, ...offered.map((partner) => `${partner.name} ${partner.canMake}`)])}. More days would let some of us make more, up to each workshop's own limit.`);
   }
+  extra(add, view, { lead, own, offered, used, talks, wayOut, options, now });
   const open = partners.filter((partner) => ["no_answer", "declined", "refused", "asking", "not_asked"].includes(partner.answer));
   add("who has answered", /\bwhat happened\b|\b(who|which|did|has|have|anyone|all)\b.*\b(answer\w*|respon\w*|repl(y|ied)|missing|silent|fail\w*|refus\w*|declin\w*)\b/i, report(view).words);
   if (used.length) {
@@ -75,11 +76,31 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
   if (offer.missing && !partners.some((partner) => ["not_asked", "asking"].includes(partner.answer))) add("why this order is not possible yet", /\b(why|can|could|possible|impossible|enough|feasible|manage|complete)\b/i, `Together we can make ${job.pieces - offer.missing} of ${job.pieces} pieces in ${job.sewingDays} sewing days, so ${offer.missing} have no workshop. ${wayOut || ""} ${open.some((partner) => ["no_answer", "declined"].includes(partner.answer)) ? `You can also ask ${list(open.filter((partner) => ["no_answer", "declined"].includes(partner.answer)).map((partner) => partner.name))} again.` : ""}`.replace(/\s+/g, " ").trim());
   // ---- requests that need one more detail: ask, and change nothing ----
   add("ask: how many", /\b(small\w*|less|fewer|reduce|bigger|larger|increase|more uniforms|more pieces)\b.*|\bchange (the|my) (order|quantity|deadline)\b/i, `How many uniforms do you need, and in how many days? Now it is ${job.pieces} in ${job.days} days. I show you the change first, and you confirm it.`);
-  add("ask: cheaper", /\b(cheaper|lower (the )?price|save money|less expensive|discount|reduce (the )?(price|cost|total)|too expensive)\b/i, `Each workshop sets its own price, so I cannot lower one.${offer.missing ? "" : " This is already the lowest total that our code found for these quotes."} What can change the total is the number of uniforms or the days. Shall we try another number, or more days?`);
+  add("ask: cheaper", /\b(cheaper|lower (the )?price|save money|less expensive|discount|too (much|high)|reduce (the )?(price|cost|total)|too expensive)\b/i, `Each workshop sets its own price, so I cannot lower one.${offer.missing ? "" : " This is already the lowest total that our code found for these quotes."} ${options.lower ? ` ${options.lower}` : ""} What can change the total is the number of uniforms or the days. Shall we try another number, or more days?`);
   add("ask: another split", /\bcontribut\w* (more|less|fewer)\b|\b(makes?|takes?) (less|fewer)\b|\b(give|move|assign|shift|let|use) (more|less|fewer|some|all|the)?\b.*\b(to|from|work|pieces|do|make)\b|\b(more|less|fewer) (work|pieces) (to|for|from)\b/i, `I cannot move pieces between workshops: our code splits the order for the lowest total.${offered.length ? ` The most each can make is ${list(offered.map((partner) => `${partner.name} ${partner.canMake}`))}.` : ""} Do you want to see the offer without one of the workshops?`);
   add("why we ask you first", /\b(permission|why .*\b(ask me|allow|confirm)|privacy|what do you (send|share|tell))\b/i, "Each partner is another business with its own website. So we contact it only when you allow it, one by one. We send the pieces, the sewing days and the specification, and nothing about you.");
   add("who does what here", /\b(who are you|what can you do|how many agents|which agents?|what do you do|your colleague)\b/i, `I am the order desk: I explain the order and prepare changes. Our partner contact agent asks the workshops, after you allow it. ${list(partners.map((partner) => partner.name))} each have their own agent and rules. Code does the sums, and you decide.`);
   return list0;
+}
+
+// Facts that only matter when somebody asks for judgment, for limits or for proof.
+function extra(add, view, { lead, own, offered, used, talks, wayOut, options, now }) {
+  const { job, offer } = view, minutes = (at) => Math.max(0, Math.round((now - at) / 60000)), ago = (at) => (minutes(at) < 1 ? "less than a minute ago" : minutes(at) < 120 ? `${minutes(at)} minutes ago` : `${Math.round(minutes(at) / 60)} hours ago`);
+  // Is it the days or the size of a workshop? One more day shows it.
+  const next = [{ name: "we", add: Math.min(lead.perDay * (job.sewingDays + 1), lead.freePieces) - own, pace: lead.perDay }, ...offered.filter((partner) => talks[partner.id]?.piecesPerDay).map((partner) => ({ name: partner.name, add: Math.min(talks[partner.id].piecesPerDay * (job.sewingDays + 1), talks[partner.id].mostAtOnce ?? Infinity) - partner.canMake, pace: talks[partner.id].piecesPerDay }))].filter((item) => item.add > 0), sum = next.reduce((total, item) => total + item.add, 0);
+  add("what limits us", /\b(limit\w*|bottleneck\w*|slow\w*|constraint\w*|hold\w* back|stretch\w*|squeeze\w*|why so long)\b/i, `${sum ? "The sewing days limit us, more than the number of workshops" : "The size of the workshops limits us, and not the days"}. Each day ${list([`we sew ${lead.perDay}`, ...offered.filter((partner) => talks[partner.id]?.piecesPerDay).map((partner) => `${partner.name} ${talks[partner.id].piecesPerDay}`)])}, and there are ${job.sewingDays} sewing days. ${sum ? `One more day would add up to ${sum} pieces.` : "More days would add nothing."}${offer.missing ? ` Now ${offer.missing} of ${job.pieces} pieces have no workshop. ${wayOut}` : ""}`.trim());
+  if (offered.length) {
+    const wrong = offered.filter((partner) => talks[partner.id]?.conflict), oldest = Math.min(...offered.map((partner) => partner.at ?? offer.at));
+    add("quotes and their age", /\b(fresh|old|recent|still (valid|good|true|current)|expire\w*|valid\w*|up to date|how long .*(offer|quotes?))\b/i, `The oldest quote on this page came ${ago(oldest)}. An offer counts for one day. After that you start again, so that nobody approves old quotes.`);
+    add("where the numbers come from", /\b(guess\w*|invent\w*|made up|sure|trust|believe|proof|prove|true|correct|really|source|where .* from|calculat\w*|who (decides|calculates))\b/i, `Each quote comes from the partner's own website, from its own rules. Our code does every sum and looks for the lowest total. No AI sets a price, a quantity or a hold.${wrong.length ? ` ${list(wrong.map((partner) => partner.name))}: its agent's words did not agree with its own quote, so we use the quote and not the words.` : ""}`);
+    add("what each partner said", /\b(promis\w*|said|say|told|tell you|answers?|word (by|for) word)\b/i, `${offered.map((partner) => `${partner.name}: ${partner.canMake} of ${job.pieces} pieces at ${money(partner.pricePerPiece)} each, from ${partner.minimumPieces} pieces${talks[partner.id]?.conflict ? " (its agent's words said something else, so we use its quote)" : ""}.`).join(" ")} These are quotes. Nobody holds pieces because of them.`);
+    const counters = offered.filter((partner) => talks[partner.id]?.counter);
+    if (counters.length) add("counteroffers", /\b(counter ?offers?|stretch\w*|flexib\w*|negotiat\w*|(do|make|offer) more|better offer|squeeze\w*|propos\w*)\b/i, `With more days they could make more, at the same price: ${list(counters.map((partner) => `${partner.name} ${talks[partner.id].counter.pieces} in ${talks[partner.id].counter.sewingDays} sewing days`))}. ${offer.missing ? `${wayOut} ` : ""}You can let me ask them about another plan.`);
+  }
+  if (!offer.missing && used.length) {
+    const cover = [...used].map((partner) => ({ partner, spare: offered.filter((item) => item.id !== partner.id).reduce((total, item) => total + item.canMake - item.share, 0) - partner.share })).sort((a, b) => a.spare - b.spare || b.partner.share - a.partner.share)[0];
+    add("our advice", /\b(advice|advise|recommend\w*|suggest\w*|would you (do|choose|pick)|best (option|choice|way)|opinion|make it work|confus\w*|lost|worth it|good (deal|offer|idea)|should (i|we) (?!do (now|next)))\b/i, `This plan is complete: every one of the ${job.pieces} pieces has a workshop, for ${money(offer.total)}. ${options.lower ?? ""} Its weak point is ${cover.partner.name}, with ${cover.partner.share} pieces. ${view.approved ? "You approved it, so the next step is the partners' holds." : "If the date matters most, approve this offer. Approving holds nothing yet."} You decide.`.replace(/\s+/g, " "));
+  } else if (offer.missing) add("our advice", /\b(advice|advise|recommend\w*|suggest\w*|would you (do|choose|pick)|best (option|choice|way)|way out|opinion|make it work|confus\w*|lost|should (i|we) (?!do (now|next)))\b/i, `${offer.missing} of ${job.pieces} pieces have no workshop in ${job.days} days. ${offered.length ? `${wayOut} The first keeps every uniform, and the second keeps your date. You decide.` : 'First press "Ask our partners". You allow each contact.'}`);
 }
 
 // Is each part of the order in place? Yes or no from the order itself, with no score.
@@ -106,11 +127,28 @@ export function report(view) {
 }
 
 // The answer that fits a question: the most special first. At most two sentences groups.
-export function explainFor(question, all) {
-  return fitting(question, all).map((item) => item.text).join(" ");
+export function explainFor(question, all, picked = []) {
+  return relevant(question, all, picked).map((item) => item.text).join(" ");
 }
-const SPECIAL = [/^no quotes yet$/, /^why we ask you first$/, /^why this order is not possible/, /^if (?!a partner)/, /^(what changed|if a partner leaves)$/, /^ask: (cheaper|another split)$/, /^what limits/, /^whose hold/, /^(approval and holds|why we ask partners)$/, /^who (can make|makes) the most/, /^(unused quotes|the weak point|who has answered|is anything in the way|what to do next|who does what here)$/, /^ask: /];
-export function fitting(question, all) {
+// The list that the agent chooses from. It says what the question means, in its own judgment, and
+// our code gives the facts for it. The words of a question alone cannot do that.
+export const TOPICS = {
+  who_makes_what: /^who makes how many/, prices_of_each_workshop: /^prices compared$/, total_and_where_the_money_goes: /^the total$/, what_limits_us: /^what limits us$/, risk: /^the weak point$/, workshops_not_used: /^unused quotes$/,
+  approval_and_holds: /^approval and holds$/, whose_hold_is_confirmed: /^whose hold/, who_has_answered: /^who has answered$/, what_each_partner_said: /^what each partner said$/, partner_counteroffers: /^counteroffers$/, how_old_the_quotes_are: /^quotes and their age$/, where_the_numbers_come_from: /^where the numbers/,
+  what_is_still_open: /^is anything in the way$/, next_step: /^what to do next$/, our_advice: /^our advice$/, what_changed: /^what changed$/, why_we_need_partners: /^why we ask partners$/, deadline: /^time$/, specification: /^specification$/, who_we_are_and_what_we_can_do: /^who does what here$/,
+};
+export const byTopic = (names, all) => (names ?? []).map((name) => Object.hasOwn(TOPICS, name) && (all.find((item) => TOPICS[name].test(item.topic)) ?? all.find((item) => item.topic === "no quotes yet"))).filter(Boolean);
+// One message can hold several questions: "Who makes what, what does it cost me, and what's the risk?"
+export const questionsIn = (text) => String(text).split(/(?<=[?.!;])\s+|,?\s+(?:and|but|also|then)\s+(?=(?:what|who|whose|which|why|how|when|where|is|are|do|does|can|could|will|would|tell|explain|give)\b)|,\s*(?=(?:what|who|whose|which|why|how|when|where)\b)/i).map((part) => part?.trim()).filter((part) => part && /\w{2,}/.test(part)).slice(0, 4);
+export function relevant(question, all, picked = []) {
+  const parts = questionsIn(question), one = parts.length < 2, tail = String(question).match(/\s\([^()]+\)$/)?.[0] ?? "";
+  const found = one ? fitting(question, all) : parts.flatMap((part) => fitting(part.endsWith(tail) ? part : part + tail, all).slice(0, 1));
+  return [...new Set([...found, ...byTopic(picked, all)])].slice(0, one && !picked.length ? 2 : 4);
+}
+const SPECIAL = [/^no quotes yet$/, /^why we ask you first$/, /^why this order is not possible/, /^if (?!a partner)/, /^(what changed|if a partner leaves)$/, /^ask: (cheaper|another split)$/, /^what limits/, /^whose hold/, /^(quotes and their age|where the numbers come from)$/, /^(approval and holds|why we ask partners)$/, /^who (can make|makes) the most/,  /^(unused quotes|the weak point|who has answered|is anything in the way|what to do next|who does what here)$/, /^ask: /, /^(our advice|counteroffers|what each partner said)$/];
+export function fitting(asked, all) {
+  // "Holding us back" is about limits, and not about holds.
+  const question = asked.replace(/\bhold(s|ing)? (us|you|me|it|this|everything) (back|up)\b/gi, "limits us");
   const hits = all.filter((item) => item.test.test(question));
   // A wish without its number: ask for it, also when the order has another problem.
   if (/\b(small\w*|fewer|less|reduce|bigger|larger|increase|cheaper|discount|give|move|shift)\b/i.test(question) && !/\b(why|who|which|what (if|limits|stops|constraint))\b/i.test(question)) { const wish = ["ask: cheaper", "ask: another split", "ask: how many"].map((topic) => hits.find((item) => item.topic === topic)).find(Boolean); if (wish) return [wish]; }

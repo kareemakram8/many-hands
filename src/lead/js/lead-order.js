@@ -11,6 +11,10 @@ const KEY = "many-hands-order-v1";
 export const FRESH_FOR = 10 * 60 * 1000;
 const OFFER_LASTS = 24 * 60 * 60 * 1000;
 const LOG_KEEPS = 80;
+export const MOST_OTHER_PLANS = 2;
+// Does this quote fit the question, in form and in size? The same rule for the order and for another plan.
+const fits = (result, terms) => result?.ok === true && sameTerms(result, terms, ["garment", "sewingDays", "specVersion"]) && result.askedFor === terms.pieces
+  && isWhole(result.canMake, 1, terms.pieces) && isWhole(result.minimumPieces, 1, result.canMake) && isWhole(result.pricePerPiece, 1, 100000);
 const no = (reason, code = "refused") => ({ ok: false, code, reason });
 
 export class LeadOrder {
@@ -44,6 +48,7 @@ export class LeadOrder {
     if (!isWhole(job.days, this.config.reserveDays + 1, 365)) return no(`We need at least ${this.config.reserveDays + 1} days, because we keep ${this.config.reserveDays} for checks and delivery.`);
     this.verified.clear();
     this.pending.clear();
+    this.other = null;
     this.s = { format: 3, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
       partners: Object.fromEntries(this.partners.map((partner) => [partner.id, { answer: "not_asked" }])), holds: {}, offer: null, versions: 0, approved: null, log: [] };
     this.note("order", "buyer", `${job.pieces} uniforms in ${job.days} days`);
@@ -81,8 +86,7 @@ export class LeadOrder {
       this.save();
       return { ok: true };
     }
-    if (result.ok !== true || !sameTerms(result, this.askTerms(), ["garment", "sewingDays", "specVersion"]) || result.askedFor !== this.s.job.pieces
-      || !isWhole(result.canMake, 1, this.s.job.pieces) || !isWhole(result.minimumPieces, 1, result.canMake) || !isWhole(result.pricePerPiece, 1, 100000)) return no("The quote does not fit the order.", "bad_quote");
+    if (!fits(result, this.askTerms())) return no("The quote does not fit the order.", "bad_quote");
     const { canMake, minimumPieces, pricePerPiece } = result;
     const same = entry.answer === "offered" && entry.canMake === canMake && entry.minimumPieces === minimumPieces && entry.pricePerPiece === pricePerPiece;
     this.s.partners[partner.id] = { answer: "offered", canMake, minimumPieces, pricePerPiece, at: this.now() };
@@ -91,6 +95,39 @@ export class LeadOrder {
     if (!same) this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
     return { ok: true };
   }
+  // ---- one other plan ----
+  // The buyer lets us ask the partners about other days or pieces. It is a question and no change:
+  // the answers are kept apart from the order, and at most two plans are asked for each order.
+  openOther({ pieces, days }) {
+    const { job } = this.s;
+    if (pieces === job.pieces && days === job.days) return no("That is the order on this page.", "same_order");
+    if (!isWhole(pieces, 1, 5000) || !isWhole(days, this.config.reserveDays + 1, 365)) return no(`We need 1 to 5,000 pieces and at least ${this.config.reserveDays + 1} days.`, "bad_plan");
+    if ((this.s.otherPlans ?? 0) >= MOST_OTHER_PLANS) return no(`We already asked the partners about ${MOST_OTHER_PLANS} other plans for this order. Choose one, and change the order to it.`, "enough");
+    this.other = { orderRef: this.s.orderRef, job: { pieces, days }, terms: { ...this.askTerms(), pieces, sewingDays: days - this.config.reserveDays }, answers: {} };
+    return { ok: true, terms: this.other.terms };
+  }
+  otherAllowed(id, allowed) {
+    if (!this.other) return;
+    if (!Object.keys(this.other.answers).length) this.s.otherPlans = (this.s.otherPlans ?? 0) + 1;
+    this.other.answers[id] = { answer: allowed ? "no_answer" : "declined" };
+    this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", `${this.partner(id).name}, about ${this.other.job.pieces} uniforms in ${this.other.job.days} days`);
+    this.save();
+  }
+  acceptOther({ origin, name, args, status, result }) {
+    const partner = this.partners.find((item) => item.origin === origin), other = this.other;
+    if (!other || other.orderRef !== this.s.orderRef) return no("No other plan is open.", "wrong_order");
+    if (!partner || name !== "get_quote" || !other.answers[partner.id] || other.answers[partner.id].answer === "declined") return no("Not a quote from a partner that we asked.", "wrong_origin");
+    if (status !== "succeeded" || !sameTerms(args, other.terms, ["garment", "pieces", "sewingDays", "specVersion"]) || result?.workshop !== partner.id) return no("Not an answer about this plan.", "wrong_terms");
+    if (result.ok === false) { other.answers[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) }; this.note("other_plan", partner.id, `Said no: ${result.reason}`); this.save(); return { ok: true }; }
+    const now = this.s.partners[partner.id];
+    if (!fits(result, other.terms) || (now.answer === "offered" && now.pricePerPiece !== result.pricePerPiece)) { other.answers[partner.id] = { answer: "not_valid" }; this.note("quote_not_used", partner.id, "Its answer about the other plan does not fit"); this.save(); return no("The answer does not fit the plan, or its own earlier price.", "bad_quote"); }
+    const { canMake, minimumPieces, pricePerPiece } = result;
+    other.answers[partner.id] = { answer: "offered", canMake, minimumPieces, pricePerPiece };
+    this.note("other_plan", partner.id, `Could make ${canMake} of ${other.job.pieces} in ${other.job.days} days. The order did not change`);
+    this.save();
+    return { ok: true };
+  }
+  closeOther() { const { other } = this; this.other = null; return other?.orderRef === this.s.orderRef ? other : null; }
   // The buyer's choice on the consent card, and what is left when the chat turn ends.
   consentGiven(id, allowed) {
     if (["offered", "left"].includes(this.s.partners[id]?.answer)) return;

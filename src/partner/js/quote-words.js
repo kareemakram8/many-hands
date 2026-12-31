@@ -5,14 +5,24 @@ import { money } from "./garments.js";
 
 export const whyNotMore = (days) => (DATA.perDay * days <= DATA.freePieces ? `We sew ${DATA.perDay} pieces a day, so ${days} sewing days give ${DATA.perDay * days}.` : `We never take more than ${DATA.freePieces} pieces at once.`);
 
-export function explained(result, { sewingDays }) {
+// What we could do instead: more of the pieces with more days, or our smallest order. Always at our
+// own price, and always inside our own limits. A proposal, so nothing is quoted or held by it.
+export function counteroffer(result, { garment, specVersion, pieces, sewingDays }) {
+  if (garment !== "uniform_set" || specVersion !== DATA.specVersion) return {};
+  const target = Math.min(Math.max(pieces, DATA.minimum), DATA.freePieces), days = Math.max(sewingDays, Math.ceil(target / DATA.perDay));
+  if (days > 365 || target <= (result.canMake ?? 0) || (result.ok && days === sewingDays)) return {};
+  return { counteroffer: { pieces: target, sewingDays: days, pricePerPiece: DATA.price } };
+}
+
+export function explained(result, asked) {
+  const { sewingDays } = asked;
   const limits = { piecesPerDay: DATA.perDay, mostAtOnce: DATA.freePieces };
-  if (!result.ok) return { ...result, ...limits, reply: `No, we cannot take this order. ${result.reason}` };
+  if (!result.ok) return { ...result, ...limits, ...counteroffer(result, asked), reply: `No, we cannot take this order. ${result.reason}` };
   const { canMake, askedFor, pricePerPiece, minimumPieces } = result, all = canMake === askedFor;
   const why = all ? "" : ` ${whyNotMore(sewingDays)}`;
   // What would change the answer, for "What would make it possible?" Not a quote and not a promise.
   const forAll = Math.ceil(askedFor / DATA.perDay), help = all ? "" : askedFor > DATA.freePieces ? `We never take more than ${DATA.freePieces} at once, so more days would not cover all ${askedFor}.` : `With ${forAll} sewing days we could make all ${askedFor}.`;
-  return { ...result, ...limits, ...(help ? { whatWouldHelp: help } : {}), reply: `${all ? `Yes, we can make all ${askedFor} pieces` : `We can make ${canMake} of the ${askedFor} pieces`}, at ${money(pricePerPiece)} each.${why} Our smallest order is ${minimumPieces} pieces.` };
+  return { ...result, ...limits, ...(help ? { whatWouldHelp: help } : {}), ...counteroffer(result, asked), reply: `${all ? `Yes, we can make all ${askedFor} pieces` : `We can make ${canMake} of the ${askedFor} pieces`}, at ${money(pricePerPiece)} each.${why} Our smallest order is ${minimumPieces} pieces.` };
 }
 
 // For questions about the workshop itself. holds: this site's own records in this browser.

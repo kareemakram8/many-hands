@@ -13,6 +13,9 @@ export const LONGEST = Math.ceil(DATA.freePieces / DATA.perDay);
 export function readOrder(question, before = {}) {
   // Money is not a number of pieces: "sell it for EGP 100".
   const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds)\b/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
+  // "Could you take 30 more?" and "And double that?" go on from the order that we just spoke about.
+  const grows = before.pieces && (Number(words.match(/\b(\d+) (?:more|extra)\b(?! (?:sewing )?days?)/i)?.[1]) || (/\b(double|twice)\b/i.test(words) ? before.pieces : 0));
+  if (grows) return { pieces: before.pieces + grows, days: days ?? before.days ?? null, named: true };
   const pieces = Number(words.replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
   // "With more time" is not the number of days that we spoke about before.
   if (!days && /\b(more|longer|extra) (time|days)\b|\blonger\b/i.test(words)) before = { pieces: before.pieces };
@@ -26,19 +29,67 @@ export function feasible({ pieces, days }) {
   if (pieces > DATA.freePieces && days && capacity(days) < DATA.freePieces) return capacity(days) < DATA.minimum ? `No. In ${days} sewing days we could make only ${capacity(days)}, and our smallest order is ${DATA.minimum}.` : `Not all of them. In ${days} sewing days we can make ${capacity(days)} of the ${pieces}, and we never take more than ${DATA.freePieces} at once.`;
   if (pieces > DATA.freePieces) return `Not all of them. We never take more than ${DATA.freePieces} pieces at once, and that needs ${LONGEST} sewing days. Another workshop would have to make the other ${pieces - DATA.freePieces}.`;
   const needed = daysFor(pieces);
-  if (!days) return `Yes, if you give us ${needed} sewing days: we sew ${DATA.perDay} pieces a day. In 8 sewing days we can make ${capacity(8)}.`;
+  if (!days) return `Yes, if you give us ${needed} sewing days for ${pieces} pieces: we sew ${DATA.perDay} pieces a day. In 8 sewing days we can make ${capacity(8)}.`;
   if (days >= needed) return `Yes. ${pieces} pieces need ${needed} sewing days, and you give us ${days}. The price is ${money(DATA.price)} each.`;
   const part = capacity(days);
   return part < DATA.minimum ? `No. In ${days} sewing days we could make only ${part}, and our smallest order is ${DATA.minimum}. With ${needed} sewing days we could make all ${pieces}.` : `Not all of them. In ${days} sewing days we can make ${part} of the ${pieces}. With ${needed} sewing days we could make all of them.`;
 }
 
-export function answersFor(question, holds, before = {}) {
+// The list that our agent chooses from: what does the visitor mean? The facts for each topic are ours.
+export const TOPICS = ["who_we_are", "price", "total_price_for_a_number", "daily_pace_and_most_at_once", "what_limits_us", "smallest_order", "what_we_refuse", "fabric_and_specification", "days_needed", "our_counteroffer", "pieces_we_hold_and_free_room", "leaving_an_order", "who_decides"];
+export const questionsIn = (text) => String(text).split(/(?<=[?.!;])\s+|,?\s+(?:and|but|also)\s+(?=(?:what|who|which|why|how|when|where|is|are|do|does|can|could|will|would)\b)/i).map((part) => part?.trim()).filter((part) => part && /\w{2,}/.test(part)).slice(0, 4);
+export function answersFor(question, holds, before = {}, about = []) {
+  const parts = questionsIn(question), all = [];
+  // Each part of the message gets its answer. A later part may speak of the numbers in an earlier one.
+  let talk = before;
+  for (const part of parts.length ? parts : [question]) {
+    const own = answersToOne(part, holds, talk);
+    if (parts.length < 2 || !own.fallback) all.push(...own.slice(0, parts.length > 1 ? 1 : 3));
+    const order = readOrder(part, talk);
+    if (order.named) talk = { ...talk, pieces: order.pieces, days: order.days };
+  }
+  const topics = about.map((name) => topic(name, holds, talk)).filter(Boolean);
+  if (parts.length > 1 && !all.length && !topics.length) all.push(...answersToOne(question, holds, before));
+  const only = parts.length < 2 && topics.length && answersToOne(question, holds, before).fallback;
+  return [...new Set([...(only ? [] : all), ...topics])].slice(0, 5);
+}
+// Pieces that we already hold are not free for another order.
+const room = (order, holds) => { const held = heldNow(holds), free = order.days ? Math.max(0, capacity(order.days) - held) : null; return held && order.pieces > free && free !== null ? `Not now. We already hold ${held} pieces in this browser, so in ${order.days} sewing days we have room for ${free} more.` : feasible(order); };
+const heldNow = (holds) => holds.filter((hold) => hold.status === "held").reduce((sum, hold) => sum + hold.pieces, 0);
+const roomNow = (holds) => (heldNow(holds) ? `We already hold ${heldNow(holds)} pieces in this browser, so in 8 sewing days we have room for ${Math.max(0, capacity(8) - heldNow(holds))} more.` : `We hold nothing in this browser now, so all of our ${capacity(8)} pieces in 8 sewing days are free.`);
+const offerInstead = ({ pieces, days }) => {
+  const some = days ? capacity(days) : 0, target = Math.min(Math.max(pieces ?? DATA.freePieces, DATA.minimum), DATA.freePieces), needed = daysFor(target);
+  return `${some >= DATA.minimum && some < target ? `We could make ${some} in ${days} sewing days. ` : ""}Our best proposal is ${target} pieces in ${needed} sewing days, at ${money(DATA.price)} each.${pieces > target ? ` Another workshop would have to make the other ${pieces - target}.` : ""} It is a proposal, and not a hold.`;
+};
+const LEAVING = `If we leave before sewing starts, our hold ends and the offer changes. ${DATA.leadName} looks for our pieces at its other partners, and the buyer has to approve the new offer. The buyer pays nothing here.`;
+function topic(name, holds, order) {
+  if (!TOPICS.includes(name)) return null;
+  const facts = aboutUs(holds);
+  return { who_we_are: `We are ${DATA.name}. ${facts.aboutUs} ${facts.howWeWork}`, price: `${facts.price} It is the same for any number of pieces.`,
+    total_price_for_a_number: order.pieces ? `${order.pieces} pieces would cost ${money(order.pieces * DATA.price)} together, at ${money(DATA.price)} each.` : facts.price,
+    daily_pace_and_most_at_once: facts.limits, what_limits_us: `Up to ${LONGEST} sewing days our pace limits us: ${DATA.perDay} pieces a day. After that it is our size: never more than ${DATA.freePieces} at once.`,
+    smallest_order: `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`, what_we_refuse: facts.refusals, fabric_and_specification: `We sew one thing here: ${facts.specification}`,
+    days_needed: order.pieces ? feasible({ pieces: order.pieces, days: null }) : `We sew ${DATA.perDay} pieces a day, so our biggest order of ${DATA.freePieces} pieces needs ${LONGEST} sewing days.`,
+    our_counteroffer: offerInstead(order), pieces_we_hold_and_free_room: `${facts.holds} ${roomNow(holds)}`, leaving_an_order: LEAVING, who_decides: "Our own rules set the price and the limits, and our owner can leave an order. Nobody can change them in this chat." }[name] ?? null;
+}
+function answersToOne(question, holds, before = {}) {
   const facts = aboutUs(holds), words = digits(question), order = readOrder(question, /\b(how many|what quantity|how much can)\b/i.test(question) ? { days: before.days } : before), out = [], why = /^\s*(so |but |and )?(why|what (prevents|stops))\b/i.test(words);
   const others = new RegExp(`\\b(${[...DATA.others ?? [], "other workshops?"].map((name) => name.split(" ")[0] === "other" ? name : `${name.split(" ")[0]}`).join("|")})\\b`, "i");
   if (others.test(words)) return [`We know only our own prices, limits and holds, and not those of another workshop. ${DATA.leadName} brings the answers together.`];
+  // "Put 100 aside for me" is no question. A plain yes would sound like a hold.
+  const asks = /\?|^\s*(how|what|which|why|who|when|can|could|would|do|does|is|are|and|but|so)\b/i.test(words);
+  const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|how much)\b(?! can)/i.test(words);
+  if (/\b(instead|propos\w*|counter ?offers?|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
+  if (/\b(busy|room|free (now|capacity|room)|availab\w*|spare)\b/i.test(words)) return [topic("pieces_we_hold_and_free_room", holds, order)];
+  if (/\b(you|workshop) (leave|left|withdraw|quit|cancel|walk away)\b/i.test(words) && /\b(if|what happens|when)\b/i.test(words)) return [LEAVING];
+  if (!order.named && /\b(main|real|biggest|which|what) (is )?(your )?(main |biggest )?(limit\w*|bottleneck|constraint)\b/i.test(words)) return [topic("what_limits_us", holds, order)];
+  if (!order.named && /\bhow (long|many days)\b[^]*\b(biggest|largest|maximum|full|most)\b/i.test(words)) return [topic("days_needed", holds, {})];
+  if (!order.named && before.pieces && /\b(when|how long|ready|soon\w*|how many days)\b/i.test(words) && !/\bmore\b/i.test(words)) return [topic("days_needed", holds, before)];
+  if (!order.named && /\b(less money|bulk|volume|cheaper|discount|lower)\b[^]*\b(more|large\w*|big\w*|bulk|volume)\b/i.test(words)) return [topic("price", holds, order)];
   const add = (test, text) => { if (test.test(words) && out.length < 2 && !out.includes(text)) out.push(text); };
   add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left)\b/i, facts.holds);
-  if (order.named && !why && !/\b(what|why|which) (is|are)\b.*\b(minimum|smallest|price)\b/i.test(words)) out.push(feasible(order));
+  if (priced) out.push(topic("total_price_for_a_number", holds, order));
+  if (order.named && !why && !/\b(what|why|which) (is|are)\b.*\b(minimum|smallest|price)\b/i.test(words)) out.push(`${room(order, holds)}${asks ? "" : " This is only an answer, and not a hold: nothing is set aside."}`);
   if (!order.named) add(/\b(feasible|possible|what would (help|change|make)|need to change)\b/i, before.pieces ? feasible(before) : `An order works for us from ${DATA.minimum} to ${DATA.freePieces} pieces, with one sewing day for every ${DATA.perDay}, and with our specification.`);
   if (!order.named) add(/\b(longer|more (time|days)|extra (time|days)|later|extend\w*)\b/i, `Yes, up to a point. We sew ${DATA.perDay} pieces a day, so with ${LONGEST} sewing days or more we can make ${DATA.freePieces}, and never more at once.`);
   add(/\b(why|how come)\b.*\b(minimum|smallest|at least|small order)\b|\bminimum\b.*\bwhy\b/i, `${facts.howWeWork} Below that we say no.`);
@@ -49,5 +100,5 @@ export function answersFor(question, holds, before = {}) {
   add(/\b(who|story|about you|family|team|tell me about|introduce|your workshop)\b/i, `We are ${DATA.name}. ${facts.aboutUs} ${facts.howWeWork}`);
   add(/\b(fabric|cotton|spec\w*|sizes|what size|colou?rs?|garment|what do you (make|sew)|shirts?|jackets?|dress\w*)\b/i, `We sew one thing here: ${facts.specification}`);
   add(/\b(other|partners?|three needles|together)\b/i, `We speak only for ${DATA.name}. ${DATA.leadName} brings workshops together, and each one answers for itself.`);
-  return out.length ? out : [facts.limits];
+  return out.length ? out : Object.assign([facts.limits], { fallback: true });
 }

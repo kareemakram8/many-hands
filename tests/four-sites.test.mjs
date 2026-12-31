@@ -34,7 +34,7 @@ test("four sites have their own address, agents, files and rules", () => {
 });
 test("each agent has only the tools it needs, and none can record a price, hold or withdrawal", () => {
   const tools = (id) => Object.fromEntries(JSON.parse(read(id, `${id}.network.json`)).tools.map((tool) => [tool.name, tool.tools ?? []]));
-  assert.deepEqual(tools("three_needles").order_desk, ["website_get_order", "website_try_order", "website_set_order", "website_approve_offer", "partner_contact"]);
+  assert.deepEqual(tools("three_needles").order_desk, ["website_get_order", "website_try_order", "website_find_options", "website_set_order", "website_approve_offer", "partner_contact"]);
   assert.deepEqual(tools("three_needles").partner_contact, ["website_get_order", ...PARTNERS.map((partner) => `${partner.origin}/${partner.id}`)]);
   for (const partner of PARTNERS) {
     assert.deepEqual(tools(partner.id)[`${partner.id}_assistant`], ["website_get_workshop", "website_get_quote"]);
@@ -44,7 +44,7 @@ test("each agent has only the tools it needs, and none can record a price, hold 
 test("every agent action that writes asks the visitor first", () => {
   const source = read("three_needles", "site-actions.js");
   const effects = Object.fromEntries([...source.matchAll(/name: "(\w+)"[\s\S]*?effect: "(\w+)"/g)].map(([, name, effect]) => [name, effect]));
-  assert.deepEqual(effects, { get_order: "read", try_order: "read", set_order: "irreversible", approve_offer: "irreversible" });
+  assert.deepEqual(effects, { get_order: "read", try_order: "read", find_options: "read", set_order: "irreversible", approve_offer: "irreversible" });
   const script = read("three_needles", "site.js");
   for (const name of ["set_order", "approve_offer"]) assert.ok(script.includes(`"${name}": {`) && script.includes(`action === "${name}"`), `${name} has its own dialog`);
   for (const partner of PARTNERS) assert.ok(!/effect: "(write|irreversible)"/.test(read(partner.id, "site-actions.js")), `${partner.id}'s agent cannot write`);

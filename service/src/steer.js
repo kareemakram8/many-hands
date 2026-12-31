@@ -14,6 +14,12 @@ const CHANGE = /\b(change|reduce|increase|cut|raise|lower|make|set|extend|shorte
 const NOT_OURS = /\b(card|embroider\w*|deliver\w*|ship\w*|phone|e-?mail)\b/i;
 const isPartner = (name) => !name.startsWith("website_") && name !== "render_cruse" && name !== "partner_contact";
 
+// A goal, not a plan: our code looks for the plan.
+const GOAL = /\b(earliest|soonest|fastest|how (soon|quickly|fast)|budget|afford|ceiling)\b|\bonly have\b[^.?!]*\d/i;
+// The buyer wants something done, and not only an answer.
+const DO = /\b(approv\w*|change|set|start|cancel|ask|contact|order|reserve|book|hold)\b/i;
+const READS = ["website_get_order", "website_try_order", "website_find_options"];
+const several = (text) => (text.match(/\?/g) ?? []).length > 1 || /\b(and|but|also)\b,?\s+(what|who|which|why|how|when|where|is|can|could|would|then)\b/i.test(text);
 // A step needs few words: a tool call about 100 tokens, a report about 60. A small model
 // sometimes goes on and on, and one real run took 79 seconds. These limits stop that.
 export const MOST = { tool: 500, talk: 160, free: 900 };
@@ -49,6 +55,12 @@ function choose({ messages, tools = [] }) {
     // The buyer gave the order that is already on the page, and wants help with it: ask the partners.
     // The buyer still allows each contact.
     if (used.join() === "website_set_order" && /\balready \d+ uniforms\b/.test(String(since.at(-1)?.content)) && /\b(help|fulfil\w*|can you|could you|possible|arrange|organi[sz]e)\b/i.test(question)) return only((name) => name === "partner_contact");
+    // The what-if came back empty, because its number was left out. One more try.
+    if (used.length === 1 && /Nothing to try/.test(String(since.at(-1)?.content))) return only((name) => name === used[0], "auto");
+    // A message with two questions may need two reads. A third step is the answer.
+    if (used.length === 1 && READS.includes(used[0]) && several(question) && has("website_find_options") && !CHANGE.test(question)) return only((name) => READS.includes(name) && name !== used[0], "auto");
+    if (!used.length && GOAL.test(question) && has("website_find_options") && !NOT_OURS.test(question) && !DO.test(question)) return only((name) => name === "website_find_options");
+    if (used.length && used.every((name) => READS.includes(name)) && used.includes("website_find_options")) return talk;
     // A what-if reads and changes nothing. After it, only the answer is left.
     if (WHAT_IF.test(question) && has("website_try_order") && !NOT_OURS.test(question)) return used.length ? talk : /\d|\b(without|leav\w*|left|withdr\w*|remove\w*|quits?|week)\b/i.test(question) ? only((name) => name === "website_try_order") : only((name) => name === "website_get_order");
     if (used.join() === "website_try_order") return talk;
@@ -61,6 +73,10 @@ function choose({ messages, tools = [] }) {
     if (!used.length && about) return only((name) => name === "website_get_order");
     // It has been read, and nothing has to be done: answer, and start nothing.
     if (used.join() === "website_get_order" && about && !/\b(change (it|the order)|ask (your|the)|get (me )?(a )?quotes?)\b/i.test(question)) return talk;
+    // Words that no rule knows: the model decides what they mean, and which of our facts fit. It must
+    // read something first, so that it never answers from nothing.
+    if (!used.length && has("website_find_options") && !NOT_OURS.test(question) && !DO.test(question) && /\w{3,}[^]*\s[^]*\w{2,}/.test(question)) return only((name) => READS.includes(name));
+    if (used.length === 1 && READS.includes(used[0]) && !DO.test(question)) return talk;
     // Partners are contacted only when the buyer speaks of them.
     if (used.includes("partner_contact") || !/\b(quotes?|partners?|workshops?|ask)\b/i.test(question)) return only((name) => name !== "partner_contact", "auto");
   }

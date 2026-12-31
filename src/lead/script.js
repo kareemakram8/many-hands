@@ -10,8 +10,9 @@ import { canAsk, comparison, headline, nextStep, openView, stillAnswering, VIEW_
 import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 import { DATA } from "./js/workshop-data.js";
 import { AgentTalk, laneView, trail } from "./js/agent-talk.js";
-import { checkUp, explainFor, explanations, fitting, goodQuestions, mentioned, report, resolve } from "./js/explain.js";
-import { readScenario, wayOut, whatIf } from "./js/what-if.js";
+import { checkUp, explanations, goodQuestions, mentioned, questionsIn, relevant, report, resolve } from "./js/explain.js";
+import { LABEL, readScenario, wayOut, whatIf } from "./js/what-if.js";
+import { compare, findOptions, readCompare, readGoal } from "./js/options.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const nameOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id)).short;
@@ -43,6 +44,7 @@ class LeadPage {
     $("#change-order").addEventListener("click", () => { this.openPart("order"); $("#pieces").focus(); $("#pieces").select(); });
     $("#open-chat").addEventListener("click", () => this.talkToAgent());
     $("#what-if-close").addEventListener("click", () => { this.trial = null; this.render(); $("#next-title").focus({ preventScroll: true }); });
+    $("#what-if-ask").addEventListener("click", () => { const { order } = this.trial; sayInChat(`Ask our partners about ${order.pieces} uniforms in ${order.days} days.`); this.talkToAgent(); });
     $("#what-if-use").addEventListener("click", () => { const { order } = this.trial; this.openPart("order"); $("#pieces").value = order.pieces; $("#days").value = order.days; this.typed = true; $("#order-form button").focus(); $("#order-form").scrollIntoView({ block: "center" }); });
     setUpFolds();
   }
@@ -79,36 +81,102 @@ class LeadPage {
   // What the lead agent may tell, worked out from the order and from the partners' own limits.
   explanations() {
     const view = this.getState(), stuck = view.offer.missing && view.partners.some((partner) => partner.answer === "offered");
-    return explanations(view, { lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, talks: this.talk.limits(), wayOut: stuck ? wayOut(view, this.rules(), view.job)?.words : "" });
+    return explanations(view, { lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, talks: this.talk.limits(), wayOut: stuck ? wayOut(view, this.rules(), view.job)?.words : "", options: this.options(view) });
   }
   // With a question: the answer that fits it. With null: everything we can explain.
-  explain(question) { const all = this.explanations(); return question === null ? all.map((item) => item.text).join(" ") : this.trialOf(question)?.words ?? explainFor(resolve(question, this.getState(), this.last), all); }
+  explain(question) { const all = this.explanations(); return question === null ? all.map((item) => item.text).join(" ") : this.answersTo(question, all).join(" "); }
+  // The facts for every part of the message: what the words ask for, and what the agent chose.
+  answersTo(question, all = this.explanations()) {
+    const trial = this.trialOf(question), view = this.getState();
+    if (!trial) return relevant(resolve(question, view, this.last), all, this.picked).map((item) => item.text);
+    const rest = questionsIn(question).filter((part) => !/\d/.test(part) && !this.planIn(part) && /^(what|who|whose|which|why|how|where|does|do|tell|explain)\b/i.test(part));
+    return [...rest.length && questionsIn(question).length > 1 ? relevant(resolve(rest.join(" "), view, this.last), all, []).map((item) => item.text).slice(0, 3) : [], trial.words];
+  }
+  // Would more days be cheaper? Worked out once for each offer.
+  options(view) {
+    const key = `${view.orderRef}/${view.offer.version}`;
+    if (this.optionsFor !== key) {
+      this.optionsFor = key; this.lower = "";
+      if (!view.offer.missing && view.partners.some((partner) => partner.answer === "offered") && !view.partners.some((partner) => partner.answer === "left")) { const best = findOptions(view, this.rules(), { goal: "lower_cost" }); if (best.order?.days > view.job.days) this.lower = `With ${best.order.days} days it would be about EGP ${best.total.toLocaleString("en-US")}.`; }
+    }
+    return { lower: this.lower };
+  }
 
   // ---- what the agents hear of one question, and what-ifs ----
   // The rules of a real order, with the limits that each partner's own code gave us.
   rules() { return { lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
   // Read in code from the buyer's own words, so a wrong number in the model's call changes nothing.
-  trialOf(question) { const scenario = readScenario(question, this.getState(), { last: this.last }); return scenario ? whatIf(this.getState(), this.rules(), scenario) : this.tried ?? null; }
+  // The last what-if stays in mind for one more question: "And in 12 days?"
+  planIn(question) {
+    const view = this.getState(), rules = this.rules(), several = readCompare(question, view), goal = !several && readGoal(question, view);
+    if (several) return compare(view, rules, several);
+    if (goal) return findOptions(view, rules, goal);
+    const scenario = readScenario(question, view, { last: this.last, trial: this.trial });
+    return scenario ? whatIf(view, rules, scenario) : null;
+  }
+  trialOf(question) {
+    if (this.read?.question !== question || this.read.version !== this.order.s.offer.version) this.read = { question, version: this.order.s.offer.version, plan: this.planIn(question) ?? questionsIn(question).map((part) => this.planIn(part)).find(Boolean) ?? null };
+    return this.read.plan ?? this.tried ?? null;
+  }
   tryOrder(args) {
-    const own = this.question && readScenario(this.question, this.getState(), { last: this.last });
-    this.tried = whatIf(this.getState(), this.rules(), own ?? { pieces: args.pieces ?? null, days: args.days ?? null, without: args.without ?? [] });
+    // Our reading of the buyer's words comes first. When they are unfamiliar, the agent's reading
+    // counts, but only with numbers that the buyer said, or that add up from them.
+    const own = this.question && this.trialOf(this.question);
+    if (own) return own;
+    const { pieces, days } = this.wanted(args), { job } = this.order.s;
+    // Nothing would change: "possible, the same as now" would sound like an answer, and it is none.
+    if (pieces === job.pieces && days === job.days && !(args.without ?? []).length) return { ok: false, reason: "Nothing to try: the buyer's number, or the partner to leave out, is missing. Fill in pieces, days or without. If the buyer did not say it, ask one short question." };
+    const plan = whatIf(this.getState(), this.rules(), { pieces, days, without: args.without ?? [] });
+    this.tried = this.tried && this.tried.scenario !== plan.scenario && this.tried.order && plan.order ? compare(this.getState(), this.rules(), [this.tried, plan].map((item) => ({ ...item.order, without: item.without }))) : plan;
     return this.tried;
+  }
+  findOptions(args) {
+    const own = this.question && this.trialOf(this.question);
+    if (own) return own;
+    const said = (digits(this.question ?? "").match(/\d+/g) ?? []).map(Number), { pieces, days } = this.wanted(args);
+    if (args.goal === "within_budget" && !(said.includes(args.budget) && args.budget >= 100)) return { ok: false, reason: "The buyer gave no amount of money. Ask for it in one short question." };
+    this.tried = findOptions(this.getState(), this.rules(), { goal: args.goal, pieces, days, budget: args.budget ?? null });
+    return this.tried;
+  }
+  // ---- one question to the partners about another plan ----
+  otherPlan(question) {
+    if (question.startsWith(ASK_WORDS) || !/\b(ask|check with|negotiate with|talk to|speak (to|with)|confirm with)\b[^.?!]*\b(them|they|partners?|workshops?|everyone|everybody|all|safsaf|blue thimble|corner loom)\b/i.test(question)) return null;
+    const view = this.getState(), { job } = view;
+    if (!view.partners.some((partner) => partner.answer === "offered")) return null;
+    const read = this.trialOf(question) ?? (/\d/.test(question) ? this.planIn(`What if ${question.replace(/\b(safsaf|blue thimble|corner loom)\b/gi, "them")}`) : null), named = read?.order ?? null, last = this.trial?.order ?? null, differs = (plan) => plan && (plan.pieces !== job.pieces || plan.days !== job.days);
+    if (differs(named)) return named;
+    if (/\d/.test(question) || !/\b(could|can|if|about|more|stretch|that|this|it|flexib\w*|help|plan)\b/i.test(question)) return null;
+    if (differs(last)) return last;
+    const out = view.offer.missing ? wayOut(view, this.rules(), job) : null;
+    return out?.days ? { pieces: job.pieces, days: out.days } : null;
+  }
+  // What they said, and what it means together. Worked out from their answers, on an order that is never saved.
+  otherAnswer(other, contacted) {
+    if (!other || !contacted) return "I did not reach our partners. Your order has not changed.";
+    const { job, terms, answers } = other, nameOfPartner = (id) => PARTNERS.find((partner) => partner.id === id).name, trial = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, storage: { getItem: () => null, setItem: () => {} } });
+    trial.startOrder(job);
+    const said = PARTNERS.map(({ id, origin }) => { const item = answers[id]; if (item?.answer !== "offered") return `${nameOfPartner(id)} ${{ refused: `said no: ${item?.reason}`, declined: "was not contacted, as you chose", not_valid: "gave an answer that we cannot use" }[item?.answer] ?? "gave no answer"}`; trial.acceptQuote({ origin, name: "get_quote", args: terms, status: "succeeded", ticket: trial.ticket(), result: { ok: true, workshop: id, ...terms, askedFor: terms.pieces, ...item } }); return `${nameOfPartner(id)} could make ${item.canMake}`; });
+    const { offer } = trial.view(), shares = offer.shares.map((share) => ({ ...share, name: share.workshop === LEAD.id ? "we" : nameOfPartner(share.workshop) })), possible = !offer.missing, scenario = `${job.pieces} uniforms in ${job.days} days`;
+    const words = `We asked about ${scenario}. ${said.join(". ").replace(/\.\./g, ".")}. ${possible ? `So it is possible: ${shares.map((share) => `${share.name} ${share.pieces}`).join(", ")}. The total would be ${money(offer.total)}. To use this plan, change the order to it and confirm. Then our partners answer one more time, for the real order.` : `So ${offer.missing} pieces would still have no workshop.`} ${LABEL}`;
+    this.tried = { hypothetical: true, confirmed: true, scenario, order: job, without: [], possible, couldMake: job.pieces - offer.missing, missing: offer.missing, shares, total: possible ? offer.total : null, key: [possible ? offer.total : offer.missing], words, label: LABEL };
+    this.read = null;
+    return words;
   }
   // The one line that every partner gets. The agents copy it, and quote-capture.js checks it.
   partnerLine() { const { pieces, sewingDays, specVersion } = this.order.askTerms(); return `${pieces} uniform_set, ${sewingDays} sewing days, ${specVersion}`; }
   forAgents() {
-    const view = this.getState(), all = this.explanations(), fits = this.question ? fitting(resolve(this.question, view, this.last), all) : [], trial = this.question ? this.trialOf(this.question) : null;
+    const view = this.getState(), all = this.explanations(), fits = this.question ? relevant(resolve(this.question, view, this.last), all, this.picked) : [], trial = this.question ? this.trialOf(this.question) : null;
     return { ...(trial ? { whatIf: trial.words } : {}), answers: (fits.length ? fits : all.filter((item) => ["is anything in the way", "what to do next"].includes(item.topic))).map((item) => item.text), otherTopics: all.filter((item) => !fits.includes(item)).map((item) => item.topic).join("; "),
       check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words, lineForPartners: this.partnerLine() };
   }
-  turnStarts(question) { this.question = question; this.tried = null; this.proposal = null; this.happened = ""; }
+  turnStarts(question) { this.question = question; this.picked = []; this.read = null; this.tried = null; this.proposal = null; this.happened = ""; }
   // After the turn the page remembers which workshop the talk was about, for "Can they make more?"
   turnEnds(question, answer) {
     const view = this.getState(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0];
     this.last = mentioned(question, view) ?? first?.id ?? this.last ?? null;
-    const trial = this.trialOf(question);
+    const trial = this.tried?.confirmed ? this.tried : this.trialOf(question);
     this.trial = trial ? { ...trial, version: view.offer.version, orderRef: view.orderRef } : null;
-    this.question = this.tried = null;
+    this.question = this.tried = this.read = null;
     this.render();
   }
   // An order change in the chat ends in one of three ways, and the buyer reads which.
@@ -264,6 +332,7 @@ class LeadPage {
     $("#what-if-label").textContent = trial.label;
     $("#what-if-tape").hidden = !trial.shares;
     if (trial.shares) this.fillTape($("#what-if-tape"), trial.shares, trial.order.pieces, trial.missing);
+    $("#what-if-ask").hidden = !trial.order || Boolean(trial.confirmed) || trial.without.length > 0 || !view.partners.some((partner) => partner.answer === "offered") || (trial.order.pieces === view.job.pieces && trial.order.days === view.job.days);
     $("#what-if-use").hidden = !trial.order || trial.without.length > 0 || (trial.order.pieces === view.job.pieces && trial.order.days === view.job.days);
   }
   // The steps are also the way back: a step that has begun opens its part of the page.

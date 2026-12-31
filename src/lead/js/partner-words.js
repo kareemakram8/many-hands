@@ -26,9 +26,9 @@ export function disagreement(words, quote) {
   if (words.split(/(?<=[.!?])\s+/).some((part) => PROMISE.test(part) && !NOT.test(part))) return "a promise that nobody made";
   const said = words.replace(/\bSPEC-\d+\b/gi, "");
   if (!quote.ok) return new RegExp(NUMBER).test(said.replace(new RegExp(`\\b(${[quote.asked, quote.days, quote.smallest].filter(Boolean).join("|") || "x"})\\b`, "g"), "")) && /\bEGP\b/.test(said) ? "a price without a quote" : null;
-  const { canMake, pricePerPiece, minimumPieces, askedFor, sewingDays, piecesPerDay, mostAtOnce } = quote;
+  const { canMake, pricePerPiece, minimumPieces, askedFor, sewingDays, piecesPerDay, mostAtOnce, counter } = quote;
   for (const [, before, after] of said.matchAll(new RegExp(`EGP\\s*(${NUMBER})|(${NUMBER})\\s*EGP`, "gi"))) if (![pricePerPiece, canMake * pricePerPiece].includes(value(before ?? after))) return "another price";
-  const known = new Set([canMake, pricePerPiece, minimumPieces, askedFor, sewingDays, piecesPerDay, mostAtOnce, askedFor - canMake, canMake * pricePerPiece]);
+  const known = new Set([canMake, pricePerPiece, minimumPieces, askedFor, sewingDays, piecesPerDay, mostAtOnce, askedFor - canMake, canMake * pricePerPiece, counter?.pieces, counter?.sewingDays]);
   for (const [number] of said.matchAll(new RegExp(NUMBER, "g"))) if (!known.has(value(number))) return "a number that is not in the quote";
   if (![canMake].every((number) => new RegExp(`\\b${number}\\b`).test(said)) && !/\ball\b/i.test(said)) return "no quantity";
   return null;

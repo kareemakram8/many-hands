@@ -27,6 +27,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       const { entry, args } = plan[index];
       const origin = new URL(entry.base).origin;
       if (origin === own) return;
+      if (order.other) { const answer = order.acceptOther({ origin, name: entry.name, args, status: receipt.status, result: receipt.result }); if (!answer.ok) console.warn("Answer about another plan not used:", origin, answer.reason); return onChange(); }
       const outcome = order.acceptQuote({ origin, name: entry.name, args, status: receipt.status, result: receipt.result, ticket });
       if (!outcome.ok) console.warn("Quote not used:", origin, outcome.reason);
       const id = order.partners.find((partner) => partner.origin === origin)?.id;
@@ -45,8 +46,9 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
     if (partner && retry.has(partner.id)) return "decline";
-    if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.askTerms())) { misread = true; console.info("Not sent: a question about another order.", info.requestText); return "decline"; }
+    if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.other?.terms ?? order.askTerms())) { misread = true; console.info("Not sent: a question about another order.", info.requestText); return "decline"; }
     contacted = true;
+    if (order.other) { const answer = await consent(info); if (partner && info.kind === "network") order.otherAllowed(partner.id, answer !== "decline"); onChange(); return answer; }
     if (partner) talk?.asks(partner.id, info.requestText);
     const decision = await consent(info);
     if (partner) { order.consentGiven(partner.id, decision !== "decline"); talk?.decided(partner.id, decision !== "decline"); onChange(); }
@@ -60,6 +62,19 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     page?.turnStarts(asked);
     try {
       const before = [...(engine.history ?? [])];
+      // "Ask them if they could do it in 11 days": one question about one other plan. The partners get
+      // the same exact kind of line as for the order, and the order stays as it is.
+      const plan = page?.otherPlan(asked);
+      if (plan) {
+        const open = order.openOther(plan), line = open.ok && askLine(open.terms);
+        let result = open.ok ? await turn(line, ...args.slice(1)) : { text: "" };
+        if (open.ok && !contacted) { engine.history = [...before]; result = await turn(line, ...args.slice(1)); }
+        const words = open.ok ? page.otherAnswer(order.closeOther(), contacted) : `${open.reason} Your order has not changed.`;
+        engine.history = [...before, { role: "user", content: asked }, { role: "assistant", content: words }];
+        delete result.presentation;
+        page.turnEnds(asked, words);
+        return { ...result, text: words };
+      }
       let result = await turn(...args);
       // In one of ten real runs the model answered this button without asking anyone. Then the
       // page starts the agents one more time, by itself, as if the first answer never came.
@@ -91,6 +106,6 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       }
       page?.turnEnds(asked, result.text);
       return result;
-    } finally { retry.clear(); order.turnEnded(); onChange(); }
+    } finally { order.other = null; retry.clear(); order.turnEnded(); onChange(); }
   };
 }

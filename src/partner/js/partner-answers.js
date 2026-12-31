@@ -47,9 +47,9 @@ export function checkAnswers(engine, facts, { talk, holds }) {
   const turn = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
     quote = null;
-    const question = String(args[0]), answers = answersFor(question, holds(), talk);
-    talk.question = question;
-    const result = await turn(...args), checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
+    const question = String(args[0]);
+    talk.question = question; talk.picked = [];
+    const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked), checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
     // Remember the order that the talk is about, for "And in 12 days?" and "Why not?"
     const order = readOrder(question, talk);
     if (quote) Object.assign(talk, { pieces: quote.askedFor ?? order.pieces, days: quote.sewingDays ?? order.days, refused: quote.ok ? null : quote.reason });

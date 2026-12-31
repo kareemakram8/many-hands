@@ -44,6 +44,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/lazy-model.mjs KIT MODULES
     node tests/experience.mjs KIT MODULES
     node tests/conversation.mjs KIT MODULES
+    node tests/negotiation.mjs KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
     node tests/browser.mjs KIT MODULES --slow

@@ -30,11 +30,15 @@ export class AgentTalk {
   quoted(id, result, args, used) {
     const quote = { ok: result?.ok === true && used, asked: args.pieces, days: args.sewingDays, askedFor: args.pieces, sewingDays: args.sewingDays };
     for (const name of ["canMake", "pricePerPiece", "minimumPieces", "piecesPerDay", "mostAtOnce"]) quote[name] = isCount(result?.[name]);
+    // What it could do with more days. Only at the price of its own quote, and within its own limits.
+    const offer = result?.counteroffer, fair = used && offer && isCount(offer.pieces) && isCount(offer.sewingDays) && offer.sewingDays <= 365 && offer.pricePerPiece === (result.pricePerPiece ?? offer.pricePerPiece) && offer.sewingDays >= args.sewingDays && offer.pieces > (quote.canMake ?? 0) && offer.pieces <= (quote.mostAtOnce ?? 0) && offer.pieces <= (quote.piecesPerDay ?? 0) * offer.sewingDays;
+    if (fair) quote.counter = { pieces: offer.pieces, sewingDays: offer.sewingDays };
     this.set(id, { quote, refused: result?.ok === false && used, stage: "answer" });
   }
   // The kit reports every step of every agent. We keep the steps between two workshops.
   listen(trace) {
     trace?.addEventListener("event", ({ detail: event }) => {
+      if (this.order.other) return; // a question about another plan is not a step of this order
       if (event.kind === "remote_fetch" || event.kind === "remote_call") {
         const id = this.idOf(event.peerOrigin);
         if (!id || !this.s.lanes[id] || this.s.orderRef !== this.order.s.orderRef) return;
@@ -54,7 +58,7 @@ export class AgentTalk {
     this.set(id, { stage: "done", words: problem ? "" : words, problem, took: lane.started ? this.now() - lane.started : null });
   }
   // What the partners' own code said about their limits, for the lead agent's explanations.
-  limits() { return Object.fromEntries(Object.entries(this.lanes()).filter(([, lane]) => lane.quote).map(([id, lane]) => [id, lane.quote])); }
+  limits() { return Object.fromEntries(Object.entries(this.lanes()).filter(([, lane]) => lane.quote).map(([id, lane]) => [id, { ...lane.quote, conflict: Boolean(lane.problem) && !["no words", "no quote"].includes(lane.problem) }])); }
   lanes() { this.lane(""); return this.s.lanes; }
 }
 

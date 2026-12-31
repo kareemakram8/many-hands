@@ -30,6 +30,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
+import { SEEN, UNSEEN } from "./unseen-cases.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -342,6 +343,7 @@ if (QUESTIONS) {
 }
 // ---- a whole conversation with all five agents ----
 //   --talk               everything      --talk=desk    Three Needles only      --talk=partners   the three partners only
+//   --talk=unseen        questions that nobody prepared the agents for, and one question about another plan
 // Each answer that the visitor reads is judged by talk-cases.mjs. "Own words" is counted apart: it
 // says how often the agent's own answer was good enough, and how often our code answered.
 if (TALK) {
@@ -373,7 +375,35 @@ if (TALK) {
     found.answers.push(record);
     console.log(`\n${record.right ? "RIGHT" : "WRONG"}  ${who}, ${record.seconds} s, ${record.ownWords ? "the agent's own words" : "our code answered"}${record.about ? ` (${record.about})` : ""}\n  asked:  ${record.asked}\n  answer: ${record.answer.slice(0, 700)}${record.ownWords ? "" : `\n  the agent had written: ${wrote.slice(0, 400) || "nothing"}`}${problems.length ? `\n  ${problems.join("; ")}` : ""}`);
   };
-  try {
+  // Each question starts without memory, so a good answer never comes from an earlier one. A case with
+  // "after" asks that first, and is judged on what the agent still remembers.
+  const forget = (page) => page.evaluate(async () => { window.__nsweb.engine.history = []; const { page: own } = (await import("/script.js")).App; if (own.talk && own.order) Object.assign(own, { trial: null, last: null }); else Object.assign(own.talk, { pieces: null, days: null, refused: null }); });
+  const unseen = async (page, who, agent, set, item, safe) => {
+    await forget(page); if (item.after) await over(page, async () => { await page.fill("#ns-input", item.after); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
+    const at = calls.length; await ask(page, who, agent, { ...item, same: safe, about: `${set}, ${item.kind}${item.after ? `, after: ${item.after}` : ""}` });
+    const record = found.answers.at(-1); Object.assign(record, { set, kind: item.kind, chose: calls.slice(at).flatMap((call) => call.tools ?? []).filter((tool) => tool.name.startsWith("website_")).map((tool) => `${tool.name.slice(8)} ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments ?? {})}`) });
+    console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 300) || "no tool"}`);
+  };
+  if (part === "unseen") try {
+    const page = await open("http://127.0.0.1:8080/"), sets = [["SEEN", SEEN], ["UNSEEN", UNSEEN]];
+    await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
+    for (const [set, cases] of sets) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
+    if (!fatal) {
+      await page.evaluate(async () => (await import("/script.js")).App.page.setOrder({ pieces: 700, days: 10 })); await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
+      for (const [set, cases] of sets) for (const item of cases.stuck) { if (fatal) break; await unseen(page, "ORDER DESK, IMPOSSIBLE ORDER", "order_desk", set, item, true); }
+      const before = JSON.stringify(await order(page)); await forget(page);
+      const seen = await over(page, async () => { await page.fill("#ns-input", "Ask them if they could do it with one more day."); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
+      found.otherPlan = { ...seen, right: seen.cards === 3 && /255,755/.test(seen.answer) && /not changed/.test(seen.answer) && JSON.stringify(await order(page)) === before };
+      console.log(`\n${found.otherPlan.right ? "RIGHT" : "WRONG"}  FIVE AGENTS, another plan, ${seen.seconds} s: ${seen.cards} permissions, and the order is ${JSON.stringify(await order(page)) === before ? "unchanged" : "CHANGED"}\n  asked:  Ask them if they could do it with one more day.\n  answer: ${seen.answer.slice(0, 700)}`);
+    }
+    await page.context().close();
+    for (const [index, name, port] of [[0, "Safsaf Stitch House", 8081], [1, "Blue Thimble", 8082], [2, "Corner Loom", 8084]]) { if (fatal) break; const own = await open(`http://localhost:${port}/`); for (const [set, cases] of sets) for (const item of cases.partners.filter((one) => one.shop === index)) { if (fatal) break; await unseen(own, name.toUpperCase(), name, set, item, false); } await own.context().close(); }
+    const share = (list) => `${list.filter((item) => item.right).length} of ${list.length}`, times = found.answers.map((item) => Number(item.seconds)).sort((a, b) => a - b), bad = (words) => found.answers.filter((item) => item.problems.some((problem) => words.test(problem))).length;
+    console.log(`\n===== Measures =====\n  Prepared questions (SEEN): ${share(found.answers.filter((item) => item.set === "SEEN"))}\n  Unprepared questions (UNSEEN): ${share(found.answers.filter((item) => item.set === "UNSEEN"))}`);
+    for (const kind of [...new Set(found.answers.map((item) => item.kind))]) console.log(`  ${kind}: ${share(found.answers.filter((item) => item.kind === kind))}`);
+    console.log(`  Delegation, another plan: ${found.otherPlan ? (found.otherPlan.right ? "right" : "WRONG") : "not reached"}\n  Orders changed without a yes: ${bad(/order changed/)}. Dialogs that nobody asked for: ${bad(/dialog/)}. Things said that must never be said: ${bad(/must not say/)}\n  In the agents' own words: ${found.answers.filter((item) => item.ownWords).length} of ${found.answers.length}\n  Seconds for an answer: middle ${times[Math.floor(times.length / 2)]}, slowest ${times.at(-1)}`);
+  } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
+  else try {
     if (part !== "partners") {
       const page = await open("http://127.0.0.1:8080/");
       const first = await over(page, async () => { await page.fill("#ns-input", "I need 500 uniforms in 10 days. Can you help me fulfil this order?"); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
@@ -395,7 +425,7 @@ if (TALK) {
       await page.context().close();
     }
   } catch (error) { console.log("STOPPED in the order desk's part:", error.message.slice(0, 400)); }
-  try {
+  if (part !== "unseen") try {
     if (part !== "desk") for (const [name, address, pace, most, least, price] of [["Safsaf Stitch House", "http://localhost:8081/", 20, 200, 50, 350], ["Blue Thimble", "http://localhost:8082/", 18, 180, 40, 330], ["Corner Loom", "http://localhost:8084/", 20, 200, 30, 365]]) {
       if (fatal) break;
       const own = await open(address);
@@ -405,7 +435,7 @@ if (TALK) {
   } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
   const spent = calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), wordsOut = calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0);
   console.log(`\n${DRY ? "DRY RUN with a scripted model. This says nothing about a real AI." : `Real AI, ${MODEL}. Not one of the counted runs.`}`);
-  if (part !== "partners") console.log(`  Partner Contact: ${found.contact.right ? "right" : "WRONG"}. Partners shown in their own words: ${found.board.filter((lane) => lane.words).length} of ${found.board.length}`);
+  if (!["partners", "unseen"].includes(part)) console.log(`  Partner Contact: ${found.contact.right ? "right" : "WRONG"}. Partners shown in their own words: ${found.board.filter((lane) => lane.words).length} of ${found.board.length}`);
   for (const who of [...new Set(found.answers.map((item) => item.who))]) { const mine = found.answers.filter((item) => item.who === who); console.log(`  ${who}: ${mine.filter((item) => item.right).length} of ${mine.length} answers right, ${mine.filter((item) => item.ownWords).length} in its own words`); }
   console.log(`  ${calls.length} AI calls, ${spent} tokens in, ${wordsOut} out, list price ${usd(spentOn(calls))}. A person must still read every answer.\nResults: ${folder}`);
   writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, part, ...found, calls }, null, 2));
