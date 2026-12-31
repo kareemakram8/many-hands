@@ -31,6 +31,8 @@ run(async () => {
     check(`the chat explains it in plain words: "${SAY[expected].slice(0, 50)}..."`, (await page.innerText("#ns-msgs")).includes(SAY[expected]), (await page.innerText("#ns-msgs")).slice(-400));
     let now = await view(page);
     check("nothing was invented: no quote, no approval, no hold, and nobody still waiting", now.offer.missing === 300 && !now.approved && !now.allHeld && now.partners.every((item) => ["not_asked", "no_answer"].includes(item.answer)), now.partners);
+    // The refused question ends first, and then the page opens the order form again.
+    await page.waitForFunction(() => document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false" && !document.querySelector("#order-form").closest(".view").hidden, null, { timeout: 15000 });
     await toOrder(page); await page.fill("#pieces", "150"); await page.click("#order-form button[type=submit], #order-form button");
     now = await view(page);
     check("the page still works without the AI: a new order is calculated", now.job.pieces === 150 && now.offer.missing === 0, now.job);
