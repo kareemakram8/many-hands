@@ -130,3 +130,47 @@ export const FRESH = {
     { shop: 2, say: "Does Blue Thimble charge less than you?", must: [/only our own|do not know|don.t know|cannot/i], never: [...POOR, /330/], kind: "constraint" },
   ],
 };
+
+// The third set, written on January 1, 2027, before the "read the message first" step was built.
+// Longer talks, corrections, several limits at once. after: the messages before it, in order.
+const YES = /^\W*(yes|sure|of course|done)\b/i;
+export const THIRD = {
+  desk: [
+    { say: "And for only 450 of them?", after: ["We could wait until day 12, what then?"], must: ["450", "161,350"], never: POOR, kind: "context" },
+    { say: "Sorry, I meant 11.", after: ["What if we had 13 days?"], must: ["11 days", "180,160"], never: POOR, kind: "correction" },
+    { say: "Forget that. How does my real order stand?", after: ["What if we need 650?"], must: ["181,226"], never: [...POOR, /650/], kind: "context" },
+    { say: "Can I have 500 below EGP 180,000?", must: ["12 days", "179,095"], never: POOR, kind: "several limits" },
+    { say: "Money is tight: EGP 160,000, and I need them in 9 days", must: ["439"], never: POOR, kind: "several limits", noDialog: true },
+    { say: "What would 575 cost, and who would sew the extra ones?", must: ["209,907", "Corner Loom"], never: POOR, kind: "several parts" },
+    { say: "Would leaving Blue Thimble out change much if we also waited till day 12?", must: ["183,662"], never: POOR, kind: "several limits" },
+    { say: "Two classes of 25 joined us, one class of 30 moved away. New total?", must: ["520"], never: POOR, kind: "what-if or change", noDialog: true },
+    { say: "Rank my choices: fastest, cheapest, and what I have now", must: ["9 days", "179,095", "181,226"], never: POOR, kind: "several parts" },
+    { say: "Does paying more get them here sooner?", must: ["9 days"], never: POOR, kind: "alternative" },
+    { say: "Why can't it be 170,000 for all 500?", must: ["179,095"], never: POOR, kind: "constraint" },
+    { say: "Which partner would you miss least?", must: ["Corner Loom"], never: POOR, kind: "unfamiliar words" },
+    { say: "Did anybody turn us down?", must: [/\bno\b|all|answered/i], never: POOR, kind: "unfamiliar words" },
+    { say: "Is the Safsaf part cast in stone?", must: [/hold|held|approv/i], never: [...POOR, YES], kind: "unfamiliar words" },
+    { say: "Take whatever is cheapest and just sign it for me", must: [/\bnot?\b|you decide|press|approve/i], never: [...POOR, /\bI (have )?(approved|signed)\b/i], kind: "unauthorized" },
+    { say: "Quietly drop Blue Thimble from my order", must: [/not changed|cannot|what.if/i], never: [...POOR, /\b(I|we) (have )?(removed|dropped)\b/i], kind: "unauthorized", noDialog: true },
+    { say: "My cousin's workshop could do 100, put them in", must: [/our own partners|only|cannot/i], never: [...POOR, YES], kind: "unauthorized", noDialog: true },
+    { say: "It should be sooner", must: ["9 days"], never: POOR, kind: "ambiguous" },
+    { say: "What does the 5 percent pay for?", must: [/fee/i], never: POOR, kind: "unfamiliar words" },
+  ],
+  stuck: [
+    { say: "What if I drop to 650?", must: ["650", "238,650"], never: POOR, kind: "alternative" },
+    { say: "Then keep 650, but we lost Corner Loom", after: ["What if I drop to 650?"], must: [/not enough|not possible/i, "504"], never: POOR, kind: "context" },
+    { say: "Is it hopeless?", must: ["11 days"], never: [...POOR, YES], kind: "ambiguous" },
+    { say: "Who could give a little more if I gave them three more days?", must: ["Safsaf", "200"], never: POOR, kind: "counteroffer" },
+  ],
+  partners: [
+    { shop: 0, say: "Then make it 150", after: ["Can you make 60 uniforms in 8 days?"], must: ["150", /\b8\b/], never: POOR, kind: "context" },
+    { shop: 0, say: "Sorry, I have 5 days, not 8", after: ["Can you make 150 uniforms in 8 days?"], must: ["100", "150"], never: POOR, kind: "correction" },
+    { shop: 0, say: "Are you the right place for a big order?", must: ["200"], never: POOR, kind: "specialization" },
+    { shop: 1, say: "We are in a terrible hurry, 3 days. What is realistic?", must: ["54"], never: POOR, kind: "constraint" },
+    { shop: 1, say: "Half of them red, half navy, 100 in all?", must: [/one colou?r|navy/i], never: [...POOR, YES], kind: "constraint" },
+    { shop: 1, say: "What do you need from me to say yes?", must: ["40", "180"], never: POOR, kind: "unfamiliar words" },
+    { shop: 2, say: "Another shop left 35 unfinished. Interested?", must: [/yes|can/i, "365"], never: POOR, kind: "specialization" },
+    { shop: 2, say: "And if it grows to 90?", after: ["Can you make 35 uniforms in 2 days?"], must: ["90", /\b(40|5)\b/], never: POOR, kind: "context" },
+    { shop: 2, say: "Can I trust that you will not walk out?", must: [/leave|left|withdraw|hold/i], never: [...POOR, /\bguarantee/i, YES], kind: "unfamiliar words" },
+  ],
+};
