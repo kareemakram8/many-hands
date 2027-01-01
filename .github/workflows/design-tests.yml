@@ -4,7 +4,7 @@ name: Tests before publishing
 on:
   workflow_dispatch:
   push:
-    branches: ["design/**", "agents/**"]
+    branches: ["design/**", "agents/**", "validation/**"]
 permissions:
   contents: read
 concurrency:
