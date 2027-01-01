@@ -1,0 +1,15 @@
+{
+  "note": "Demo data. This workshop is invented. Change any number here: its answers change, and no other program does.",
+  "name": "Palm Row Uniforms",
+  "tagline": "Small lots of school uniforms, from a shop that plans by the day.",
+  "contact": "No contact. This is a demo.",
+  "product": { "category": "school_uniform_set", "colours": ["navy", "grey"], "fabrics": ["cotton", "cotton blend"], "sizeFrom": 4, "sizeTo": 16 },
+  "lot": { "minimum": 24, "maximum": 120 },
+  "calendar": { "setsPerDay": 12, "cuttingDays": 1, "soldDays": [1, 2], "closedWeekdays": [] },
+  "costs": { "fabricAndTrims": 176, "minutesPerSet": 42, "costPerMinute": 2.75, "margin": 0.14, "rushWithinDays": 6, "rushExtra": 0.06 },
+  "currency": "EGP",
+  "quoteValidMinutes": 60,
+  "deskOpen": true,
+  "reopensInMinutes": 120,
+  "noWorkFor": []
+}

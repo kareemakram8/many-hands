@@ -1,0 +1,45 @@
+{
+  "type": "quote_request",
+  "contractVersion": "1.0",
+  "requestId": "5e0c8c1e-0d6a-4d0e-9a53-1f3a1f0e7c11",
+  "from": {
+    "id": "http://127.0.0.1:8080",
+    "name": "Three Needles Cooperative"
+  },
+  "to": {
+    "id": "http://localhost:8090",
+    "name": "Palm Row Uniforms"
+  },
+  "createdAt": "2027-01-04T09:00:00Z",
+  "expiresAt": "2027-01-04T09:02:00Z",
+  "orderRef": "order-7f3a9c20",
+  "product": {
+    "category": "school_uniform_set",
+    "specification": {
+      "code": "SPEC-1",
+      "text": "Navy school uniform set, cotton blend, sizes 6 to 14, one approved sample"
+    },
+    "attributes": {
+      "colour": "navy",
+      "fabric": "cotton blend",
+      "sizeFrom": 6,
+      "sizeTo": 14
+    }
+  },
+  "quantity": {
+    "amount": 500,
+    "unit": "set"
+  },
+  "deliverBy": "2027-01-12",
+  "pricing": {
+    "currency": "EGP",
+    "wholeUnits": true
+  },
+  "requirements": [
+    "Work follows one approved sample."
+  ],
+  "authorization": {
+    "scope": "quote_only",
+    "contactAllowedBy": "buyer"
+  }
+}

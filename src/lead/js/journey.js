@@ -6,10 +6,10 @@ export function journey(view, log) {
   const checked = used.filter((partner) => partner.hold?.verified).length;
   const alone = offer.missing === 0 && used.length === 0;
   const left = view.partners.filter((partner) => partner.answer === "left");
-  const asked = view.partners.some((partner) => !["not_asked", "asking"].includes(partner.answer));
-  const quotes = view.partners.filter((partner) => ["offered", "left"].includes(partner.answer)).length;
+  const ours = view.partners.filter((partner) => !partner.outside), asked = ours.some((partner) => !["not_asked", "asking"].includes(partner.answer));
+  const quotes = ours.filter((partner) => ["offered", "left"].includes(partner.answer)).length;
   const steps = [{ id: "order", name: "Order", detail: `${view.job.pieces} in ${view.job.days} days`, done: true }];
-  if (!alone) steps.push({ id: "quotes", name: "Partner quotes", detail: asked ? `${quotes} of ${view.partners.length} answered with a quote` : "You allow each contact", done: !view.partners.some((partner) => partner.answer === "asking") && (offer.missing === 0 || view.partners.every((partner) => ["offered", "left", "refused"].includes(partner.answer))) });
+  if (!alone) steps.push({ id: "quotes", name: "Partner quotes", detail: asked ? `${quotes} of ${ours.length} answered with a quote` : "You allow each contact", done: !view.partners.some((partner) => partner.answer === "asking") && (offer.missing === 0 || ours.every((partner) => ["offered", "left", "refused"].includes(partner.answer))) });
   for (const partner of left) {
     const event = log.findLast((item) => item.event === "left" && item.by === partner.id);
     const before = log.filter((item) => item.event === "approved" && (!event || item.at <= event.at)).at(-1);
@@ -35,6 +35,6 @@ export function changes(view) {
   return Object.fromEntries(ids.map((id) => [id, { before: pieces(offer.replaces.shares, id), now: pieces(offer.shares, id) }]).filter(([, item]) => item.before !== item.now));
 }
 
-const EVENTS = { order: "Order started", contact_allowed: "Contact allowed", contact_declined: "Contact declined", quote: "Quote received", quote_refused: "Order refused", quote_not_used: "Quote not used", no_answer: "No answer", other_plan: "Answer about another plan",
+const EVENTS = { outside_found: "Outside workshop found", outside_refused: "Outside workshop not used", outside_asked: "Outside workshop asked", outside_answer: "Outside answer checked", outside_in: "Outside workshop in the offer", outside_out: "Outside workshop taken out", order: "Order started", contact_allowed: "Contact allowed", contact_declined: "Contact declined", quote: "Quote received", quote_refused: "Order refused", quote_not_used: "Quote not used", no_answer: "No answer", other_plan: "Answer about another plan",
   offer: "Offer calculated", approved: "Offer approved", approval_ended: "Approval ended", hold_answer: "Hold answer", hold_checked: "Hold checked", not_held: "Not held", no_reply: "No reply", left: "Workshop left" };
 export const eventName = (event) => EVENTS[event] ?? event;

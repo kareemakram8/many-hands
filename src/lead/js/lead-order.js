@@ -19,7 +19,7 @@ const no = (reason, code = "refused") => ({ ok: false, code, reason });
 
 export class LeadOrder {
   constructor({ lead, partners, config, ownQuote, storage = localStorage, now = Date.now, id = () => crypto.randomUUID() }) {
-    Object.assign(this, { lead, partners, config, ownQuote, storage, now, id });
+    Object.assign(this, { lead, known: partners, config, ownQuote, storage, now, id });
     this.verified = new Map();
     this.pending = new Map();
     this.load();
@@ -56,6 +56,9 @@ export class LeadOrder {
     return { ok: true };
   }
 
+  // Our partners, and the outside workshops that the buyer took into this offer. An outside workshop is never
+  // one of our partners: it gives a quote through the open contract (outside-rules.js), and nothing else.
+  get partners() { return [...this.known, ...Object.values(this.s?.outside ?? {}).filter((item) => item.used).map(({ id, name, origin }) => ({ id, name, short: name, origin, outside: true }))]; }
   partner(id) { return this.partners.find((item) => item.id === id); }
   askTerms() { const { garment, pieces, sewingDays, specVersion } = this.s.job; return { garment, pieces, sewingDays, specVersion }; }
 
@@ -73,6 +76,7 @@ export class LeadOrder {
   readQuote({ origin, name, args, status, result, ticket }) {
     const partner = this.partners.find((item) => item.origin === origin);
     if (!partner || name !== "get_quote") return no("Not a quote from a listed partner.", "wrong_origin");
+    if (partner.outside) return no("An outside workshop has no place in our agents' network.", "wrong_origin");
     if (ticket !== this.s.orderRef) return no("The order changed while the partner was answering.", "wrong_order");
     if (status !== "succeeded") return this.partnerSilent(partner.id);
     if (!sameTerms(args, this.askTerms(), ["garment", "pieces", "sewingDays", "specVersion"])) return no("The partner was asked about a different order.", "wrong_terms");
@@ -152,13 +156,43 @@ export class LeadOrder {
     return list;
   }
 
+  // ---- a workshop from outside ----
+  // Its quote was checked by outside-rules.js. It stands beside the order, and changes nothing, until the
+  // buyer takes it into the offer. It counts only for this order, and only until its own end time.
+  outside(id) { return this.s.outside?.[id] ?? null; }
+  // entry: { id, origin, name, stage, ... }. Only the page's own code calls this.
+  outsideSave(id, changes) { const all = (this.s.outside ??= {}); all[id] = { ...all[id], ...changes, id, used: all[id]?.used ?? false }; this.save(); return all[id]; }
+  outsideNote(event, id, result) { this.note(event, id, result); this.save(); }
+  outsideGone(id) { if (this.outside(id)?.used) return no("It is in the offer. Take it out first.", "in_offer"); delete this.s.outside?.[id]; this.save(); return { ok: true }; }
+  outsideFresh(id) { const quote = this.outside(id)?.quote; return Boolean(quote) && quote.orderRef === this.s.orderRef && quote.expiresAt > this.now(); }
+  // What its quote would do: the same split and the same sums as for the real offer, and nothing is saved.
+  outsideEffect(id) {
+    const entry = this.outside(id), { quote } = entry ?? {}; if (!quote) return null;
+    const others = this.offers().filter((item) => item.workshop !== id), sums = (offers) => this.price(planOrder(this.s.job.pieces, offers)), one = { workshop: id, canMake: quote.canMake, minimumPieces: quote.minimumPieces, pricePerPiece: quote.pricePerPiece, fee: this.config.feeRate };
+    return { without: sums(others), with: sums([...others, one]) };
+  }
+  outsideUse(id, use) {
+    const entry = this.outside(id);
+    if (!entry) return no("No such workshop.", "unknown");
+    if (!use) { if (!entry.used) return no("It is not in the offer.", "not_used"); entry.used = false; delete this.s.partners[id]; this.note("outside_out", id, "Taken out of the offer"); this.makeOffer((offers) => planOrder(this.s.job.pieces, offers)); return { ok: true }; }
+    if (!entry.quote || entry.stage !== "checked") return no("It has no quote that we checked for this order.", "no_quote");
+    if (!this.outsideFresh(id)) return no("Its quote has ended. Ask it again.", "expired");
+    if (entry.used) return no("It is already in the offer.", "used");
+    if (!this.outsideEffect(id).with.shares.some((share) => share.workshop === id)) return no("The best plan does not need it.", "not_needed");
+    const { canMake, minimumPieces, pricePerPiece, expiresAt, deliverOn } = entry.quote;
+    entry.used = true;
+    this.s.partners[id] = { answer: "offered", canMake, minimumPieces, pricePerPiece, at: this.now(), expiresAt, deliverOn };
+    this.note("outside_in", id, `Taken into the offer: ${canMake} at most, at EGP ${pricePerPiece} each. Nothing is reserved`);
+    this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
+    return { ok: true };
+  }
+
   // Every new offer gets a new number and cancels the last approval.
   makeOffer(split) {
     const before = this.s.offer;
     const offers = this.offers();
     const plan = split(offers);
-    const partnersWork = plan.shares.filter((item) => item.workshop !== this.lead.id).reduce((sum, item) => sum + item.pieces * item.pricePerPiece, 0);
-    const fee = Math.round(partnersWork * this.config.feeRate);
+    const { fee } = this.price(plan);
     this.s.versions += 1;
     this.s.offer = { version: this.s.versions, shares: plan.shares, missing: this.s.job.pieces - plan.pieces, sewing: plan.sewing, fee, logistics: this.config.logistics, total: plan.sewing + fee + this.config.logistics,
       unallocated: offers.filter((offer) => offer.workshop !== this.lead.id).reduce((sum, offer) => sum + offer.canMake - (plan.shares.find((item) => item.workshop === offer.workshop)?.pieces ?? 0), 0), at: this.now(), replaces: this.s.approved ? { version: before.version, total: before.total, fee: before.fee, sewing: before.sewing, shares: before.shares } : before?.replaces ?? null };
@@ -174,12 +208,20 @@ export class LeadOrder {
     this.save();
   }
 
+  // The sums of one split: our fee on the others' work, and the fixed costs.
+  price(plan) {
+    const partnersWork = plan.shares.filter((item) => item.workshop !== this.lead.id).reduce((sum, item) => sum + item.pieces * item.pricePerPiece, 0), fee = Math.round(partnersWork * this.config.feeRate);
+    return { shares: plan.shares, missing: this.s.job.pieces - plan.pieces, fee, total: plan.sewing + fee + this.config.logistics };
+  }
+
   // ---- approval ----
   checkApproval(version) {
     const { offer } = this.s;
     if (version !== offer.version) return no("The offer has changed. Look at the new one first.", "old_offer");
     if (this.s.approved === offer.version) return no("This offer is already approved.", "already");
     if (offer.missing) return no(`${offer.missing} pieces still have no workshop.`, "incomplete");
+    const ended = this.partners.find((partner) => partner.outside && this.shareOf(partner.id) && !this.outsideFresh(partner.id));
+    if (ended) return no(`The quote of ${ended.name} has ended. Ask it again, or take it out of the offer.`, "outside_expired");
     if (this.now() - offer.at > OFFER_LASTS) return no("This offer is more than a day old. Start a new order to get fresh quotes.", "expired");
     return { ok: true };
   }
@@ -197,6 +239,7 @@ export class LeadOrder {
   beginRequest(id, kind) {
     if (this.pending.has(id)) return no("Already waiting for this workshop.", "busy");
     if (!this.partner(id)) return no("Not a partner.", "wrong_origin");
+    if (this.partner(id).outside) return no("This outside workshop takes no holds through this page.", "no_holds");
     if (kind === "hold") {
       if (!this.shareOf(id)) return no("This workshop has no share in the offer.", "no_share");
       if (this.s.approved !== this.s.offer.version) return no("Approve the offer first.", "not_approved");
@@ -293,7 +336,7 @@ export class LeadOrder {
     const { job, offer, approved, orderRef } = this.s;
     const own = this.offers().find((item) => item.workshop === this.lead.id);
     return { orderRef, job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: own?.canMake ?? 0, leadPrice: own?.pricePerPiece ?? null, perUniform: Math.round((offer.total / job.pieces) * 100) / 100,
-      partners: this.partners.map((partner) => ({ id: partner.id, name: partner.name, page: `${partner.origin}/`, ...this.s.partners[partner.id], share: this.shareOf(partner.id)?.pieces ?? 0,
+      partners: this.partners.map((partner) => ({ id: partner.id, name: partner.name, page: `${partner.origin}/`, ...(partner.outside ? { outside: true } : {}), ...this.s.partners[partner.id], share: this.shareOf(partner.id)?.pieces ?? 0,
         hold: this.s.holds[partner.id] ? { ...this.s.holds[partner.id], verified: this.isVerified(partner.id), earlier: this.s.holds[partner.id].offerVersion < offer.version } : null, waiting: this.pending.has(partner.id) })) };
   }
 }

@@ -137,7 +137,7 @@ const dist = join(here, "dist");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 const origin = (site) => new URL(base(site)).origin;
-const data = (shop, extra = {}) => { const { theme, folder, local, live: liveUrl, ...rest } = shop; return { ...rest, specVersion: config.specVersion, spec: config.spec, ...extra }; };
+const data = (shop, extra = {}) => { const { theme, folder, local, live: liveUrl, outside: addresses, ...rest } = shop; return { ...rest, specVersion: config.specVersion, spec: config.spec, ...extra }; };
 const writeData = (out, value) => writeFileSync(join(out, "js/workshop-data.js"), `// Written by build.mjs from sites.config.json. Invented data.\nexport const DATA = ${JSON.stringify(value, null, 2)};\n`);
 const PARTNER_CHECK = `
 // Many Hands: a number or a hold that is not in our own rules never reaches a visitor.
@@ -192,7 +192,13 @@ cpSync(join(here, "src/lead"), out, { recursive: true });
 writeData(out, data(lead));
 const example = only ? { pieces: 300, days: 10 } : { pieces: 500, days: 10 };
 const ownPieces = Math.min(lead.perDay * (example.days - config.reserveDays), lead.freePieces, example.pieces);
-writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.config.json. A known list: nothing is discovered.\nexport const LEAD = ${JSON.stringify({ id: lead.id, name: lead.name, short: lead.short })};\nexport const PARTNERS = ${JSON.stringify(partners.map((shop) => ({ id: shop.id, name: shop.name, short: shop.short, origin: origin(shop) })), null, 2)};\nexport const CONFIG = ${JSON.stringify({ specVersion: config.specVersion, spec: config.spec, feeRate: config.feeRate, logistics: config.logistics, reserveDays: config.reserveDays, example }, null, 2)};\n`);
+// The open contract for workshops from outside. The page checks with the same schema files that other developers read.
+const contract = join(here, "contract/workshop-quote/v1/schemas"), ruleOf = (name) => JSON.parse(read(join(contract, `${name}.schema.json`)));
+writeFileSync(join(out, "js/workshop-quote.js"), `// Written by build.mjs from contract/workshop-quote/v1.\nexport const EXTENSION = ${JSON.stringify(ruleOf("response").$id.replace(/\/schemas\/.*$/, ""))};\nexport const PROFILE = ${JSON.stringify(ruleOf("profile"))};\nexport const RESPONSE = ${JSON.stringify(ruleOf("response"))};\n`);
+cpSync(join(here, "contract/schema-check.mjs"), join(out, "js/schema-check.js"));
+// Addresses only, as a first idea in the form. Nothing else about an outside workshop is known to this site.
+const outside = (config.lead.outside ?? []).map((item) => (live ? item.live : item.local)).filter(Boolean);
+writeFileSync(join(out, "js/partners.js"), `// Written by build.mjs from sites.config.json. A known list: nothing is discovered.\nexport const LEAD = ${JSON.stringify({ id: lead.id, name: lead.name, short: lead.short })};\nexport const PARTNERS = ${JSON.stringify(partners.map((shop) => ({ id: shop.id, name: shop.name, short: shop.short, origin: origin(shop) })), null, 2)};\nexport const CONFIG = ${JSON.stringify({ specVersion: config.specVersion, spec: config.spec, feeRate: config.feeRate, logistics: config.logistics, reserveDays: config.reserveDays, example, product: { ...config.product, text: config.spec } }, null, 2)};\nexport const OUTSIDE = ${JSON.stringify(outside)};\n`);
 // Who pays for the AI changes these words, and nothing else on the page.
 const ownKeyGuide = `      <div><h2>What needs an AI key</h2><p>Only the agents: asking partners for quotes, and the chat. Add a key under <b>AI model settings</b> in the chat. The agents read your request and ask the partners. Code does every sum and check.</p>
         <p>Without a key you can still change the order, see what Three Needles can make, and use each partner's own site.</p></div>`;

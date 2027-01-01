@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1/schemas/response.schema.json",
+  "title": "Quote response",
+  "description": "The answer of one workshop. The structured fields count. The explanation is only for people.",
+  "type": "object",
+  "required": [
+    "type",
+    "contractVersion",
+    "requestId",
+    "responseId",
+    "from",
+    "to",
+    "createdAt",
+    "status",
+    "binding",
+    "constraints",
+    "explanation"
+  ],
+  "properties": {
+    "type": {
+      "const": "quote_response"
+    },
+    "contractVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d{1,3}$"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "responseId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "from": {
+      "$ref": "#/$defs/party"
+    },
+    "to": {
+      "$ref": "#/$defs/party"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "partial",
+        "counteroffer",
+        "refused",
+        "clarification",
+        "unavailable",
+        "unsupported",
+        "error"
+      ]
+    },
+    "binding": {
+      "const": false,
+      "description": "Always false. An answer is not an order, an approval or a reservation"
+    },
+    "offer": {
+      "type": "object",
+      "required": [
+        "quantity",
+        "minimum",
+        "unitPrice",
+        "currency",
+        "deliverOn"
+      ],
+      "properties": {
+        "quantity": {
+          "$ref": "#/$defs/quantity"
+        },
+        "minimum": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "The price holds for every amount from here to quantity.amount"
+        },
+        "unitPrice": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1000000
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "deliverOn": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/time",
+      "description": "The offer counts until this time"
+    },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "description": "Counteroffer only: what differs from the request",
+      "items": {
+        "type": "object",
+        "required": [
+          "field",
+          "asked",
+          "proposed"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "quantity",
+              "deliverBy",
+              "specification"
+            ]
+          },
+          "asked": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "proposed": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "product_not_offered",
+        "specification_not_possible",
+        "quantity_too_small",
+        "quantity_too_large",
+        "no_capacity",
+        "deadline_too_short",
+        "currency_not_supported",
+        "not_interested",
+        "other"
+      ]
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "retryAfter": {
+      "$ref": "#/$defs/time"
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "retry"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,60}$"
+        },
+        "retry": {
+          "type": "boolean"
+        }
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "accepted",
+              "partial",
+              "counteroffer"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "offer",
+          "expiresAt"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "counteroffer"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "changes"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "refused",
+              "unsupported"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "clarification"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "question"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "error"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+      "description": "UTC, ISO 8601, ending in Z"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "A calendar date, in the requester's own time zone"
+    },
+    "party": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^https?://[a-z0-9.-]+(:\\d{1,5})?$",
+          "maxLength": 200,
+          "description": "The web origin of the agent. It is the only identity in this contract"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "quantity": {
+      "type": "object",
+      "required": [
+        "amount",
+        "unit"
+      ],
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "unit": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1/schemas/profile.schema.json",
+  "title": "Workshop profile",
+  "description": "What a workshop says about itself: the params of this extension in its A2A agent card. All of it is self-declared.",
+  "type": "object",
+  "required": [
+    "contractVersion",
+    "agentId",
+    "demo",
+    "operations",
+    "products",
+    "currencies",
+    "quoteValidMinutes",
+    "responseStatuses",
+    "capacity",
+    "constraints"
+  ],
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d{1,3}$"
+    },
+    "agentId": {
+      "type": "string",
+      "pattern": "^https?://[a-z0-9.-]+(:\\d{1,5})?$",
+      "maxLength": 200,
+      "description": "Must be the origin that serves this card"
+    },
+    "demo": {
+      "type": "boolean",
+      "description": "true: invented data, no real workshop"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,40}$"
+      },
+      "description": "Version 1 has one operation: request_quote"
+    },
+    "products": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "category",
+          "units",
+          "minimum",
+          "maximum"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,40}$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "units": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{1,40}$"
+            }
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maximum": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "The most that it ever takes in one order"
+          }
+        }
+      }
+    },
+    "currencies": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+      }
+    },
+    "quoteValidMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 43200
+    },
+    "responseStatuses": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "enum": [
+          "accepted",
+          "partial",
+          "counteroffer",
+          "refused",
+          "clarification",
+          "unavailable",
+          "unsupported",
+          "error"
+        ]
+      }
+    },
+    "capacity": {
+      "type": "string",
+      "enum": [
+        "by_request"
+      ],
+      "description": "Free capacity is never published. A quote request asks for it"
+    },
+    "constraints": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "contact": {
+      "type": "string",
+      "maxLength": 200
+    }
+  }
+}

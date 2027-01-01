@@ -12,10 +12,12 @@ import { DATA } from "./js/workshop-data.js";
 import { AgentTalk, laneView, trail } from "./js/agent-talk.js";
 import { checkUp, explanations, goodQuestions, mentioned, questionsIn, relevant, report, resolve } from "./js/explain.js";
 import { LABEL, readScenario, wayOut, whatIf } from "./js/what-if.js";
+import { OutsidePage } from "./js/outside-page.js";
 import { compare, findOptions, readCompare, readGoal } from "./js/options.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const nameOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id)).short;
+let outsideOf = () => null; // an outside workshop of this order, also when it is not in the offer
+const shopOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id) ?? outsideOf(id)), nameOf = (id) => shopOf(id)?.short ?? shopOf(id)?.name ?? "An outside workshop";
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
 const WHO = { agent: "Our agent", you: "You", partner: "Partner", code: "Our code" };
 const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "You chose not to contact them", no_answer: "No answer. We plan without them", left: "Left this order" };
@@ -23,6 +25,7 @@ const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "Yo
 class LeadPage {
   constructor() {
     this.order = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote });
+    outsideOf = (id) => this.order.outside(id);
     this.message = "";
     this.talk = new AgentTalk({ order: this.order, onChange: () => this.render() });
     $("#order-form").addEventListener("submit", (event) => {
@@ -35,6 +38,7 @@ class LeadPage {
     this.setUpReset();
     this.setUpAssistant();
     this.setUpParts();
+    this.outside = new OutsidePage(this);
     window.addEventListener("storage", (event) => { if (event.key === "many-hands-order-v1" || event.key === null) { this.order.reload(); this.render(); } });
     setInterval(() => this.render(), 30000);
     this.render();
@@ -104,7 +108,8 @@ class LeadPage {
 
   // ---- what the agents hear of one question, and what-ifs ----
   // The rules of a real order, with the limits that each partner's own code gave us.
-  rules() { return { lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
+  // A workshop from outside counts with its quote for this order only. For another order it would have to answer again.
+  rules() { return { lead: LEAD, partners: this.order.partners.map(({ id, name, short, origin }) => ({ id, name, short, origin })), config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
   // Read in code from the buyer's own words, so a wrong number in the model's call changes nothing.
   // The last what-if stays in mind for one more question: "And in 12 days?"
   planIn(question) {
@@ -320,6 +325,7 @@ class LeadPage {
     this.renderDock(view);
     this.renderTalk(view);
     this.renderLog();
+    this.outside?.render(view);
   }
 
   // A what-if beside the real order, drawn so that nobody can mix them up. Its numbers go into the
@@ -356,7 +362,7 @@ class LeadPage {
   renderTalk(view) {
     const { offer, job } = view, lanes = this.talk.lanes(), questions = Object.values(lanes).map((lane) => lane.question).filter(Boolean);
     $("#talk-question").textContent = questions.at(-1) ? `“${questions.at(-1)}”` : "Its question will be here.";
-    const seen = view.partners.map((partner) => ({ partner, lane: laneView(partner, this.windowFor?.includes(partner.name) ? { ...lanes[partner.id], stage: "window" } : lanes[partner.id], view) }));
+    const seen = view.partners.filter((partner) => !partner.outside).map((partner) => ({ partner, lane: laneView(partner, this.windowFor?.includes(partner.name) ? { ...lanes[partner.id], stage: "window" } : lanes[partner.id], view) }));
     const made = JSON.stringify([seen, offer.version, view.leadCanMake]);
     if (made === this.shownTalk) return;
     this.shownTalk = made;
@@ -407,6 +413,7 @@ class LeadPage {
       button.addEventListener("click", () => {
         if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
         if (kind === "holds") return this.openPart("holds");
+        if (kind === "outside") { $("#outside").open = true; $("#outside").scrollIntoView({ block: "start" }); return $("#outside-address").focus({ preventScroll: true }); }
         if (kind !== "offer") return this.partnerWindow(id, kind);
         this.showOffer();
       });
@@ -483,7 +490,7 @@ class LeadPage {
     $("#offer").hidden = offer.missing > 0;
     $("#offer-soon").hidden = !(offer.missing > 0);
     $("#spec").textContent = `${job.pieces} uniform sets. ${CONFIG.spec} (${job.specVersion}).`;
-    const lines = [...offer.shares.map((share) => [nameOf(share.workshop), share.pieces * share.pricePerPiece, changed?.[share.workshop] ? changed[share.workshop].before ? `was ${changed[share.workshop].before} pieces` : "new" : "", `${share.pieces} at ${money(share.pricePerPiece)} each`, share.workshop]),
+    const lines = [...offer.shares.map((share) => [nameOf(share.workshop), share.pieces * share.pricePerPiece, changed?.[share.workshop] ? changed[share.workshop].before ? `was ${changed[share.workshop].before} pieces` : "new" : "", `${share.pieces} at ${money(share.pricePerPiece)} each${outsideOf(share.workshop) ? ". Outside workshop, a quote only" : ""}`, share.workshop]),
       ...Object.entries(changed ?? {}).filter(([, item]) => !item.now).map(([id, item]) => [nameOf(id), 0, `was ${item.before} pieces`, "0 pieces", id]),
       [`Our coordination fee, ${CONFIG.feeRate * 100}% of partners' work`, offer.fee, old && old.fee !== offer.fee ? `was ${money(old.fee)}` : ""],
       ["Inspection and transport, fixed", offer.logistics, ""],
@@ -550,7 +557,7 @@ class LeadPage {
     const { log } = this.order.s;
     $("#log-count").textContent = `(${log.length})`;
     const who = (by) => by === "buyer" ? "Buyer, on this page" : nameOf(by);
-    const site = (by) => by === "buyer" || by === LEAD.id ? location.host : new URL(PARTNERS.find((partner) => partner.id === by).origin).host;
+    const site = (by) => by === "buyer" || by === LEAD.id ? location.host : new URL(shopOf(by)?.origin ?? "http://outside.invalid").host;
     $("#log-rows").replaceChildren(...[...log].reverse().map((item) => {
       const line = make("tr");
       const by = make("td", "", who(item.by));
@@ -572,7 +579,7 @@ class LeadPage {
     if (this.waitingFor?.includes(partner.name)) row.dataset.answer = "permission";
     const hold = partner.hold;
     const seen = hold?.checkedAt ? `last checked at ${clock(hold.checkedAt)}` : "not checked yet";
-    const label = !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their window${hold?.checkedAt ? `, ${seen}` : ""}`
+    const label = partner.outside ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their window${hold?.checkedAt ? `, ${seen}` : ""}`
       : !hold ? "" : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
       : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}` }[hold.status];
     const status = make("div", "part");
@@ -584,7 +591,8 @@ class LeadPage {
     if (partner.answer === "offered") row.append(this.bar(partner.id, partner.share, partner.canMake, view.job.pieces));
     const buttons = make("div", "row-buttons");
     const add = (kind, name) => { const button = make("button", "quiet", name); button.type = "button"; button.dataset.kind = kind; button.disabled = partner.waiting; button.addEventListener("click", () => this.partnerWindow(partner.id, kind)); buttons.append(button); };
-    if (partner.share && view.approved) {
+    if (partner.outside) who.append(make("span", "outside-mark", "Outside workshop. This page cannot hold its pieces"));
+    if (partner.share && view.approved && !partner.outside) {
       if (hold?.status === "unknown" || (hold?.status === "held" && !hold.verified)) add("check", `Check with ${partner.name}`);
       if (hold?.status !== "held" && hold?.status !== "unknown") add("hold", `Open ${partner.name} to hold ${partner.share}`);
       if (hold?.status === "held") add("owner", "Demo: play their owner");
