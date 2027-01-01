@@ -3,6 +3,7 @@
 // So this shows apart what the model understands, before any words are written.
 //   node tests/real-ai/run.mjs --read
 import { mkdirSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { BLUE, CORNER, SAFSAF, desk, shops } from "../network.mjs";
 import { judge } from "./talk-cases.mjs";
 import { PROVIDERS } from "../../service/src/providers.js";
@@ -48,6 +49,7 @@ for (const [set, cases] of (process.argv.includes("--arabic") ? ["ARABIC"] : (pr
   const wrong = Object.fromEntries(Object.entries(answers).map(([name, answer]) => [name, judge(item, answer)])), mine = (score[set] ??= { all: 0, patterns: 0, alone: 0, reading: 0 });
   mine.all += 1; for (const name of ["patterns", "alone", "reading"]) mine[name] += !wrong[name].length;
   rows.push({ set, part, ...item, reading, answers, wrong });
+  console.log(`@@${gzipSync(JSON.stringify({ kind: "reading", set, part, asked: item.say, after: item.after, reading, answers, wrong, model: DRY ? "none" : provider.model, calls, input, output })).toString("base64")}`);
   console.log(`${wrong.reading.length ? "WRONG" : "RIGHT"} (patterns ${wrong.patterns.length ? "wrong" : "right"}, AI alone ${wrong.alone.length ? "wrong" : "right"})  ${set} ${part}, ${item.kind}: ${before.length ? `[${before.join(" / ")}] ` : ""}${item.say}\n   read: ${short(reading) ?? "nothing"}\n   facts: ${words.slice(0, 700)}\n   patterns alone: ${answers.patterns.slice(0, 160)}${wrong.reading.length ? `\n   ${wrong.reading.map(String).join("; ")}` : ""}`);
 }
 times.sort((a, b) => a - b);

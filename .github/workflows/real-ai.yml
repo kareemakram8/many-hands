@@ -6,7 +6,7 @@ name: Real AI tests
 on:
   workflow_dispatch:
   push:
-    branches: ["agents/understanding", "agents/integration"]
+    branches: ["agents/understanding", "agents/integration", "validation/**"]
     paths: ["tests/real-ai/request.json"]
 permissions:
   contents: read
@@ -20,12 +20,12 @@ jobs:
   real:
     name: Real AI
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with: { path: asked }
       - id: request
-        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" "))' >> "$GITHUB_OUTPUT"
+        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot","campaign","counted"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" ")); const b=r.batches??[]; if(!b.every((x)=>/^[A-Za-z]{1,20}$/.test(x))) throw new Error("bad batch"); console.log("batches="+b.join(" ")); console.log("budget="+(Number(r.budget)||10000))' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.request.outputs.commit }}", path: code }
       - uses: actions/checkout@v4
@@ -49,6 +49,9 @@ jobs:
           NEW_SET: ${{ steps.request.outputs.new }}
           FAMILIAR: ${{ steps.request.outputs.familiar }}
           READ_SETS: ${{ steps.request.outputs.sets }}
+          BATCHES: ${{ steps.request.outputs.batches }}
+          BUDGET: ${{ steps.request.outputs.budget }}
+          EVIDENCE: ${{ github.workspace }}/asked/docs/evidence/real-ai
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "NO SECRET: the owner has not saved the two secrets. Nothing was asked."; exit 0; fi
           git log --oneline -1
@@ -57,6 +60,8 @@ jobs:
             case "$run" in
               read|arabic) node tests/real-ai/read.mjs $([ "$run" = arabic ] && echo --arabic) ;;
               unseen) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk=unseen ;;
+              campaign) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk=campaign ;;
+              counted) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare ;;
               talk) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk ;;
               pilot) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --pilot --runs=3 ;;
             esac

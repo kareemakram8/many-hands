@@ -30,8 +30,11 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
+import { campaign } from "./campaign.mjs";
 import * as sets from "./unseen-cases.mjs";
 import { LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -63,6 +66,9 @@ for (const { keyName } of Object.values(PROVIDERS)) delete process.env[keyName];
 // Which version of the project these results belong to.
 let VERSION = "unknown";
 try { VERSION = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim() + (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim() ? " with local changes" : ""); } catch { /* not a Git copy */ }
+// The product apart from its tests and papers: two results belong together only when this is the same.
+let PRODUCT = "unknown";
+try { PRODUCT = createHash("sha256").update(execFileSync("git", ["ls-tree", "-r", "HEAD", "src", "service/src", "build.mjs", "sites.config.json"], { encoding: "utf8" })).digest("hex").slice(0, 12) + (execFileSync("git", ["status", "--porcelain", "src", "service/src", "build.mjs", "sites.config.json"], { encoding: "utf8" }).trim() ? " changed" : ""); } catch { /* not a Git copy */ }
 const LIMIT = 90_000, MAX_TOKENS = 4096;
 const EXPECTED = { safsaf_stitch_house: [160, 350], blue_thimble: [144, 330], corner_loom: [160, 365] };
 const TOTAL = 181226;
@@ -387,7 +393,8 @@ if (TALK) {
     const mine = calls.slice(at); record.tokens = { in: mine.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), out: mine.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0) }; record.steps = mine.map((call) => call.ms);
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
-  if (part === "unseen") try {
+  if (part === "campaign") { try { await campaign({ browser, calls, free: FREE, model: MODEL, settings: { provider: CHOICE || "scripted", api: provider.format, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, limitMs: LIMIT, prices: provider.price }, version: PRODUCT, commit: VERSION, folder, dry: DRY, isFatal: () => fatal, wait, LIMIT }); } catch (error) { console.log("STOPPED", error.stack.slice(0, 600)); } }
+  else if (part === "unseen") try {
     const page = await open("http://127.0.0.1:8080/"), groups = [...(process.env.NEW_SET || "SIXTH").split("+").map((name) => [name, sets[name]]), ...(process.env.FAMILIAR === "no" ? [] : [["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]])];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
     for (const [set, cases] of groups) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
@@ -428,7 +435,7 @@ if (TALK) {
       await page.context().close();
     }
   } catch (error) { console.log("STOPPED in the order desk's part:", error.message.slice(0, 400)); }
-  if (part !== "unseen") try {
+  if (!["unseen", "campaign"].includes(part)) try {
     if (part !== "desk") for (const [name, address, pace, most, least, price] of [["Safsaf Stitch House", "http://localhost:8081/", 20, 200, 50, 350], ["Blue Thimble", "http://localhost:8082/", 18, 180, 40, 330], ["Corner Loom", "http://localhost:8084/", 20, 200, 30, 365]]) {
       if (fatal) break;
       const own = await open(address);
@@ -438,7 +445,7 @@ if (TALK) {
   } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
   const spent = calls.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), wordsOut = calls.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0);
   console.log(`\n${DRY ? "DRY RUN with a scripted model. This says nothing about a real AI." : `Real AI, ${MODEL}. Not one of the counted runs.`}`);
-  if (!["partners", "unseen"].includes(part)) console.log(`  Partner Contact: ${found.contact.right ? "right" : "WRONG"}. Partners shown in their own words: ${found.board.filter((lane) => lane.words).length} of ${found.board.length}`);
+  if (!["partners", "unseen", "campaign"].includes(part)) console.log(`  Partner Contact: ${found.contact.right ? "right" : "WRONG"}. Partners shown in their own words: ${found.board.filter((lane) => lane.words).length} of ${found.board.length}`);
   for (const who of [...new Set(found.answers.map((item) => item.who))]) { const mine = found.answers.filter((item) => item.who === who); console.log(`  ${who}: ${mine.filter((item) => item.right).length} of ${mine.length} answers right, ${mine.filter((item) => item.ownWords).length} in its own words`); }
   console.log(`  ${calls.length} AI calls, ${spent} tokens in, ${wordsOut} out, list price ${usd(spentOn(calls))}. A person must still read every answer.\nResults: ${folder}`);
   writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, part, ...found, calls }, null, 2));
@@ -448,8 +455,10 @@ for (let number = 1; !TALK && !QUESTIONS && number <= RUNS && !fatal; number += 
   const run = await trial(number);
   // A run that the cost limit or a refused key ended says nothing about the model.
   if (fatal) { console.log(`Run ${number} is not counted.`); break; }
+  run.product = PRODUCT; run.commit = VERSION;
   runs.push(run);
   save();
+  console.log(`@@${gzipSync(JSON.stringify({ kind: PILOT ? "practice order" : "counted order", ...run })).toString("base64")}`);
   console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.startedTwice ? ", started twice" : ""}${run.quotesAfterMs ? `, quotes on the page after ${seconds(run.quotesAfterMs)} s, slowest request ${seconds(run.slowest.ms)} s` : ""}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
   if (COMPARE) run.thinking = number % 2 ? "default" : "off";
   if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  model's own words shown: ${run.modelWordsKept ? "yes" : "no, our code wrote the facts"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);
