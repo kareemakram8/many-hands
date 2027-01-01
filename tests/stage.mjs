@@ -77,6 +77,10 @@ export async function openStage({ debugPort }) {
   const score = { passed: 0, failed: 0 };
   const check = (name, ok, detail = "") => { ok ? score.passed += 1 : score.failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  -> ${JSON.stringify(detail)?.slice(0, 900)}`}`); };
   const requests = [];
+  // Google's Chrome brings extensions of its own (Google Docs Offline and others). Their workers live in the same browser,
+  // so their requests stand in this list too. In job 164591117135 one of ours was counted that nobody here had sent.
+  const senderOf = (item) => { try { return item.serviceWorker?.()?.url() || item.frame().url() || "a page without an address"; } catch { return "unknown"; } };
+  const sentByUs = (item) => !/^chrome(-extension|-untrusted)?:/.test(senderOf(item));
   context.on("request", (request) => requests.push(request));
   const LEAD = sites.three_needles[1], PARTNERS = Object.keys(sites).slice(1);
   const newPage = async (url) => { const tab = await context.newPage(); await tab.setViewportSize({ width: 1400, height: 1000 }); tab.on("pageerror", (error) => check("no page error", false, error.message)); await tab.goto(url); return tab; };
@@ -92,7 +96,7 @@ export async function openStage({ debugPort }) {
   const clean = async () => { for (const [, origin] of Object.values(sites)) { const tab = await newPage(`${origin}/`); await tab.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await tab.close(); } };
   const finish = async () => { console.log(`${score.passed} passed, ${score.failed} failed`); console.log(score.failed ? "FAILED" : "ALL PASSED"); process.exit(score.failed ? 1 : 0); };
   const run = async (work) => { try { await work(); } catch (error) { score.failed += 1; console.log("STOPPED", error.stack.slice(0, 1200)); } await finish(); };
-  return { published, sites, judges, LEAD, PARTNERS, browser, context, need, requests, check, newPage, view, allowAll, status, untilView, settled, press, hold, recordsAt, clean, run };
+  return { published, sites, judges, LEAD, PARTNERS, browser, context, need, requests, senderOf, sentByUs, check, newPage, view, allowAll, status, untilView, settled, press, hold, recordsAt, clean, run };
 }
 
 // Gives the page another answer for one file, in this browser only. Returns an undo.

@@ -3,7 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { openStage, replaceFile, wait } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
-const stage = await openStage({ debugPort: 9478 }), { LEAD, PARTNERS, sites, context, requests, check, newPage, view, untilView, settled, status, clean, run, recordsAt, allowAll } = stage, [SAFSAF, BLUE] = PARTNERS;
+const stage = await openStage({ debugPort: 9478 }), { LEAD, PARTNERS, sites, context, requests, senderOf, sentByUs, check, newPage, view, untilView, settled, status, clean, run, recordsAt, allowAll } = stage, [SAFSAF, BLUE] = PARTNERS;
 const model = startModel(9002, { honest: true }), shots = process.argv.slice(2).filter((item) => !item.startsWith("--"))[2]; if (shots) mkdirSync(shots, { recursive: true });
 let ai = "none";
 await context.route((url) => url.pathname === "/agent-manifest.json", async (route) => { const manifest = await (await route.fetch()).json(); if (ai !== "none") Object.assign(manifest.llm_router, { base_url: `http://127.0.0.1:9002/${ai}`, publisher_funded: true, mock: false }); await route.fulfill({ json: manifest }); });
@@ -13,9 +13,8 @@ const fresh = async () => { await clean(); const page = await newPage(`${LEAD}/`
 const direct = async (page, without = []) => { await page.click("#ask-direct"); for (const id of without) await page.uncheck(`#direct-who input[value=${id}]`); await page.click("#direct-yes"); await page.waitForFunction(() => document.querySelector("#next").dataset.step !== "asking", null, { timeout: 30000 }); await wait(300); };
 const answers = async (page) => Object.fromEntries((await view(page)).partners.map((partner) => [partner.id, partner.answer]));
 // Every POST to another address. The list names the address and the page that sent it, so a failure can be explained.
-// A page of Chrome itself (chrome://...) is not ours, and Google's Chrome sometimes sends something from there.
-const senderOf = (item) => { try { return item.frame().url(); } catch { return "a worker"; } };
-const aiCalls = () => requests.filter((item) => item.method() === "POST" && !/localhost|127\.0\.0\.1:808/.test(item.url()) && !senderOf(item).startsWith("chrome")).map((item) => `${item.url().slice(0, 120)} from ${senderOf(item).slice(0, 80)}`);
+// What Chrome's own extensions send is not ours (see stage.mjs). Everything else counts, also a sender that we do not know.
+const aiCalls = () => requests.filter((item) => item.method() === "POST" && !/localhost|127\.0\.0\.1:808/.test(item.url()) && sentByUs(item)).map((item) => `${item.url().slice(0, 120)} from ${senderOf(item).slice(0, 80)}`);
 run(async () => {
   // ---- no key: the whole order, and no AI anywhere ----
   let page = await fresh(); await shot(page, "1-first-view");
