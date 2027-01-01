@@ -222,7 +222,7 @@ const names = partners.map((shop) => shop.id).join(", ");
 const description = "Order school uniforms from Three Needles, with help from partner workshops for large orders.";
 const queries = [`We need ${example.pieces} uniforms in ${example.days} days. Can you do it?`, "Why do you need partner workshops?", "Approve the offer.", "Can you embroider our school crest?"];
 const hocon = network({ site: lead.name, description, queries, labels: Object.fromEntries(urls.map((url, i) => [url, partners[i].name])),
-  replacements: { grounding_rules: withRead(block("grounding_rules"), "get_order").replace(/^TODO: list.*$/m, "This site's assistant cannot hold or withdraw pieces, take payment, deliver, embroider, or find workshops outside its partner list. Holds are made with the buttons on the page."),
+  replacements: { grounding_rules: withRead(block("grounding_rules"), "get_order").replace(/^TODO: list.*$/m, "This site's assistant cannot hold or withdraw pieces, take payment, deliver, embroider, or contact a workshop outside its partner list. The page itself does that when the buyer writes the web address of a workshop. Holds are made with the buttons on the page."),
     contact_rules: without(withRead(block("grounding_rules"), "get_order").replace(/^TODO: list.*\n/m, ""), [["Report the values in the result.", "It answered."]]),
     partner_rules: `\n${withRead(partnerRules(), "get_order")}\n`, cruse_rules: block("cruse_rules") },
   agents: [
