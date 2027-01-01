@@ -65,6 +65,7 @@ export function otherWays(view, setup) {
     const days = now.sewingDays + setup.config.reserveDays, trial = whatIf(view, { ...setup, extra: [...(setup.extra ?? []), { id: partner.id, name: partner.name, origin: setup.partners.find((item) => item.id === partner.id)?.origin, pieces: job.pieces, sewingDays: now.sewingDays, canMake: now.canMake, minimumPieces: now.minimumPieces, pricePerPiece: now.pricePerPiece }] }, { days });
     add("later", trial, `Move the date to ${days} days, and ${partner.name} can take part again. About ${money(trial.total ?? 0)}.`);
   }
+  for (const guest of (setup.extra ?? []).filter((item) => item.proposed)) { const days = guest.sewingDays + setup.config.reserveDays, trial = whatIf(view, setup, { days }); add("later", trial, `Move the date to ${days} days, as ${guest.name} proposes: it could make ${guest.canMake} by then. About ${money(trial.total ?? 0)}.`); }
   if (view.offer.missing) {
     const out = wayOut(view, setup, job);
     if (out?.days) { const trial = whatIf(view, setup, { days: out.days }); add("later", trial, `Move the date to ${out.days} days: the workshops that are left can make all ${job.pieces}. About ${money(trial.total ?? 0)}.`); }

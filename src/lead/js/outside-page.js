@@ -147,8 +147,14 @@ export class OutsidePage {
   }
   // Its answers about exactly this other order, for what-if.js. They count only until their own end time.
   extra() {
-    return Object.values(this.order.s.outside ?? {}).filter((entry) => entry.other?.quote && entry.other.quote.expiresAt > Date.now()).map(({ id, name, origin, used, other }) => ({ id, name, origin, used, pieces: other.pieces, sewingDays: other.sewingDays, canMake: other.quote.canMake, minimumPieces: other.quote.minimumPieces, pricePerPiece: other.quote.pricePerPiece }));
+    const facts = ({ id, name, origin, used }, { canMake, minimumPieces, pricePerPiece }, more) => ({ id, name, origin, used, canMake, minimumPieces, pricePerPiece, ...more }), all = Object.values(this.order.s.outside ?? {}), now = Date.now(), { job } = this.order.s;
+    return [...all.filter((entry) => entry.other?.quote && entry.other.quote.expiresAt > now).map((entry) => facts(entry, entry.other.quote, { pieces: entry.other.pieces, sewingDays: entry.other.sewingDays })),
+      // Its own proposal for a later day is an answer about that day.
+      ...all.filter((entry) => entry.proposal && entry.proposal.expiresAt > now && this.proposedDays(entry) > job.days).map((entry) => facts(entry, entry.proposal, { pieces: job.pieces, sewingDays: this.proposedDays(entry) - CONFIG.reserveDays, proposed: true }))];
   }
+  // The days that an order needs when it waits for this proposal.
+  // Another garment than the order asks for is never planned with.
+  proposedDays({ proposal, answer }) { return (answer?.changes ?? []).some((item) => item.field === "specification") ? 0 : Math.round((Date.parse(`${proposal.deliverOn}T12:00:00Z`) - Date.parse(`${dayAfter(Date.now(), 0)}T12:00:00Z`)) / 864e5) + CONFIG.reserveDays; }
 
   // ---- hold: after the approval, and only its own pieces ----
   async send(entry, more) {
@@ -282,12 +288,14 @@ export class OutsidePage {
       say(words, "stranger-main"); say("Your order and your offer did not change.");
     }
     if (proposal) {
-      const days = Math.round((Date.parse(`${proposal.deliverOn}T12:00:00Z`) - Date.parse(`${dayAfter(Date.now(), 0)}T12:00:00Z`)) / 864e5) + CONFIG.reserveDays;
+      const days = this.proposedDays(entry), later = proposal.deliverOn > entry.asked.deliverBy && days > job.days && days <= 365, trial = later && proposal.expiresAt > Date.now() && view.partners.some((item) => item.answer === "offered") ? whatIf(view, this.page.rules(), { days }) : null;
       say("It cannot do your order as it is. It proposes something else:", "stranger-main");
       const table = make("table"), head = make("tr"); head.append(...["", "You asked", "It proposes"].map((name) => Object.assign(make("th", "", name), { scope: "col" }))); table.append(head);
       for (const [name, one, two] of [["Pieces", entry.asked.pieces, proposal.canMake], ["With us by", day(entry.asked.deliverBy), day(proposal.deliverOn)], ["For one set", "", money(proposal.pricePerPiece)]]) { const row = make("tr"); row.append(Object.assign(make("th", "", name), { scope: "row" }), make("td", "", String(one)), make("td", "", String(two))); table.append(row); }
       box.append(table); say("This is not in your offer, and your order did not change. To use it, you change the date of your order yourself and ask again.");
-      if (proposal.deliverOn > entry.asked.deliverBy && days <= 365) { const button = make("button", "quiet", `Put ${days} days in the order form`); button.type = "button"; button.addEventListener("click", () => { const { page } = this; page.openPart("order"); $("#days").value = days; page.typed = true; $("#order-form").scrollIntoView({ block: "center" }); $("#order-form button").focus(); }); box.append(button); }
+      // What would it mean for the whole order? Worked out, and not accepted.
+      if (trial) { say(trial.possible ? `With it, all ${job.pieces} uniforms would be possible in ${days} days, for about ${money(trial.total)}. Our partners must answer again for that date.` : `Also in ${days} days ${trial.missing} pieces would have no workshop.`); const look = make("button", "quiet", `Show ${days} days as a what-if`); look.type = "button"; look.addEventListener("click", () => { this.page.trial = { ...trial, version: view.offer.version, orderRef: view.orderRef }; this.page.render(); $("#what-if").scrollIntoView({ block: "center" }); }); box.append(look); }
+      if (later) { const button = make("button", "quiet", `Put ${days} days in the order form`); button.type = "button"; button.addEventListener("click", () => { const { page } = this; page.openPart("order"); $("#days").value = days; page.typed = true; $("#order-form").scrollIntoView({ block: "center" }); $("#order-form button").focus(); }); box.append(button); }
     }
     if (quote) {
       const all = quote.canMake === entry.asked.pieces, effect = this.order.outsideEffect(entry.id), { words, takes } = effectWords(effect, entry.id, entry.name, job.pieces), share = view.partners.find((partner) => partner.id === entry.id)?.share ?? 0;

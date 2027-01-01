@@ -46,6 +46,11 @@ test("two workshops leave, and nothing fits: it says so, with the one thing that
   const at = await agreed(); await at.owner(BLUE, "leave"); await at.owner(SAFSAF, "leave"); const { order } = at; assert.equal(order.s.offer.missing, 140); const found = plans(at), ways = otherWays(order.view(), at.setup()); assert.equal(found.best, null); assert.ok(!found.plans.some((plan) => plan.possible)); assert.deepEqual(ways.map((way) => way.order), [{ pieces: 360, days: 10 }]);
   assert.match(inWords(found, ways), /No plan keeps your number and your date/); assert.equal(order.approve(order.s.offer.version).code, "incomplete"); const step = nextStep(order.view(), { hurt: true, choices: 0 }); assert.equal(step.id, "stuck");
 });
+test("a workshop from outside proposes a later day: the other ways name it, as a what-if, and the order stays", async () => {
+  const at = await agreed(); await at.owner(BLUE, "leave"); await at.owner(SAFSAF, "leave"); const { order } = at, before = JSON.stringify(order.s);
+  const extra = [{ id: "outside_palm", name: "Palm Row Uniforms", origin: "http://palm.test", used: false, canMake: 120, minimumPieces: 20, pricePerPiece: 332, pieces: 500, sewingDays: 13, proposed: true }];
+  const way = otherWays(order.view(), { ...at.setup(), extra }).find((item) => item.words.includes("Palm Row Uniforms proposes")); assert.ok(way, "the way is there"); assert.equal(way.order.days, 15); assert.match(way.label, /only a what-if/); assert.equal(JSON.stringify(order.s), before);
+});
 test("a replacement goes silent after its quote, or refuses to hold: the buyer can plan without it, and bring it back", async () => {
   const at = await agreed(), { order } = at; await at.owner(BLUE, "leave"); assert.ok(order.approve(order.s.offer.version).ok);
   const start = order.beginRequest(CORNER, "hold"); order.abandon(CORNER, start.request); assert.equal(order.s.holds[CORNER].status, "unknown"); const found = plans(at); assert.equal(found.troubles.at(-1).kind, "no_hold"); assert.ok(found.plans[0].now); assert.match(found.plans[0].name, /ask Corner Loom again/);
