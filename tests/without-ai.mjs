@@ -12,7 +12,10 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: `$
 const fresh = async () => { await clean(); const page = await newPage(`${LEAD}/`); await page.waitForFunction(() => ["key", "ready"].includes(document.querySelector("#assistant-status").dataset.state), null, { timeout: 20000 }); await wait(300); return page; };
 const direct = async (page, without = []) => { await page.click("#ask-direct"); for (const id of without) await page.uncheck(`#direct-who input[value=${id}]`); await page.click("#direct-yes"); await page.waitForFunction(() => document.querySelector("#next").dataset.step !== "asking", null, { timeout: 30000 }); await wait(300); };
 const answers = async (page) => Object.fromEntries((await view(page)).partners.map((partner) => [partner.id, partner.answer]));
-const aiCalls = () => requests.filter((item) => item.method() === "POST" && !/localhost|127\.0\.0\.1:808/.test(item.url())).length;
+// Every POST to another address. The list names the address and the page that sent it, so a failure can be explained.
+// A page of Chrome itself (chrome://...) is not ours, and Google's Chrome sometimes sends something from there.
+const senderOf = (item) => { try { return item.frame().url(); } catch { return "a worker"; } };
+const aiCalls = () => requests.filter((item) => item.method() === "POST" && !/localhost|127\.0\.0\.1:808/.test(item.url()) && !senderOf(item).startsWith("chrome")).map((item) => `${item.url().slice(0, 120)} from ${senderOf(item).slice(0, 80)}`);
 run(async () => {
   // ---- no key: the whole order, and no AI anywhere ----
   let page = await fresh(); await shot(page, "1-first-view");
@@ -31,7 +34,7 @@ run(async () => {
   for (const [id, pieces] of [[SAFSAF, 156], [BLUE, 144]]) { keys.push(await reach(page, new RegExp(`to hold ${pieces}$`))); const next = context.waitForEvent("page"); await page.keyboard.press("Enter"); const win = await next; await win.waitForLoadState(); await win.getByRole("button", { name: `Hold ${pieces} pieces` }).waitFor(); keys.push(await reach(win, new RegExp(`^Hold ${pieces} pieces$`))); await win.keyboard.press("Enter"); await settled(page, id); await page.bringToFront(); await wait(300); }
   now = await view(page); check("with the keyboard alone: see the offer, approve, and both holds in the partners' own windows", keys.every(Boolean) && now.allHeld && (await recordsAt(BLUE)).at(-1).pieces === 144, keys);
   check("after the last hold the keyboard is at the good news, not lost", await page.evaluate(() => document.activeElement.id) === "title", await page.evaluate(() => document.activeElement.id || document.activeElement.tagName));
-  check("no request went to any AI in the whole order", aiCalls() === 0, aiCalls()); await page.close();
+  check("no request went to any AI in the whole order", !aiCalls().length, aiCalls()); await page.close();
   // ---- one workshop left out ----
   page = await fresh(); await direct(page, [BLUE]); now = await view(page); check("a workshop that the buyer leaves out is not asked, and the page says so", now.partners.find((item) => item.id === BLUE).answer === "declined" && now.partners.filter((item) => item.answer === "offered").length === 2, now.partners); await page.close();
   // ---- a partner that lies, and one that is down ----
