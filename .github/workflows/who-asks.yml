@@ -1,0 +1,22 @@
+# A tool, no test: it repeats the order without AI many times and prints every request that leaves the machine.
+# Written to find the cause of the failed job 164591117135. It starts only when tests/real-ai/who-asks.json changes.
+name: Who asks the internet
+on:
+  push:
+    branches: ["validation/**"]
+    paths: ["tests/real-ai/who-asks.json"]
+permissions: { contents: read }
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web, ref: b747a436d67a61ba09849e582977e732480575fd, path: kit }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: node build.mjs kit
+      - run: for turn in $(seq 1 12); do echo "TURN $turn"; timeout 90 node tests/outside-requests.mjs "$PWD/kit" "$PWD/node_modules" 2>&1 | grep -E "BROWSER|AWAY|POST|requests|STOPPED"; done
