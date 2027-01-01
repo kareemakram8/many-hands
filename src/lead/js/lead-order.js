@@ -5,6 +5,7 @@
 //   verified  what a partner's own window confirmed since this page opened, for the offer
 //             on screen. Memory only. A new offer needs a new check, even of an old hold.
 import { planOrder, replaceShares } from "./planner.js";
+import { changeWords } from "./journey.js";
 import { GARMENT, sameTerms, isWhole } from "./garments.js";
 
 const KEY = "many-hands-order-v1";
@@ -15,7 +16,16 @@ export const MOST_OTHER_PLANS = 2;
 // Does this quote fit the question, in form and in size? The same rule for the order and for another plan.
 const fits = (result, terms) => result?.ok === true && sameTerms(result, terms, ["garment", "sewingDays", "specVersion"]) && result.askedFor === terms.pieces
   && isWhole(result.canMake, 1, terms.pieces) && isWhole(result.minimumPieces, 1, result.canMake) && isWhole(result.pricePerPiece, 1, 100000);
+// These partners gave their last word for this order. Asking them again in the chat changes nothing.
+//   offered   its quote counts       left      it left the order
+//   changed   its owner gave other terms, and the buyer has not taken them
+//   left_out  the buyer plans without it
+export const SETTLED = ["offered", "left", "changed", "left_out"];
+const HOLD_MAY_EXIST = ["held", "different", "unknown"];
 const no = (reason, code = "refused") => ({ ok: false, code, reason });
+
+// Earlier shares, as far as the offers of now allow them.
+const standing = (shares, offers) => shares.map((share) => { const offer = offers.find((item) => item.workshop === share.workshop), pieces = Math.min(share.pieces, offer?.canMake ?? 0); return offer && pieces >= offer.minimumPieces ? { workshop: share.workshop, pieces, pricePerPiece: offer.pricePerPiece } : null; }).filter(Boolean);
 
 export class LeadOrder {
   constructor({ lead, partners, config, ownQuote, storage = localStorage, now = Date.now, id = () => crypto.randomUUID() }) {
@@ -51,8 +61,9 @@ export class LeadOrder {
     this.other = null;
     // The workshops from outside that the buyer found stay. Their quotes were for the old order, so they go, and a hold is given back.
     for (const id of Object.keys(this.s?.outside ?? {})) this.outsideFree(id);
+    const oldHolds = this.s ? [...(this.s.oldHolds ?? []), ...this.known.filter(({ id }) => HOLD_MAY_EXIST.includes(this.s.holds[id]?.status)).map(({ id }) => ({ workshop: id, orderRef: this.s.orderRef, pieces: this.s.holds[id].pieces ?? null, at: this.s.holds[id].at }))].slice(-12) : [];
     const found = Object.fromEntries(Object.entries(this.s?.outside ?? {}).map(([id, { quote, proposal, answer, asked, problem, other, ...card }]) => [id, { ...card, stage: "found", questions: 0, used: false }]));
-    this.s = { ...(Object.keys(found).length ? { outside: found, outsideSeen: this.s.outsideSeen, outsideFree: this.s.outsideFree } : {}), format: 3, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
+    this.s = { ...(Object.keys(found).length ? { outside: found, outsideSeen: this.s.outsideSeen, outsideFree: this.s.outsideFree } : {}), ...(oldHolds.length ? { oldHolds } : {}), format: 3, orderRef: this.id(), job: { garment: GARMENT, pieces: job.pieces, days: job.days, sewingDays: job.days - this.config.reserveDays, specVersion: this.config.specVersion },
       partners: Object.fromEntries(this.known.map((partner) => [partner.id, { answer: "not_asked" }])), holds: {}, offer: null, versions: 0, approved: null, log: [] };
     this.note("order", "buyer", `${job.pieces} uniforms in ${job.days} days`);
     this.makeOffer((offers) => planOrder(job.pieces, offers));
@@ -86,6 +97,7 @@ export class LeadOrder {
     if (result?.workshop !== partner.id) return no("The answer names another workshop.", "wrong_workshop");
     const entry = this.s.partners[partner.id];
     if (entry.answer === "left") return no("This workshop has left the order.", "left");
+    if (entry.answer === "changed" || entry.answer === "left_out" || entry.change) return no("Its owner's last word for this order counts.", "kept");
     if (result.ok === false) {
       if (entry.answer === "offered") return no("Kept the earlier quote.", "kept");
       this.s.partners[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) };
@@ -137,7 +149,7 @@ export class LeadOrder {
   closeOther() { const { other } = this; this.other = null; return other?.orderRef === this.s.orderRef ? other : null; }
   // The buyer's choice on the consent card, and what is left when the chat turn ends.
   consentGiven(id, allowed) {
-    if (["offered", "left"].includes(this.s.partners[id]?.answer)) return;
+    if (SETTLED.includes(this.s.partners[id]?.answer)) return;
     this.s.partners[id] = { answer: allowed ? "asking" : "declined" };
     this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", this.partner(id).name);
     this.save();
@@ -145,7 +157,7 @@ export class LeadOrder {
   turnEnded() { for (const partner of this.partners) if (this.s.partners[partner.id].answer === "asking") this.partnerSilent(partner.id); }
   partnerSilent(id) {
     const entry = this.s.partners[id];
-    if (entry && !["offered", "left"].includes(entry.answer)) { this.s.partners[id] = { answer: "no_answer" }; this.note("no_answer", id, "No quote. We plan without them"); this.save(); }
+    if (entry && !SETTLED.includes(entry.answer)) { this.s.partners[id] = { answer: "no_answer" }; this.note("no_answer", id, "No quote. We plan without them"); this.save(); }
     return no("No answer.", "no_answer");
   }
 
@@ -262,10 +274,18 @@ export class LeadOrder {
   termsFor(id) { return { ...this.askTerms(), pieces: this.shareOf(id)?.pieces, pricePerPiece: this.shareOf(id)?.pricePerPiece }; }
 
   // One request at a time for each partner. The nonce ties one answer to one request.
-  beginRequest(id, kind) {
+  // orderRef: only to give back a hold of an earlier order.
+  beginRequest(id, kind, orderRef = null) {
     if (this.pending.has(id)) return no("Already waiting for this workshop.", "busy");
     if (!this.partner(id)) return no("Not a partner.", "wrong_origin");
     if (this.partner(id).outside && !this.partner(id).canHold) return no("This outside workshop holds nothing through its agent.", "no_holds");
+    if (kind === "release") {
+      const old = orderRef && orderRef !== this.s.orderRef ? this.s.oldHolds?.find((item) => item.workshop === id && item.orderRef === orderRef) : null;
+      if (this.partner(id).outside || !(old || (HOLD_MAY_EXIST.includes(this.s.holds[id]?.status) && !this.shareOf(id)))) return no("There is no hold to give back.", "no_hold");
+      const request = { kind, nonce: this.id(), orderRef: old?.orderRef ?? this.s.orderRef, old: Boolean(old) };
+      this.pending.set(id, request);
+      return { ok: true, request, args: { nonce: request.nonce, orderRef: request.orderRef } };
+    }
     if (this.partner(id).outside && !["hold", "check"].includes(kind)) return no("Only its own people can do this.", "no_holds");
     if (kind === "hold") {
       if (!this.shareOf(id)) return no("This workshop has no share in the offer.", "no_share");
@@ -291,7 +311,7 @@ export class LeadOrder {
   abandon(id, request) {
     if (this.pending.get(id) !== request) return;
     this.pending.delete(id);
-    if (request.orderRef === this.s.orderRef) { this.note("no_reply", id, `No answer to our ${request.kind === "hold" ? "hold request. The result is unknown" : "check"}`); this.save(); }
+    if (request.orderRef === this.s.orderRef || request.old) { this.note("no_reply", id, `No answer to our ${request.kind === "hold" ? "hold request. The result is unknown" : request.kind === "release" ? "request to give pieces back. The hold may still be there" : "check"}`); this.save(); }
   }
 
   // A partner's answer counts only for the request it belongs to, on the terms we hold now.
@@ -299,7 +319,7 @@ export class LeadOrder {
     const mine = this.pending.get(id) === request;
     const outcome = this.readAnswer(id, request, origin, answer);
     // Leaving is noted where it is handled. An answer we were not waiting for changes nothing.
-    if (outcome.left || !mine) return outcome;
+    if (outcome.left || outcome.changed || outcome.released || !mine) return outcome;
     if (outcome.ok) this.note(request.kind === "hold" ? "hold_answer" : "hold_checked", id, request.kind === "hold" ? `Says it holds ${outcome.hold.pieces}. Not checked yet` : `Its own record holds ${outcome.hold.pieces}, made for offer ${outcome.hold.offerVersion}`);
     else this.note("not_held", id, outcome.reason);
     this.save();
@@ -309,6 +329,7 @@ export class LeadOrder {
     if (origin !== this.partner(id)?.origin) return no("The answer came from another site.", "wrong_origin");
     if (this.pending.get(id) !== request) return no("This answer was already used, or belongs to an earlier request.", "duplicate");
     if (answer?.nonce !== request.nonce) return no("The answer does not match the request.", "wrong_nonce");
+    if (request.kind === "release") return this.readRelease(id, request, answer);
     if (answer.orderRef !== request.orderRef || request.orderRef !== this.s.orderRef) return no("The answer is for another order.", "wrong_order");
     if (answer.workshop !== id) return no("The answer names another workshop.", "wrong_workshop");
     if (request.kind === "hold" && request.offerVersion !== this.s.offer.version) return no("The offer changed while the window was open.", "old_offer");
@@ -320,6 +341,8 @@ export class LeadOrder {
       return no(String(answer.reason ?? "Not held"), answer.code ?? "refused");
     }
     if (answer.status === "withdrawn") return this.partnerLeft(id);
+    if (answer.status === "changed") return this.partnerChanged(id, answer.change);
+    if (answer.status === "released") { this.s.holds[id] = { status: "not_found", at: this.now() }; this.save(); return no("The workshop gave these pieces back. Ask it to hold them again.", "not_found"); }
     if (answer.status === "not_found") { this.s.holds[id] = { status: "not_found", at: this.now() }; this.save(); return no("The workshop has no hold for this order.", "not_found"); }
     if (answer.status !== "held" || typeof hold?.holdRef !== "string" || !hold.holdRef.startsWith(`${id}-`)) return no("The answer does not show a stored hold.", "no_proof");
     // A hold keeps the offer version it was made for. A new one must be for this offer; an
@@ -342,14 +365,81 @@ export class LeadOrder {
     const { holdRef, offerVersion, garment, pieces, sewingDays, specVersion, pricePerPiece } = hold;
     return { status, holdRef, offerVersion, pieces, terms: { garment, pieces, sewingDays, specVersion, pricePerPiece }, ...(hold.holdId ? { holdId: hold.holdId, quoteId: hold.quoteId, expiresAt: hold.expiresAt } : {}), at: this.now(), checkedAt: kind === "hold" ? null : this.now() };
   }
+  readRelease(id, request, answer) {
+    if (answer.orderRef !== request.orderRef) return no("The answer is for another order.", "wrong_order");
+    if (answer.workshop !== id) return no("The answer names another workshop.", "wrong_workshop");
+    this.pending.delete(id);
+    if (answer.ok !== true || answer.status === "held") return no(answer.status === "held" ? "You kept the hold." : String(answer.reason ?? "Nothing was given back").slice(0, 160), answer.status === "held" ? "cancelled" : "refused");
+    if (request.old) this.s.oldHolds = (this.s.oldHolds ?? []).filter((item) => !(item.workshop === id && item.orderRef === request.orderRef));
+    else delete this.s.holds[id];
+    this.note("hold_released", id, answer.status === "released" ? "It gave the pieces back, in its own window" : "Its record shows no hold any more"); this.save();
+    return { ok: true, released: true };
+  }
+
+  // ---- when something changes before sewing starts ----
+  // Each rule here ends the approval and makes a new offer. None of them accepts anything for the buyer.
   partnerLeft(id) {
     this.s.partners[id] = { answer: "left" };
     this.s.holds[id] = { status: "withdrawn", at: this.now() };
     this.note("left", id, "Withdrew in its own window (demo owner)");
-    const kept = this.s.offer.shares.filter((item) => item.workshop !== id);
-    this.makeOffer((offers) => replaceShares(this.s.job.pieces, offers, kept));
+    this.without(id);
     return { ok: true, left: true };
   }
+  // The others keep their pieces where they can, and the gap goes to workshops with room.
+  without(id) { const kept = this.s.offer.shares.filter((item) => item.workshop !== id); this.makeOffer((offers) => replaceShares(this.s.job.pieces, offers, kept)); }
+  // A partner's owner gave other terms for this order. We plan without it until the buyer takes them.
+  partnerChanged(id, terms) {
+    const entry = this.s.partners[id], now = terms && { canMake: terms.canMake, minimumPieces: terms.minimumPieces, pricePerPiece: terms.pricePerPiece, sewingDays: terms.sewingDays };
+    if (!now || !isWhole(now.canMake, 1, 100000) || !isWhole(now.minimumPieces, 1, now.canMake) || !isWhole(now.pricePerPiece, 1, 100000) || !isWhole(now.sewingDays, 1, 365)) { this.s.holds[id] = { status: "not_found", at: this.now() }; this.save(); return no("It changed its terms, and we cannot read the new ones. Ask it again, or plan without it.", "bad_change"); }
+    now.canMake = Math.min(now.canMake, this.s.job.pieces);
+    const was = entry.change?.now ?? { canMake: entry.canMake, minimumPieces: entry.minimumPieces, pricePerPiece: entry.pricePerPiece, sewingDays: this.s.job.sewingDays };
+    if (sameTerms(was, now, Object.keys(now))) { this.s.holds[id] = { status: "not_found", at: this.now() }; this.save(); return no("The workshop has no hold for this order now.", "not_found"); }
+    const change = { was, now, share: this.shareOf(id)?.pieces ?? entry.change?.share ?? 0, base: this.s.offer.shares.map((share) => ({ ...share })), at: this.now() };
+    this.s.partners[id] = { answer: "changed", change };
+    this.s.holds[id] = { status: "changed", at: this.now() };
+    this.note("changed", id, `Its owner's new terms: ${changeWords(was, now)}. Not taken into the offer`);
+    this.without(id);
+    return { ok: true, changed: true };
+  }
+  // The buyer's decisions. They only make another offer, which still needs an approval and new holds.
+  takeChange(id) {
+    const entry = this.s.partners[id], { change } = entry ?? {};
+    if (entry?.answer !== "changed") return no("This workshop has no new terms to take.", "no_change");
+    const { canMake, minimumPieces, pricePerPiece, sewingDays } = change.now;
+    if (sewingDays > this.s.job.sewingDays) return no(`${this.partner(id).name} needs ${sewingDays} sewing days, and this order has ${this.s.job.sewingDays}.`, "too_late");
+    this.s.partners[id] = { answer: "offered", canMake, minimumPieces, pricePerPiece, at: this.now(), change };
+    this.note("change_taken", "buyer", `${this.partner(id).name}: ${canMake} at most, at EGP ${pricePerPiece} each. Still to approve`);
+    // Everybody keeps the pieces from before the change, as far as the new terms allow.
+    this.makeOffer((offers) => replaceShares(this.s.job.pieces, offers, standing(change.base, offers)));
+    return { ok: true };
+  }
+  goWithout(id) {
+    const entry = this.s.partners[id], partner = this.partner(id);
+    if (partner?.outside) return this.outsideUse(id, false);
+    if (entry?.answer !== "offered") return no("This workshop is not in the plan.", "not_used");
+    if (entry.change) this.s.partners[id] = { answer: "changed", change: entry.change };
+    else { const { answer, ...quote } = entry; this.s.partners[id] = { answer: "left_out", quote }; }
+    this.verified.delete(id); this.pending.delete(id);
+    this.note("without", "buyer", `${partner.name}: you plan without it`);
+    this.without(id);
+    return { ok: true };
+  }
+  bringBack(id) {
+    const entry = this.s.partners[id]; if (entry?.answer !== "left_out") return no("This workshop is not left out.", "not_left_out");
+    this.s.partners[id] = { answer: "offered", ...entry.quote };
+    this.note("brought_back", "buyer", `${this.partner(id).name}: its quote counts again`);
+    this.makeOffer((offers) => planOrder(this.s.job.pieces, offers));
+    return { ok: true };
+  }
+  lowestSplit() { this.note("lowest_split", "buyer", "The lowest total for these quotes"); this.makeOffer((offers) => planOrder(this.s.job.pieces, offers)); return { ok: true }; }
+  // One plan from recovery.js: the same steps that made its preview. Nothing is done on an offer that the buyer did not see.
+  choosePlan(steps, version) {
+    if (version !== this.s.offer.version) return no("The offer changed meanwhile. Look at your choices again.", "old_offer");
+    for (const [step, id] of steps) { const done = { takeChange: () => this.takeChange(id), goWithout: () => this.goWithout(id), bringBack: () => this.bringBack(id), takeIn: () => this.outsideUse(id, true), lowestSplit: () => this.lowestSplit() }[step]?.() ?? no("No such step.", "unknown"); if (!done.ok) return done; }
+    return { ok: true };
+  }
+  // The same order on paper, for a preview. What happens to the copy never reaches this order.
+  copy() { const shelf = new Map([[KEY, JSON.stringify(this.s)]]); return new LeadOrder({ lead: this.lead, partners: this.known, config: this.config, ownQuote: this.ownQuote, now: this.now, id: this.id, storage: { getItem: (key) => shelf.get(key) ?? null, setItem: (key, value) => shelf.set(key, value) } }); }
 
   // A workshop from outside says itself when its hold ends. After that moment it counts for nothing.
   holdOver(id) { const ends = this.s.holds[id]?.expiresAt; return Boolean(ends) && ends <= this.now(); }
@@ -365,7 +455,8 @@ export class LeadOrder {
   view() {
     const { job, offer, approved, orderRef } = this.s;
     const own = this.offers().find((item) => item.workshop === this.lead.id);
-    return { orderRef, job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: own?.canMake ?? 0, leadPrice: own?.pricePerPiece ?? null, perUniform: Math.round((offer.total / job.pieces) * 100) / 100,
+    const day = 24 * 60 * 60 * 1000;
+    return { orderRef, oldHolds: (this.s.oldHolds ?? []).filter((item) => this.now() - item.at < day).map((item) => ({ ...item, name: this.partner(item.workshop)?.name ?? "A workshop", waiting: this.pending.has(item.workshop) })), job, offer, approved: approved === offer.version, allHeld: this.allHeld(), leadCanMake: own?.canMake ?? 0, leadPrice: own?.pricePerPiece ?? null, perUniform: Math.round((offer.total / job.pieces) * 100) / 100,
       partners: this.partners.map((partner) => ({ id: partner.id, name: partner.name, page: `${partner.origin}/`, ...(partner.outside ? { outside: true, canHold: partner.canHold, fresh: this.outsideFresh(partner.id) } : {}), ...this.s.partners[partner.id], share: this.shareOf(partner.id)?.pieces ?? 0,
         hold: this.s.holds[partner.id] ? { ...this.s.holds[partner.id], ...(this.s.holds[partner.id].status === "held" && this.holdOver(partner.id) ? { status: "ended" } : {}), verified: this.isVerified(partner.id), earlier: this.s.holds[partner.id].offerVersion < offer.version } : null, waiting: this.pending.has(partner.id) })) };
   }

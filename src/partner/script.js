@@ -9,6 +9,8 @@ const $ = (selector) => document.querySelector(selector);
 const make = (tag, className, content = "") => Object.assign(document.createElement(tag), { className, textContent: content });
 const QUESTIONS = ["How many of 500 uniforms can you sew in 8 days?", "Why can you not make more?", `Could you make ${DATA.freePieces} pieces?`, "Do you hold pieces for an order now?"];
 
+const STATE = { held: "Held", withdrawn: "We left", changed: "Ended: our terms changed", released: "Given back", replaced: "Replaced by a newer hold" };
+
 class WorkshopPage {
   constructor() {
     this.store = new HoldStore();
@@ -54,17 +56,17 @@ class WorkshopPage {
     const time = (at) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     $("#holds").replaceChildren(...holds.map((hold) => {
       const line = document.createElement("tr");
-      line.append(...[hold.pieces, hold.status, hold.orderRef.slice(0, 8), `Offer ${hold.offerVersion}`, time(hold.createdAt), hold.status === "held" ? time(hold.createdAt + 24 * 60 * 60 * 1000) : "No longer counts"].map((text, index) => { const cell = make("td", "", text); cell.dataset.label = ["Pieces", "State", "Order", "Made for", "Made at", "Ends"][index]; return cell; }));
+      line.append(...[hold.pieces, STATE[hold.status] ?? hold.status, hold.orderRef.slice(0, 8), `Offer ${hold.offerVersion}`, time(hold.createdAt), hold.status === "held" ? time(hold.createdAt + 24 * 60 * 60 * 1000) : "No longer counts"].map((text, index) => { const cell = make("td", "", text); cell.dataset.label = ["Pieces", "State", "Order", "Made for", "Made at", "Ends"][index]; return cell; }));
       line.dataset.state = hold.status;
       return line;
     }));
-    const last = holds.findLast((hold) => hold.status === "held") ?? holds.findLast((hold) => hold.status === "withdrawn");
+    const last = holds.findLast((hold) => hold.status === "held") ?? holds.findLast((hold) => ["withdrawn", "changed"].includes(hold.status));
     $("#hold-now").hidden = !last;
     if (last) {
       const kept = last.status === "held";
       $("#hold-now").dataset.state = last.status;
-      $("#hold-words").textContent = kept ? `We hold ${last.pieces} pieces for ${DATA.leadName}'s order.` : `We left ${DATA.leadName}'s order. We hold nothing for it.`;
-      $("#hold-next").textContent = kept ? `This demo hold ends ${time(last.createdAt + 24 * 60 * 60 * 1000)}. To leave before that, press "Demo: play their owner" beside our name on ${DATA.leadName}'s page. It opens our own window.` : `The buyer has to approve a changed offer without us.`;
+      $("#hold-words").textContent = kept ? `We hold ${last.pieces} pieces for ${DATA.leadName}'s order.` : last.status === "changed" ? `Our terms for ${DATA.leadName}'s order changed. We hold nothing for it now.` : `We left ${DATA.leadName}'s order. We hold nothing for it.`;
+      $("#hold-next").textContent = kept ? `This demo hold ends ${time(last.createdAt + 24 * 60 * 60 * 1000)}. To leave before that, press "Demo: play their owner" beside our name on ${DATA.leadName}'s page. It opens our own window.` : last.status === "changed" ? `Now we can make up to ${last.change.canMake} pieces at ${money(last.change.pricePerPiece)} each, in ${last.change.sewingDays} sewing days. The buyer decides, and then we can hold again.` : `The buyer has to approve a changed offer without us.`;
     }
     $("#no-holds").hidden = holds.length > 0;
     $("#clear").hidden = $("#holds-table").hidden = holds.length === 0;

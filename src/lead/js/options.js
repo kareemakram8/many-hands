@@ -22,7 +22,8 @@ function plans(view, setup) {
 // check of the agent's words work for both. key: the numbers that an answer must have.
 export function findOptions(view, setup, { goal, pieces = null, days = null, budget = null, without: gone = [] }) {
   const { job, offer } = view, wanted = pieces ?? job.pieces, by = days ?? job.days, every = plans(view, setup), plan = (count, day, without = []) => every(count, day, [...new Set([...gone, ...without])]), left = gone.length ? ` without ${list(gone.map((id) => view.partners.find((partner) => partner.id === id).name))}` : "", asked = view.partners.some((partner) => partner.answer === "offered");
-  const now = plan(job.pieces, job.days), notAsked = asked ? "" : "Our partners have not given a quote yet, so this counts only our own work. ";
+  const now = offer.missing || gone.length ? plan(job.pieces, job.days) : { ...plan(job.pieces, job.days), all: true, total: offer.total }, // the offer on the page, also when a cheaper split exists
+     notAsked = asked ? "" : "Our partners have not given a quote yet, so this counts only our own work. ";
   const answer = (best, words, key) => ({ ...(best ? whatIf(view, setup, { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
   const against = (total) => (now.total === null || total === now.total ? "" : `, ${money(Math.abs(total - now.total))} ${total > now.total ? "more" : "less"} than now`);
   if (goal === "earliest_date") {
@@ -50,7 +51,7 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
   // Fastest, cheapest and the order now, side by side.
   if (goal === "my_choices") {
     const fast = findOptions(view, setup, { goal: "earliest_date", pieces, without: gone }), low = findOptions(view, setup, { goal: "lower_cost", pieces, without: gone }), rows = [["The fastest", fast.order], ["The cheapest", low.order], ["The order now", now.all ? job : null]].filter(([, order]) => order), seen = new Set();
-    const said = rows.map(([name, order]) => `${name}: ${order.days} days, about ${money(plan(order.pieces, order.days).total)}.`), key = rows.flatMap(([, order]) => [order.days, plan(order.pieces, order.days).total]).filter((value) => !seen.has(value) && seen.add(value));
+    const said = rows.map(([name, order]) => `${name}: ${order.days} days, about ${money(order === job ? now.total : plan(order.pieces, order.days).total)}.`), key = rows.flatMap(([, order]) => [order.days, plan(order.pieces, order.days).total]).filter((value) => !seen.has(value) && seen.add(value));
     if (!rows.length) return answer(null, `We cannot make ${wanted} uniforms, also with more days.`, [wanted]);
     return answer(low.order ?? fast.order, `${wanted} uniforms${left}. ${said.join(" ")} ${now.all ? "" : `The order now, ${job.pieces} in ${job.days} days, is not possible. `}The price of one set stays the same: only the split between workshops changes.`, key);
   }

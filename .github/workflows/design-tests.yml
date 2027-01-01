@@ -29,6 +29,7 @@ jobs:
           - { name: "Five agents in one conversation", os: ubuntu-latest, run: "node tests/conversation.mjs $KIT $MODULES shots" }
           - { name: "One question about another plan", os: ubuntu-latest, run: "node tests/negotiation.mjs $KIT $MODULES shots" }
           - { name: "Judges service and own key, side by side", os: ubuntu-latest, run: "node tests/modes.mjs $KIT $MODULES" }
+          - { name: "Changes before sewing starts, and the plans after them", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots" }
           - { name: "A workshop from outside, and the official A2A tools", os: ubuntu-latest, run: "bash tests/outside-all.sh $KIT $MODULES shots" }
           - { name: "A workshop from outside, in Firefox", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=firefox", install: firefox }
           - { name: "A workshop from outside, in WebKit", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=webkit", install: webkit }

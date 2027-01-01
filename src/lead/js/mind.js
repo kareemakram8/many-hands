@@ -19,7 +19,7 @@ const REFERS = /\b(that|this|those|them|then|(the|these) extra( ones)?|(the|thes
 
 export class Mind {
   // view, rules and spec are read each time, so the mind never works with an old order.
-  constructor({ view, rules, lead, feeRate, spec, partners }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners }); this.forget(); }
+  constructor({ view, rules, lead, feeRate, spec, partners, recovery = null }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners, recovery }); this.forget(); }
   forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
   // For an Arabic message our patterns work on its simple English words. The model reads the original.
   starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false }); }
@@ -47,14 +47,14 @@ export class Mind {
   // ---- facts ----
   facts() {
     const view = this.view(), stuck = view.offer.missing && view.partners.some((partner) => partner.answer === "offered"), rules = this.rules();
-    return explanations(view, { lead: this.lead, feeRate: this.feeRate, spec: this.spec, talks: rules.limits, wayOut: stuck ? wayOut(view, rules, view.job)?.words : "", options: { lower: this.lower(view, rules) } });
+    return explanations(view, { lead: this.lead, feeRate: this.feeRate, spec: this.spec, talks: rules.limits, wayOut: stuck ? wayOut(view, rules, view.job)?.words : "", options: { lower: this.lower(view, rules), recovery: this.recovery?.() ?? "" } });
   }
   // Would more days be cheaper? Worked out once for each offer.
   lower(view, rules) {
     const key = `${view.orderRef}/${view.offer.version}`;
     if (this.lowerFor !== key) {
       this.lowerFor = key; this.lowerWords = "";
-      if (!view.offer.missing && view.partners.some((partner) => partner.answer === "offered") && !view.partners.some((partner) => partner.answer === "left")) { const best = findOptions(view, rules, { goal: "lower_cost" }); if (best.order?.days > view.job.days) this.lowerWords = `With ${best.order.days} days it would be about EGP ${best.total.toLocaleString("en-US")}.`; }
+      if (!view.offer.missing && view.partners.some((partner) => partner.answer === "offered") && !view.partners.some((partner) => ["left", "changed", "left_out"].includes(partner.answer) || partner.change)) { const best = findOptions(view, rules, { goal: "lower_cost" }); if (best.order?.days > view.job.days) this.lowerWords = `With ${best.order.days} days it would be about EGP ${best.total.toLocaleString("en-US")}.`; }
     }
     return this.lowerWords;
   }
@@ -72,6 +72,8 @@ export class Mind {
     if (back !== undefined) return (this.found = back);
     const parts = questionsIn(question), part = fromWords(question, view, this) ? question : parts.find((item) => fromWords(item, view, this)) ?? question, words = fromWords(part, view, this), reading = !words && this.aboutPlan(view) ? null : fromReading(question, this.reading, view, this);
     this.form = words ? join(words, reading, question, view) : reading && this.fits(reading) ? reading : null;
+    // "What are my options?" after a workshop left or changed: the plans on the page, and not a general list.
+    if (this.form?.goal === "my_choices" && this.recovery?.()) this.form = null;
     this.found = solve(this.form, question, view, this.rules(), this);
     return this.found ?? this.tried;
   }

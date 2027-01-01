@@ -10,14 +10,14 @@ export function buyerSummary(view, leadId) {
   const makers = offer.shares.map(({ workshop, pieces, pricePerPiece }) => (workshop === leadId ? `we make ${pieces} pieces at ${money(pricePerPiece)} each` : `${partners.find((partner) => partner.id === workshop).name} makes ${pieces} at ${money(pricePerPiece)} each`));
   const say = [`Your order is ${job.pieces} uniforms in ${job.days} days.`];
   if (makers.length) say.push(`${list(makers).replace(/^./, (letter) => letter.toUpperCase())}.`);
-  for (const [answer, words] of [["refused", "refused this order"], ["declined", "was not contacted, as you chose"], ["no_answer", "gave no answer"], ["left", "left this order"]]) for (const name of named((partner) => partner.answer === answer)) say.push(`${name} ${words}.`);
+  for (const [answer, words] of [["refused", "refused this order"], ["declined", "was not contacted, as you chose"], ["no_answer", "gave no answer"], ["left", "left this order"], ["changed", "changed its terms, so it is not in this offer. You can take the new terms on the page"], ["left_out", "is not in the plan, as you chose"]]) for (const name of named((partner) => partner.answer === answer)) say.push(`${name} ${words}.`);
   const waiting = named((partner) => partner.answer === "offered" && !partner.share);
   if (waiting.length && !offer.missing) say.push(`${list(waiting)} ${waiting.length > 1 ? "are" : "is"} on standby.`);
 
   const earlier = partners.some((partner) => ["held", "different", "unknown"].includes(partner.hold?.status));
   if (offer.missing) {
     say.push(`${offer.missing} pieces have no workshop yet.`, earlier ? "Nothing is approved. Earlier holds do not count for this order now." : "Nothing is approved, held or reserved yet.");
-    say.push(partners.some((partner) => !["offered", "left"].includes(partner.answer)) ? 'Next step: press "Ask our partners" on this page.' : "We cannot complete this order in time.");
+    say.push(partners.some((partner) => !["offered", "left", "changed", "left_out"].includes(partner.answer)) ? 'Next step: press "Ask our partners" on this page.' : "We cannot complete this order in time.");
     return say.join(" ");
   }
   const sharing = partners.filter((partner) => partner.share);

@@ -5,14 +5,14 @@ import { ActionBridgeClient, setActionWindowPrompt } from "../runtime/action-tra
 // Open the partner's window in the buyer's click, with no second question in the chat. The
 // kit's chat sets its own prompt when it starts, so this is set again at every click.
 const useDirectWindows = () => setActionWindowPrompt(({ url }) => new Promise((resolve, reject) => {
-  const popup = window.open(url, "_blank", "popup,width=620,height=560");
+  const popup = window.open(url, "_blank", "popup,width=620,height=680");
   popup ? resolve(popup) : reject(Object.assign(new Error("Your browser blocked the window. Allow pop-ups for this page, then try again."), { blocked: true }));
 }));
 
 // Ask for a hold, a check or the demo owner's desk. After a hold, read the partner's store
 // again in the same window: an "ok" on its own is never taken as proof.
-export async function askPartner(order, id, kind) {
-  const start = order.beginRequest(id, kind);
+export async function askPartner(order, id, kind, orderRef = null) {
+  const start = order.beginRequest(id, kind, orderRef);
   if (!start.ok) return start;
   const { origin } = order.partner(id);
   useDirectWindows();
@@ -21,7 +21,7 @@ export async function askPartner(order, id, kind) {
   const run = (name, args) => client.request("execute", { name, args, requestId: args.nonce });
   try {
     await client.connect(true);
-    const first = order.acceptAnswer(id, request, origin, await run({ hold: "hold_pieces", check: "check_hold", owner: "owner_desk" }[kind], start.args));
+    const first = order.acceptAnswer(id, request, origin, await run({ hold: "hold_pieces", check: "check_hold", owner: "owner_desk", release: "release_hold" }[kind], start.args));
     if (kind !== "hold" || !first.ok) return first;
     const check = order.beginRequest(id, "check");
     request = check.request;

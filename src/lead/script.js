@@ -5,7 +5,7 @@ import { digits, money } from "./js/garments.js";
 import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { askLine } from "./js/quote-capture.js";
-import { journey, changes, eventName } from "./js/journey.js";
+import { changeWords, journey, changes, eventName } from "./js/journey.js";
 import { canAsk, comparison, headline, holdKind, holdLabel, nextStep, noHolds, openView, stillAnswering, VIEW_OF } from "./js/next-step.js";
 import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 import { DATA } from "./js/workshop-data.js";
@@ -15,6 +15,7 @@ import { estimate, LABEL, wayOut, whatIf } from "./js/what-if.js";
 import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
 import { understand } from "./js/understand.js";
+import { inWords, otherWays, plansFor } from "./js/recovery.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -22,7 +23,7 @@ let outsideOf = () => null; // an outside workshop of this order, also when it i
 const shopOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id) ?? outsideOf(id)), nameOf = (id) => shopOf(id)?.short ?? shopOf(id)?.name ?? "An outside workshop";
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
 const WHO = { agent: "Our agent", you: "You", partner: "Partner", code: "Our code" };
-const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "You chose not to contact them", no_answer: "No answer. We plan without them", left: "Left this order" };
+const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "You chose not to contact them", no_answer: "No answer. We plan without them", left: "Left this order", changed: "Changed its terms. Not in the offer", left_out: "Not in your plan. Its quote is still there" };
 
 class LeadPage {
   constructor() {
@@ -30,7 +31,7 @@ class LeadPage {
     outsideOf = (id) => this.order.outside(id);
     this.message = "";
     this.talk = new AgentTalk({ order: this.order, onChange: () => this.render() });
-    this.mind = new Mind({ view: () => this.getState(), rules: () => this.rules(), lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, partners: PARTNERS });
+    this.mind = new Mind({ view: () => this.getState(), rules: () => this.rules(), lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, partners: PARTNERS, recovery: () => { const now = this.recovery(); return inWords(now, now.ways); } });
     $("#order-form").addEventListener("submit", (event) => {
       event.preventDefault();
       this.setOrder({ pieces: Number($("#pieces").value), days: Number($("#days").value) });
@@ -253,9 +254,50 @@ class LeadPage {
     this.message = "The assistant is not ready yet. Wait a moment, or check AI model settings in the chat.";
     this.render();
   }
-  async partnerWindow(id, kind) {
+  // ---- when a workshop leaves, changes its terms or goes silent: see js/recovery.js ----
+  recovery() {
+    const view = this.getState(), key = JSON.stringify([view.offer, view.approved, view.partners, this.order.s.outside]);
+    if (this.rescueFor !== key) { const found = plansFor(this.order, view); this.rescueFor = key; this.rescue = { ...found, ways: found.troubles.length && !view.approved ? otherWays(view, this.rules()) : [] }; }
+    return this.rescue;
+  }
+  usePlan(plan, version) {
+    const result = this.order.choosePlan(plan.steps, version);
+    this.message = result.ok ? "" : result.reason; this.render();
+    if (result.ok) { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "center" }); }
+  }
+  renderRecovery(view, { troubles, plans, best, ways }) {
+    const box = $("#recovery"); box.hidden = !troubles.length;
+    if (!troubles.length) { this.shownRescue = ""; return; }
+    const made = JSON.stringify([troubles, plans, ways, view.approved]); if (this.shownRescue === made) return; this.shownRescue = made;
+    const good = plans.filter((plan) => plan.possible), first = troubles.filter((item) => item.open).at(-1) ?? troubles.at(-1);
+    const silent = good.every((plan) => plan.now) && ["no_hold", "quote_ended"].includes(first.kind);
+    $("#recovery-title").textContent = silent ? (first.kind === "no_hold" ? `We have no hold from ${first.name}` : `The quote of ${first.name} has ended`) : good.length > 1 ? `${first.name}: compare your plans` : good.length ? `${first.name}: one plan is possible` : "No plan keeps your number and your date";
+    $("#recovery-what").textContent = `${troubles.map((item) => item.words).join(" ")}${good.length && plans.every((plan) => plan.possible) ? ` Each plan here keeps your ${view.job.pieces} uniforms and your ${view.job.days} days.` : ""}`;
+    $("#recovery-plans").replaceChildren(...plans.map((plan) => {
+      const item = make("li", "plan"), head = make("div", "plan-head"), tape = make("div", "tape before"), facts = make("dl", "plan-facts"), { difference } = plan;
+      item.dataset.now = plan.now ? "yes" : "no";
+      head.append(make("h3", "", plan.name), ...(plan.now ? [make("span", "plan-mark", "On the page now")] : []), ...(plan.why ?? []).map((words) => make("span", "plan-mark good", words)));
+      tape.setAttribute("aria-hidden", "true"); this.fillTape(tape, plan.shares, view.job.pieces, plan.missing);
+      for (const [name, value, more] of [["Total", plan.possible ? money(plan.total) : "Not complete", plan.possible ? (difference ? `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than you approved` : "the same as you approved") : `${plan.missing} pieces have no workshop`], ["New holds", plan.newHolds ? `${plan.newHolds} of ${plan.holds}` : "None. Only a new look", ""], ["Room left", `${plan.spare} pieces`, ""]]) { if (!plan.possible && name !== "Total") continue; const line = make("div"), cell = make("dd", "", value); if (more) cell.append(make("small", "", more)); line.append(make("dt", "", name), cell); facts.append(line); }
+      item.append(head, tape, make("p", "plan-who", plan.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")), facts);
+      if (!plan.now) { const button = make("button", plan === best ? "main-button" : "quiet", "Use this plan"); button.type = "button"; button.append(make("span", "sr", `: ${plan.name}`)); button.addEventListener("click", () => this.usePlan(plan, view.offer.version)); item.append(button); }
+      return item;
+    }));
+    const more = [];
+    for (const way of ways) { const line = make("p"), button = make("button", "quiet", "Try this what-if"); button.type = "button"; button.addEventListener("click", () => { this.trial = { ...whatIf(this.getState(), this.rules(), way.order), ...(way.kind === "later" ? { words: `${way.words} ${LABEL}`, order: way.order, total: way.total } : {}), version: this.order.s.offer.version, orderRef: this.order.s.orderRef }; this.render(); $("#what-if").scrollIntoView({ block: "center" }); }); line.append(make("span", "", way.words), button); more.push(line); }
+    if (Object.keys(this.order.s.outside ?? {}).length < 10 && (!good.length || !plans.some((plan) => plan.steps.some(([step]) => step === "takeIn")))) { const line = make("p"), button = make("button", "quiet", "Ask a workshop from outside"); button.type = "button"; button.addEventListener("click", () => this.openOutside()); line.append(make("span", "", good.length ? "You can also look for a better offer:" : "Somebody else could make the missing pieces:"), button); more.push(line); }
+    $("#recovery-ways").replaceChildren(...(more.length ? [make("h3", "", good.length ? "Other ways" : "What could still help"), ...more] : []));
+  }
+  openOutside() { $("#outside").open = true; $("#outside").scrollIntoView({ block: "start" }); $("#outside-address").focus({ preventScroll: true }); }
+  // A hold of an order that is gone. Only the workshop itself can end it, in its own window.
+  renderOldHolds(view) {
+    const made = JSON.stringify(view.oldHolds); if (this.shownOld === made) return; this.shownOld = made;
+    $("#old-holds").hidden = !view.oldHolds.length;
+    $("#old-list").replaceChildren(...view.oldHolds.map((old) => { const item = make("li"), button = make("button", "quiet", `Ask ${old.name} to let them go`); button.type = "button"; button.disabled = old.waiting; button.addEventListener("click", () => this.partnerWindow(old.workshop, "release", old.orderRef)); item.append(make("span", "", `${old.name}${old.pieces ? `: ${old.pieces} pieces` : ""}`), button); return item; }));
+  }
+  async partnerWindow(id, kind, orderRef = null) {
     if (this.order.partner(id)?.outside) return this.outside.hold(id, kind);
-    const job = askPartner(this.order, id, kind);
+    const job = askPartner(this.order, id, kind, orderRef);
     this.message = "";
     this.render();
     const result = await job;
@@ -284,7 +326,7 @@ class LeadPage {
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
     this.renderState(view);
-    const now = { working: this.working, waitingFor, docked: this.docked && !this.talking }, auto = openView(view, now);
+    const rescue = this.recovery(), now = { working: this.working, waitingFor, docked: this.docked && !this.talking, hurt: rescue.troubles.length > 0, choices: rescue.plans.filter((plan) => plan.possible).length }, auto = openView(view, now);
     // The order moved on: open the part that it needs, also when the visitor was looking elsewhere.
     if (auto !== this.autoView) { this.autoView = auto; this.chosen = null; }
     const open = this.chosen?.name ?? auto;
@@ -297,6 +339,8 @@ class LeadPage {
     $("#ask").classList.toggle("main-button", offer.missing > 0); $("#ask").classList.toggle("quiet", !offer.missing);
     this.renderSteps(open);
     this.renderTrial(view);
+    this.renderRecovery(view, rescue);
+    this.renderOldHolds(view);
     this.renderNext(nextStep(view, now), open);
     this.renderDock(view);
     this.renderTalk(view);
@@ -389,7 +433,8 @@ class LeadPage {
       button.addEventListener("click", () => {
         if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
         if (kind === "holds") return this.openPart("holds");
-        if (kind === "outside") { $("#outside").open = true; $("#outside").scrollIntoView({ block: "start" }); return $("#outside-address").focus({ preventScroll: true }); }
+        if (kind === "recovery") { $("#recovery-title").focus({ preventScroll: true }); return $("#recovery").scrollIntoView({ block: "start" }); }
+        if (kind === "outside") return this.openOutside();
         if (kind !== "offer") return this.partnerWindow(id, kind);
         this.showOffer();
       });
@@ -464,7 +509,7 @@ class LeadPage {
     const { job, offer } = view;
     const old = offer.replaces;
     $("#offer").hidden = offer.missing > 0;
-    $("#offer-soon").hidden = !(offer.missing > 0);
+    $("#offer-soon").hidden = !(offer.missing > 0) || Boolean(offer.replaces);
     $("#spec").textContent = `${job.pieces} uniform sets. ${CONFIG.spec} (${job.specVersion}).`;
     const lines = [...offer.shares.map((share) => [nameOf(share.workshop), share.pieces * share.pricePerPiece, changed?.[share.workshop] ? changed[share.workshop].before ? `was ${changed[share.workshop].before} pieces` : "new" : "", `${share.pieces} at ${money(share.pricePerPiece)} each${outsideOf(share.workshop) ? ". Outside workshop, a quote only" : ""}`, share.workshop]),
       ...Object.entries(changed ?? {}).filter(([, item]) => !item.now).map(([id, item]) => [nameOf(id), 0, `was ${item.before} pieces`, "0 pieces", id]),
@@ -502,15 +547,15 @@ class LeadPage {
   renderState(view) {
     const { offer } = view;
     const old = offer.replaces;
-    const left = view.partners.filter((partner) => partner.answer === "left");
+    const left = view.partners.filter((partner) => ["left", "changed", "left_out"].includes(partner.answer));
     $("#change-box").hidden = !old;
     if (old) {
       const extra = offer.total - old.total;
       $("#change").textContent = offer.missing ? "Your approval ended, because the offer changed. The order cannot be completed as it is."
         : `This offer replaces the one you approved. It costs ${extra ? `${money(Math.abs(extra))} ${extra > 0 ? "more" : "less"}` : "the same"}${view.approved ? ". You approved it" : " and needs your approval again"}.`;
-      const lost = left.map((partner) => ({ name: partner.name, pieces: old.shares.find((item) => item.workshop === partner.id)?.pieces ?? 0 })).filter((item) => item.pieces);
+      const lost = left.map((partner) => ({ name: partner.name, how: { left: "left", changed: "changed its terms", left_out: "is not in your plan" }[partner.answer], pieces: old.shares.find((item) => item.workshop === partner.id)?.pieces ?? 0 })).filter((item) => item.pieces);
       const gained = offer.shares.map((share) => ({ name: nameOf(share.workshop), more: share.pieces - (old.shares.find((item) => item.workshop === share.workshop)?.pieces ?? 0) })).filter((item) => item.more > 0);
-      $("#change-why").textContent = lost.map((item) => `${item.name} left, so its ${item.pieces} pieces lost their workshop.`).concat(gained.map((item) => `${item.name} can make ${item.more} more.`), offer.missing ? [`${offer.missing} pieces still have no workshop.`] : []).join(" ");
+      $("#change-why").textContent = lost.map((item) => `${item.name} ${item.how}, so its ${item.pieces} pieces lost their workshop.`).concat(gained.map((item) => `${item.name} can make ${item.more} more.`), offer.missing ? [`${offer.missing} pieces still have no workshop.`] : []).join(" ");
     }
     const rows = comparison(view, nameOf);
     $("#change-next").hidden = view.approved || offer.missing > 0;
@@ -553,17 +598,19 @@ class LeadPage {
     who.append(make("span", "", partner.answer === "offered" ? `Can make ${partner.canMake} at ${money(partner.pricePerPiece)} each, from ${partner.minimumPieces} pieces` : partner.answer === "refused" ? partner.reason : this.waitingFor?.includes(partner.name) ? "Waiting for your permission" : ANSWERS[partner.answer]));
     row.append(who);
     if (this.waitingFor?.includes(partner.name)) row.dataset.answer = "permission";
-    const hold = partner.hold;
+    const hold = partner.hold, freed = !partner.share && !partner.outside && ["held", "different", "unknown"].includes(hold?.status);
     const seen = hold?.checkedAt ? `last checked at ${clock(hold.checkedAt)}` : "not checked yet";
-    const label = noHolds(partner) ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their ${partner.outside ? "answer" : "window"}${hold?.checkedAt ? `, ${seen}` : ""}`
+    const label = noHolds(partner) ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && !["left", "changed"].includes(partner.answer) && !freed ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their ${partner.outside ? "answer" : "window"}${hold?.checkedAt ? `, ${seen}` : ""}`
+      : freed ? `${hold.pieces ? `It may still hold ${hold.pieces}` : "It may still hold pieces"} that your offer does not need`
       : !hold ? (partner.outside ? "Quoted, not reserved" : "") : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
-      : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, ended: `Its hold ended at ${clock(hold.expiresAt)}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}` }[hold.status];
+      : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, ended: `Its hold ended at ${clock(hold.expiresAt)}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}`, changed: `Its hold ended at ${clock(hold.at)}: its terms changed` }[hold.status];
     const status = make("div", "part");
-    status.dataset.tone = partner.waiting ? "warn" : !hold || !partner.share ? "" : hold.verified ? "good" : hold.status === "held" ? "warn" : "bad";
+    status.dataset.tone = partner.waiting || freed ? "warn" : !hold || !partner.share ? "" : hold.verified ? "good" : hold.status === "held" ? "warn" : "bad";
     status.append(make("strong", "", partner.share ? `${partner.share} pieces` : ""), make("span", "status", label));
     const change = changed?.[partner.id];
     if (change) { row.dataset.changed = "yes"; status.append(make("span", "changed", change.now ? change.before ? `Was ${change.before}` : "New in this offer" : `Was ${change.before} pieces`)); }
     row.append(status);
+    if (partner.change) who.append(make("span", "changed-terms", `New terms from its owner: ${changeWords(partner.change.was, partner.change.now)}`));
     if (partner.answer === "offered") row.append(this.bar(partner.id, partner.share, partner.canMake, view.job.pieces));
     const buttons = make("div", "row-buttons");
     const add = (kind, name) => { const button = make("button", "quiet", name); button.type = "button"; button.dataset.kind = kind; button.disabled = partner.waiting; button.addEventListener("click", () => this.partnerWindow(partner.id, kind)); buttons.append(button); };
@@ -574,6 +621,7 @@ class LeadPage {
       if (hold?.status !== "held" && hold?.status !== "unknown") add("hold", `Open ${partner.name} to hold ${partner.share}`);
       if (hold?.status === "held") add("owner", "Demo: play their owner");
     }
+    if (freed) add("release", `Ask ${partner.name} to let them go`);
     row.append(buttons);
     return row;
   }

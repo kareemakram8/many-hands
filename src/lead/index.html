@@ -22,6 +22,10 @@
       <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
       <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
     </div>
+    <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden><h2 id="recovery-title" tabindex="-1"></h2><p id="recovery-what"></p>
+      <ol id="recovery-plans" class="plans"></ol>
+      <div id="recovery-ways" class="ways"></div>
+      <p class="quietly">Our code worked out each plan with the rules of the real offer. Nothing was accepted, asked or held for you. Every plan needs your approval again.</p></section>
     <section id="what-if" class="what-if" aria-labelledby="what-if-title" hidden><div class="what-if-top"><h2 id="what-if-title"></h2><button id="what-if-close" type="button" class="link-button">Close</button></div>
       <div id="what-if-tape" class="tape before" aria-hidden="true"></div><p id="what-if-words"></p>
       <p id="what-if-label" class="what-if-label"></p><button id="what-if-ask" type="button" class="quiet">Ask our partners about this plan</button> <button id="what-if-use" type="button" class="quiet">Put these numbers in the order form</button></section>
@@ -60,6 +64,7 @@
       <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside, in this browser or in the record of an outside workshop. No real owner has agreed.</p></div>
   </section>
   </div>
+  <section id="old-holds" class="old-holds" aria-labelledby="old-title" hidden><h2 id="old-title">Pieces that nobody needs any more</h2><p>These holds were for an earlier order. They end by themselves after one day. Until then, the workshop keeps those days free.</p><ul id="old-list"></ul></section>
   {{assistant}}
   <section class="more" aria-label="More">
     <details id="outside" class="outside"><summary>Ask a workshop from outside</summary>
@@ -76,8 +81,8 @@
         <li>You are the buyer. Press <b>Ask our partners</b> and allow each contact.</li>
         <li>Read the offer: who makes what, and every cost. Approve it.</li>
         <li>Open Blue Thimble and Safsaf to hold their pieces.</li>
-        <li>Press <b>Demo: play their owner</b> beside Blue Thimble, and withdraw.</li>
-        <li>See the changed offer, approve again, and hold or check each workshop.</li></ol></div>
+        <li>Press <b>Demo: play their owner</b> beside Blue Thimble. Leave, make fewer pieces, raise the price or ask for more time.</li>
+        <li>Compare the plans that are still possible, choose one, approve again, and hold or check each workshop.</li></ol></div>
       <div><h2>Why there are four websites</h2><p>Each workshop keeps its own site, rules, agent and records. No platform stands between them. A partner's quote comes from its own code, and its hold is stored on its own site.</p>
         <p>To visit them: <span id="partner-links">{{partnerLinks}}</span>.</p></div>
 {{aiGuide}}

@@ -15,6 +15,8 @@ export const LABEL = "This is only a what-if. Your order has not changed.";
 export function estimate(partner, limits, job, terms) {
   const same = terms.pieces === job.pieces && terms.sewingDays === job.sewingDays;
   if (same) return { canMake: partner.canMake, minimumPieces: partner.minimumPieces, pricePerPiece: partner.pricePerPiece };
+  // Its owner gave other terms for this order: then only those count, and never more.
+  if (partner.change) return terms.sewingDays >= partner.change.now.sewingDays ? { canMake: Math.min(partner.canMake, terms.pieces), minimumPieces: partner.minimumPieces, pricePerPiece: partner.pricePerPiece } : null;
   const { piecesPerDay: pace, mostAtOnce: most } = limits ?? {};
   // Limits that do not explain the partner's own quote are not used.
   if (!pace || !most || Math.min(pace * job.sewingDays, most, job.pieces) !== partner.canMake) return null;
@@ -31,8 +33,9 @@ export function run(view, { lead, partners, config, ownQuote, limits, extra = []
   // extra: answers of outside workshops about exactly this other order. They were asked for it, so nothing is estimated.
   const told = extra.filter((item) => item.pieces === terms.pieces && item.sewingDays === terms.sewingDays), guests = told.filter((item) => !view.partners.some((partner) => partner.id === item.id)).map((item) => ({ ...item, answer: "offered", share: 0 }));
   for (const partner of [...view.partners, ...guests]) {
-    if (partner.answer !== "offered") { if (partner.answer !== "left") unknown.push(partner.name); continue; }
-    const offer = told.find((item) => item.id === partner.id) ? (({ canMake, minimumPieces, pricePerPiece }) => ({ canMake, minimumPieces, pricePerPiece }))(told.find((item) => item.id === partner.id)) : estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
+    const answer = told.find((item) => item.id === partner.id);
+    if (partner.answer !== "offered" && !answer) { if (!["left", "changed", "left_out"].includes(partner.answer)) unknown.push(partner.name); continue; }
+    const offer = answer ? { canMake: answer.canMake, minimumPieces: answer.minimumPieces, pricePerPiece: answer.pricePerPiece } : estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
     if (!offer) { unknown.push(partner.name); continue; }
     if (caps[partner.id] !== undefined) offer.canMake = Math.min(offer.canMake, caps[partner.id]);
     if (offer.canMake < offer.minimumPieces) { tooSmall.push(partner.name); if (without.includes(partner.id)) leaving.push(partner.id); continue; }
