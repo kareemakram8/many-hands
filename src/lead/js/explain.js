@@ -73,7 +73,7 @@ export function explanations(view, { lead, feeRate, spec, talks = {}, wayOut = "
     add("what limits a bigger order", /\b(constraint\w*|limit\w*|maximum|larger order|bigger order|how (big|large)|most we can order)\b/i, `Sewing time. In ${job.sewingDays} sewing days we and the partners that answered can make ${all} at most: ${list([`we ${own}`, ...offered.map((partner) => `${partner.name} ${partner.canMake}`)])}. More days would let some of us make more, up to each workshop's own limit.`);
   }
   // After a change: what happened, every plan that is possible, and what each costs. From recovery.js.
-  add("your choices after a change", /\b(options?|choices?|alternatives?|plans?|replace\w*|instead|recover\w*|what (now|happened|can (i|we) do)|new terms|changed (its|their) (terms|price))\b/i, options.recovery);
+  add("your choices after a change", /\b(options?|choices?|alternatives?|plans?|replace\w*|instead|recover\w*|what (now|happened|can (i|we) do)|new terms|changed (its|their) (terms|price))\b/i, options.recovery || (offer.replaces && !view.approved ? "You can approve the changed offer, choose another plan on this page, or change the order. Nothing is accepted for you." : ""));
   extra(add, view, { lead, own, offered, used, talks, wayOut, options, now });
   const open = partners.filter((partner) => ["no_answer", "declined", "refused", "asking", "not_asked"].includes(partner.answer));
   add("who has answered", /\bwhat happened\b|\b(who|which|did|has|have|anyone|all)\b.*\b(answer\w*|respon\w*|repl(y|ied)|missing|silent|fail\w*|refus\w*|declin\w*|reject\w*|turn\w* (us |me )?down|sa(y|id) no)\b|\b(anybody|anyone|somebody|someone)\b.*\b(refus\w*|reject\w*|turn\w* (us |me )?down|sa(y|id) no)\b/i, report(view).words);
