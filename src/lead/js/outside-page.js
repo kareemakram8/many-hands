@@ -262,6 +262,7 @@ export class OutsidePage {
     const buttons = make("div", "row-buttons"), add = (words, act, main = false) => { const button = make("button", main ? "main-button" : "quiet", words); button.type = "button"; button.disabled = Boolean(this.busy); button.addEventListener("click", act); buttons.append(button); };
     const partner = view.partners.find((item) => item.id === entry.id), useful = entry.stage === "checked" && fresh && !entry.used && effectWords(this.order.outsideEffect(entry.id), entry.id, entry.name, job.pieces).takes > 0;
     if (useful) add("Take it into the offer", () => this.use(entry.id, true), !entry.answer.wordsHidden);
+    if (entry.used && !view.approved && !view.offer.missing) add("See the new offer", () => this.page.showOffer(), true);
     if (entry.used) add("Take it out of the offer", () => this.use(entry.id, false));
     if (this.mayAsk(entry)) add(entry.stage === "found" ? "Ask for a quote" : "Ask again", () => this.ask(entry.id), entry.stage === "found" || entry.used);
     if (trial && (trial.pieces !== job.pieces || trial.days !== job.days) && entry.stage !== "asking" && entry.questions < MOST_QUESTIONS && !(entry.other?.pieces === trial.pieces && entry.other.days === trial.days)) add(`Ask about ${trial.pieces} in ${trial.days} days`, () => this.askPlan(entry.id, trial));

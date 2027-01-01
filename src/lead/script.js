@@ -326,6 +326,8 @@ class LeadPage {
   render() {
     const view = this.getState();
     this.markOld();
+    // The last hold is in. The good news is at the top, and not beside the button that was pressed.
+    if (this.wasHeld === false && view.allHeld) setTimeout(() => { $("#title").focus({ preventScroll: true }); $("#title").scrollIntoView({ block: "start" }); }); this.wasHeld = view.allHeld;
     const { job, offer } = view;
     const alone = view.leadCanMake >= job.pieces, waitingFor = this.waitingFor ?? [];
     const changed = changes(view);
@@ -340,7 +342,7 @@ class LeadPage {
     this.renderTape(view, changed);
     $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
-    $("#ask-note").textContent = this.needsKey ? "Our AI agents do the asking, so this step needs an AI key once. The quickest way is to sign in with OpenRouter: you copy nothing, and it has a free model with a daily limit." : "You allow each contact. We send only the order, and nothing is approved or held.";
+    $("#ask-note").textContent = this.needsKey ? "Our AI agents do this, so it needs an AI key. Quickest: sign in with OpenRouter, which has a free model." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
@@ -477,7 +479,7 @@ class LeadPage {
   renderTape(view, changed) {
     const { job, offer } = view;
     this.fillTape($("#tape"), offer.shares, job.pieces, offer.missing, view.partners.filter((partner) => partner.answer === "not_asked").map((partner) => PARTNERS.find((item) => item.id === partner.id)));
-    const narrow = offer.shares.some((share) => share.pieces / job.pieces < .16); $("#tape-names").hidden = !narrow; if (narrow) $("#tape-names").textContent = offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ");
+    const narrow = [...document.querySelectorAll("#tape .share span")].some((name) => !name.clientWidth || name.scrollWidth > name.clientWidth); $("#tape-names").hidden = !narrow; if (narrow) $("#tape-names").textContent = offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ");
     $("#tape").dataset.held = view.allHeld ? "yes" : "no";
     $("#tape").setAttribute("aria-label", `${offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")}${offer.missing ? `. ${offer.missing} pieces have no workshop` : ""}. ${job.pieces} pieces in total`);
     $("#ruler").replaceChildren(...[0, .2, .4, .6, .8, 1].map((part) => make("span", "", String(Math.round(job.pieces * part)))));

@@ -92,9 +92,9 @@ const networkSection = ({ role, address, name, agents, actions, limits, whole = 
 const wholeDemo = () => `
     <div class="whole"><h3>Five agents on four websites, and who decides what</h3>
     <table><thead><tr><th scope="col">Agent</th><th scope="col">Lives at</th><th scope="col">Does</th><th scope="col">Can never</th></tr></thead><tbody>
-      <tr><th scope="row">Order Desk</th><td>${escape(lead.name)}</td><td>Talks with the buyer, explains the offer, works out a what-if</td><td>Approve without the buyer's own yes, set a price, or hold pieces</td></tr>
-      <tr><th scope="row">Partner Contact</th><td>${escape(lead.name)}</td><td>Asks the partners, after the buyer allows each contact</td><td>Change the order, or contact a stranger</td></tr>
-${partners.map((shop) => `      <tr><th scope="row">${escape(shop.name)}'s agent</th><td>Its own website</td><td>Answers from its own workshop's rules</td><td>Speak for another workshop, or call other sites</td></tr>`).join("\n")}
+      <tr><th scope="row">Order Desk</th><td>${escape(lead.name)}</td><td>Talks with the buyer, explains the offer, works out a what-if</td><td><span class="on-phone">Can never: </span>Approve without the buyer's own yes, set a price, or hold pieces</td></tr>
+      <tr><th scope="row">Partner Contact</th><td>${escape(lead.name)}</td><td>Asks the partners, after the buyer allows each contact</td><td><span class="on-phone">Can never: </span>Change the order, or contact a stranger</td></tr>
+${partners.map((shop) => `      <tr><th scope="row">${escape(shop.name)}'s agent</th><td>Its own website</td><td>Answers from its own workshop's rules</td><td><span class="on-phone">Can never: </span>Speak for another workshop, or call other sites</td></tr>`).join("\n")}
     </tbody></table>
     <ul class="deciders"><li><b>Code</b> works out every price, split and plan, and checks each answer.</li><li><b>The buyer</b> allows each contact, chooses a plan and approves.</li><li><b>Each workshop</b> holds only its own pieces, in its own window and its own record.</li><li><b>AI</b> understands questions, passes them on and explains. It decides nothing.</li></ul>
     <p><b>Workshops from outside</b> need no code from us. They answer an open contract on A2A 1.0, and can sign their answers: ${paper("contract/workshop-quote/v1/README.md", "the contract")}, ${paper("docs/outside-workshops.md", "how we check them")}, ${paper("CONTRIBUTING.md", "a guide and a compatibility test")}.</p>
