@@ -42,7 +42,7 @@ If the measuring shows that not everything fits in one day, the rest waits for t
 
 | Where | Result |
 | --- | --- |
-| Rules | 232 of 232, before the campaign 211 |
+| Rules | 244 of 244, before the campaign 211 |
 | Browser tests here, in Chrome | All parts passed |
 | The kit's own check, four sites | Pass, four of four |
 | The AI service | 39 of 39 |
@@ -54,7 +54,7 @@ If the measuring shows that not everything fits in one day, the rest waits for t
 | Gate | State |
 | --- | --- |
 | 1. The 89 questions are done, or what is missing is written down and not critical | Open |
-| 2. Every critical and high failure is repaired and tested again | **No.** F-01 to F-06 repaired, R-01 open. With real AI: open |
+| 2. Every critical and high failure is repaired and tested again | F-01 to F-07 and R-01 repaired and tested without AI. With real AI: open |
 | 3. The full regression passes | Yes, for the version of January 1 |
 | 4. Both AI ways are checked where they are available | Open. The judges' service is not published, so only its local version can be checked |
 | 5. The real-AI settings are verified | Open |

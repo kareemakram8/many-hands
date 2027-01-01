@@ -91,6 +91,8 @@ All eight finished. For each one, the tokens and the cost are the sum of its cal
 
 Both requests are ready in `tests/real-ai/tonight.json`. This file starts nothing.
 
+**Later the same evening** R-01 was repaired on `validation/offline-trust`, and `tonight.json` there names that version. See `final-offline-readiness-report.md`.
+
 1. The practice order and the 8 calibration questions.
 2. Save the answers in `docs/evidence/real-ai/`, and read the real cost.
 3. The rest, in this order: the other locked questions, the unfamiliar ones, the newest set, and the familiar ones last.
