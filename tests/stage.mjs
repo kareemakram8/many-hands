@@ -64,12 +64,16 @@ export async function openStage({ debugPort }) {
       children.push(spawn(process.execPath, [join(kit, "skills/agentify-website/scripts/serve_site.mjs"), join(work, "dist", folder), "--port", port, "--open-as", hostname], { stdio: "ignore" }));
     }
   }
-  // Started plainly: Playwright's own launch switches off the storage separation we depend on.
-  children.push(spawn(CHROME, ["--headless=new", "--no-sandbox", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${join(work, "profile")}`, ...(process.env.CHROME_EXTRA?.split(";") ?? []), "about:blank"], { stdio: "ignore" }));
-  await wait(3500);
-  await chromeIsReady(debugPort);
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
-  const context = browser.contexts()[0];
+  // --browser=firefox or webkit: the browser that Playwright brings. Without it: Google Chrome, started plainly,
+  // because Playwright's own launch of Chrome switches off the storage separation that we depend on.
+  const other = option("browser"), named = other === "firefox" || other === "webkit";
+  let browser, context;
+  if (named) { browser = await need("playwright")[other].launch(); context = await browser.newContext(); console.log(`${other} ${browser.version()}`); } else {
+    children.push(spawn(CHROME, ["--headless=new", "--no-sandbox", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${join(work, "profile")}`, ...(process.env.CHROME_EXTRA?.split(";") ?? []), "about:blank"], { stdio: "ignore" }));
+    await wait(3500);
+    await chromeIsReady(debugPort);
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`); context = browser.contexts()[0];
+  }
   const score = { passed: 0, failed: 0 };
   const check = (name, ok, detail = "") => { ok ? score.passed += 1 : score.failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  -> ${JSON.stringify(detail)?.slice(0, 900)}`}`); };
   const requests = [];
