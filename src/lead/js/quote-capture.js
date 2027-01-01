@@ -1,6 +1,7 @@
 // Takes each quote from the partner's own code as it returns to the runtime.
 // Numbers in the chat are never read. Also stops the chat from holding or withdrawing.
 import { ASK_WORDS, checkedAnswer } from "./answer-guard.js";
+import { checkedArabic, isArabic } from "./arabic.js";
 import { digits } from "./garments.js";
 // Is this question about exactly our order? In a real run on December 31, 2026 the model wrote
 // "SPEC-4" for "SPEC-1", and all three partners rightly refused an order that nobody wanted.
@@ -98,7 +99,9 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         if (!contacted) misread = true;
       }
       order.turnEnded();
-      const view = order.view(), checked = checkedAnswer({ text: result.text ?? "", summary: summarize(view), view, question: asked, whatIf: page?.trialOf(), before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const view = order.view(), trial = page?.trialOf() ?? null, arabic = isArabic(asked), summary = summarize(view);
+      // Our English check cannot judge Arabic words, so they have their own.
+      const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

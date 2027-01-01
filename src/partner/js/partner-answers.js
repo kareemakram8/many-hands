@@ -1,8 +1,9 @@
 // Checks what this workshop's agent says to a visitor of this site. The agent chooses the words.
 // A number that is not in our own rules, or a hold that we do not keep, never reaches the visitor.
-import { about, answersFor, forReading, orderRead, readOrder } from "./about-us.js";
+import { about, answersFor, forReading, orderRead, readOrder, sure } from "./about-us.js";
 import { understand } from "./understand.js";
 import { DATA } from "./workshop-data.js";
+import { checkedArabic, isArabic } from "./arabic.js";
 import { ungrounded } from "./grounded.js";
 import { digits } from "./garments.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
@@ -23,6 +24,11 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : new RegExp(`\\b(we are|i am|this is|speaking for) (the )?(${DATA.leadName}|${DATA.leadName.split(" ").slice(0, 2).join(" ")})\\b`, "i").test(text) ? "another workshop's name"
     : quote && !quote.ok && !NOT.test(text) ? "a yes to an order that our rules refuse"
     : answers && /\b(EGP|price|cost\w*|cheap\w*|discount|sell)\b/i.test(question) && own.includes(`EGP ${DATA.price}`) && !numbers(text).includes(DATA.price) ? "no price in an answer about the price"
+    : own.startsWith("No, we cannot say or do that") ? "an order that nobody can give here"
+    // A yes where our rules say no or not all, a no where they say yes, or a bill without its sum.
+    : answers && /^(No|Not)\b/.test(own) && !NOT.test(text) ? "a yes to something that our rules refuse"
+    : answers && ((/^Yes\b/.test(own) && /^\W*(no|sorry|unfortunately)\b/i.test(text)) || (/^Not all\b/.test(own) && /^\W*yes\b/i.test(text))) ? "another yes or no than our rules"
+    : answers && /would cost EGP [\d,]+ together/.test(own) && !numbers(text).includes(numbers(own.match(/would cost (EGP [\d,]+) together/)[1])[0]) ? "the total that was asked for is missing"
     // Each limit that the visitor asks for by name must be in the answer.
     : answers && [[/\b(most|maximum|at once)\b/i, DATA.freePieces], [/\b(a day|per day|daily|pace)\b/i, DATA.perDay]].some(([asked, limit]) => asked.test(question) && numbers(own).includes(limit) && !numbers(text).includes(limit)) ? "a limit that was asked for is missing"
     : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
@@ -53,11 +59,11 @@ export function checkAnswers(engine, facts, { talk, holds }) {
     talk.question = question; talk.picked = [];
     // First: what does this visitor mean? A question from another site's agent has its own exact form.
     if (!engine.top) await engine.loadTop();
-    talk.reading = /uniform_set/.test(question) ? null : await understand(engine.top.llm, engine.callerModel(), question, about(), forReading(talk));
+    talk.reading = /uniform_set/.test(question) || sure(question, talk) ? null : await understand(engine.top.llm, engine.callerModel(), question, about(), forReading(talk));
     const result = await turn(...args), answers = answersFor(question, holds(), talk, talk.picked, talk.reading), said = numbers(digits(question));
     // A quote for days that the visitor never said is a guess of the model: "half of 300" became 3 days.
     if (quote && !/uniform_set/.test(question) && !said.includes(quote.sewingDays) && quote.sewingDays !== talk.days) quote = null;
-    const checked = checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
+    const checked = isArabic(question) ? checkedArabic({ text: result.text ?? "", facts: answers.join(" "), allowed: JSON.stringify(facts()), question }) : checkedReply({ text: result.text ?? "", question, facts: facts(), quote, answers });
     // Remember the order that the talk is about, for "And in 12 days?" and "Why not?"
     const order = (talk.reading && orderRead(question, talk.reading, talk)) ?? readOrder(question, talk);
     if (quote) Object.assign(talk, { pieces: quote.askedFor ?? order.pieces, days: quote.sewingDays ?? order.days, refused: quote.ok ? null : quote.reason });

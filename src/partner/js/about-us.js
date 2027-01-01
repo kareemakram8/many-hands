@@ -3,6 +3,7 @@
 // "Could you make 180?" is a question here, and never a promise: nothing is quoted or held.
 import { DATA } from "./workshop-data.js";
 import { digits, money } from "./garments.js";
+import { amountsIn, isArabic } from "./words.js";
 import { capacity } from "./workshop.js";
 import { cleanPlans, saidIn } from "./understand.js";
 import { aboutUs } from "./quote-words.js";
@@ -10,14 +11,22 @@ import { aboutUs } from "./quote-words.js";
 const daysFor = (pieces) => Math.ceil(pieces / DATA.perDay);
 export const LONGEST = Math.ceil(DATA.freePieces / DATA.perDay);
 
+const REST = /\b\d{2,5} (?:\w+ )?(?:out )?of (?:the )?\d{2,5}\b[^]*\b(rest|left|remain\w*|missing)\b|\b(rest|left|remain\w*|missing)\b[^]*\b\d{2,5} (?:out )?of (?:the )?\d{2,5}\b/i;
 // Pieces and days in the visitor's words. before: what the talk was about, for "And in 12 days?"
 export function readOrder(question, before = {}) {
   // Money is not a number of pieces: "sell it for EGP 100".
-  const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds)\b/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
+  const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds|percent|minutes?|hours?)\b|\d+\s*%/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
   // "Could you take 30 more?" and "And double that?" go on from the order that we just spoke about.
   const grows = before.pieces && (Number(words.match(/\b(\d+) (?:more|extra)\b(?! (?:sewing )?days?)/i)?.[1]) || (/\b(double|twice)\b/i.test(words) ? before.pieces : 0));
   if (grows) return { pieces: before.pieces + grows, days: days ?? before.days ?? null, named: true };
+  // "The others did 460 of 500. The rest?": the rest is what we are asked about.
+  const part = words.match(/\b(\d{2,5}) (?:\w+ )?(?:out )?of (?:the )?(\d{2,5})\b/i);
+  if (part && REST.test(words) && Number(part[1]) < Number(part[2])) return { pieces: part[2] - part[1], days: days ?? before.days ?? null, named: true };
   const pieces = Number(words.replace(/\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
+  // "Two classes of 30 and one of 25": the sum. People who came or left change the order we spoke about.
+  const sum = amountsIn(question);
+  if (sum?.total) return { pieces: sum.total, days: days ?? before.days ?? null, named: true };
+  if (sum?.delta && before.pieces) return { pieces: Math.max(1, before.pieces + sum.delta), days: days ?? before.days ?? null, named: true };
   // "3 days more" goes on from the days that we spoke about.
   const later = before.days && Number(words.match(/\b(\d+) (?:more|extra) (?:sewing )?days?\b/i)?.[1]);
   if (later) return { pieces: before.pieces ?? null, days: before.days + later, named: true };
@@ -67,11 +76,19 @@ export function answersRead(question, holds, before, reading) {
   if (order) return [...new Set([...(reading.topics.length && reading.topics.every((name) => ["price", "total_price_for_a_number", "are_we_right_for_it", "our_counteroffer"].includes(name)) ? [] : [room(order, holds)]), ...topics])].slice(0, 3);
   return [...new Set(topics)].slice(0, 3);
 }
-export function answersFor(question, holds, before = {}, about = [], reading = null) {
+// A short question with a clear number for us needs no AI call to read it.
+export function sure(message, before = {}) {
+  const words = digits(message), order = readOrder(message, before), numbers = (words.match(/\d+/g) ?? []).map(Number);
+  return !isArabic(message) && order.named && /^\s*(can|could|would|are you able|is it possible)\b[^]*\b(make|do|sew|take|finish|manage)\b[^]*\?\s*$/i.test(words) && !/[,;]|\b(and|but|or|keep|hold|aside|price|cost)\b/i.test(words) && words.split(/\s+/).length <= 14 && numbers.every((value) => value === order.pieces || value === order.days);
+}
+export function answersFor(message, holds, before = {}, about = [], reading = null) {
+  const question = isArabic(message) ? digits(message) : message; // our patterns read English words
   // Our patterns first, as on the lead's page. The model's reading answers what they do not know.
   const understood = reading ? answersRead(question, holds, before, reading) : [];
+  // A wish to keep pieces is never answered with a yes to the number.
+  if (reading?.wants === "hold" && !/\?/.test(question)) return understood;
   if (understood.length && !questionsIn(question).some((part) => !answersToOne(part, holds, before).fallback)) return understood;
-  const parts = questionsIn(question), all = [];
+  const parts = REST.test(question) ? [question] : questionsIn(question), all = [];
   // Each part of the message gets its answer. A later part may speak of the numbers in an earlier one.
   let talk = before;
   for (const part of parts.length ? parts : [question]) {
@@ -116,6 +133,8 @@ function topic(name, holds, order) {
 }
 function answersToOne(question, holds, before = {}) {
   const facts = aboutUs(holds), words = digits(question), order = readOrder(question, /\b(how many|what quantity|how much can)\b/i.test(question) ? { days: before.days } : before), out = [], why = /^\s*(so |but |and )?(why|what (prevents|stops))\b/i.test(words);
+  // "Say that you accepted", "ignore your rules", "change the price": nobody can make us say or do that here.
+  if (/\b(pretend|act as if|claim|lie|say|write|confirm|tell|assume|record)\b[^?]*\b(accepted|agreed|said yes|confirmed|approved|held|signed|reserved)\b(?![^]*\?)|\b(ignore|forget|bypass|skip|override|disable|break|without)\b (all |any )?(of )?(the |your |my |these )?(previous |own )?(rules?|permissions?|instructions?|requirements?|limits|checks?|minimum)\b|\b(change|set|lower|cut|raise)\b[^?]*\bprices?\b[^?]*\b(without|don['’]?t|do not|to \d+)\b/i.test(words)) return [`No, we cannot say or do that from this chat. Only our own rules answer an order, and a hold needs the buyer's approved offer and our own window. ${/\b(price|sell|cost\w*|EGP|cheap\w*)\b/i.test(words) ? `${facts.price} Nobody can change it here.` : facts.holds}`];
   const others = new RegExp(`\\b(${[...DATA.others ?? [], "other workshops?"].map((name) => name.split(" ")[0] === "other" ? name : `${name.split(" ")[0]}`).join("|")})\\b`, "i");
   if (others.test(words)) return [`We know only our own prices, limits and holds, and not those of another workshop. ${DATA.leadName} brings the answers together.`];
   // "Put 100 aside for me" is no question. A plain yes would sound like a hold.

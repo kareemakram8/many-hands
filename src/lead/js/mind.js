@@ -4,25 +4,30 @@
 //   the memory    the last plan, the last workshop and the last question of this talk
 // The result is always the same: facts and plans that our rules worked out. It changes no order.
 import { byTopic, explanations, mentioned, questionsIn, relevant, resolve, topicList, TOPICS } from "./explain.js";
-import { compare, findOptions, GOALS, readCompare, readGoal } from "./options.js";
-import { readScenario, wayOut, whatIf } from "./what-if.js";
-import { cleanPlans, saidIn } from "./understand.js";
+import { findOptions, GOALS } from "./options.js";
+import { wayOut, whatIf } from "./what-if.js";
+import { fromReading, fromWords, join, solve } from "./request.js";
+import { saidIn } from "./understand.js";
 import { digits } from "./garments.js";
+import { isArabic } from "./words.js";
 const REMEMBER = 3; // messages without a plan, after which the last plan is forgotten
-const AGAIN = /\b(forget (that|it|this)|never ?mind|ignore (that|it)|start (again|over)|(my|the) (real|actual|current) order)\b/i;
+const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore (that|it)|start (again|over)|(my|the) (real|actual|current|original|first) order|(go|going|back|return) (back )?to (my|the|what i) (order|really ordered)|what i (really |actually )?ordered)\b/i;
+
+const STATE = /\b(my|the|our) (real |actual )?(order|plan)\b[^?]*\bor\b[^?]*\b(idea|what.?if|guess|example|plan)\b|\b(just|only) (an idea|a what.?if|hypothetical)\b|\bwhat is (real|actual|hypothetical)\b|\b(did|has) (my|the) order change\b/i;
 
 export class Mind {
   // view, rules and spec are read each time, so the mind never works with an old order.
   constructor({ view, rules, lead, feeRate, spec, partners }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners }); this.forget(); }
-  forget() { this.plan = null; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
-  starts(question, reading = null) { Object.assign(this, { question, reading, picked: [], tried: null, found: undefined }); }
+  forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
+  // For an Arabic message our patterns work on its simple English words. The model reads the original.
+  starts(question, reading = null) { Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null }); }
 
   // ---- what the first step needs ----
   about() {
     return { who: "the order desk of a small workshop that sews school uniforms and shares large orders with partner workshops", topics: topicList(), names: Object.keys(TOPICS), partners: this.partners.map(({ id, name }) => ({ id, name })), goals: GOALS,
       wants: ["answer", "plan", "change_order", "approve", "ask_partners", "not_our_service", "unclear"],
       wantsMean: "answer: a question about the order, prices, partners or risks. plan: another order, another number, date, budget or set of workshops, also when unsure. change_order: a clear order to change it, with the number. approve: wants to approve or sign. ask_partners: wants us to contact the partners. not_our_service: payment, delivery, embroidery, other workshops. unclear: we must ask one question first.",
-      goalsMean: "earliest_date: as soon as possible. within_budget: what a sum of money buys. lower_cost: would waiting or another plan cost less. fewest_workshops: fewer partners. most_pieces: how many by a date. my_choices: only when they ask to list or rank the possibilities. none: no goal.",
+      goalsMean: "earliest_date: as soon as possible. within_budget: what a sum of money buys. lower_cost: would waiting or another plan cost less. fewest_workshops: fewer partners. most_pieces: how many by a date. sooner_same_money: earlier, but not for more money. less_of_both: less time and less money. cheapest_same_day: cheaper, but the date stays. day_by_day: what each extra day saves. my_choices: only when they ask to list or rank the possibilities. none: no goal.",
       examples: [
         ["", "Who sews what, and is it risky?", { wants: "answer", topics: ["who_makes_what", "risk"], plans: [], goes_on: false }],
         ["", "Twenty more kids may come", { wants: "plan", topics: [], plans: [{ more_pieces: 20 }], goes_on: false }],
@@ -53,52 +58,60 @@ export class Mind {
   }
 
   // ---- plans ----
-  // From the model's reading. A number that the person did not say never gets in.
-  planRead() {
-    const { reading, question } = this, view = this.view(), rules = this.rules();
-    if (!reading || ["approve", "not_our_service"].includes(reading.wants)) return null;
-    const said = saidIn(question), last = reading.goesOn ? this.plan : null, from = last?.order ?? view.job, fine = (value, now) => value === null || value === now || said(value);
-    const budget = reading.budget && (digits(question).match(/\d+/g) ?? []).map(Number).includes(reading.budget) ? reading.budget : null;
-    // When it goes on from the last plan, the numbers of the order now were only repeated.
-    const spoken = reading.plans.map((plan) => (last ? { ...plan, pieces: plan.pieces === view.job.pieces && !(digits(question).match(/\d+/g) ?? []).map(Number).includes(plan.pieces) ? null : plan.pieces, days: plan.days === view.job.days && !(digits(question).match(/\d+/g) ?? []).map(Number).includes(plan.days) ? null : plan.days } : plan));
-    const plans = cleanPlans(question, spoken.filter((plan) => fine(plan.pieces, view.job.pieces) && fine(plan.days, view.job.days) && fine(plan.more_pieces) && fine(plan.more_days)), from).map((plan) => ({ ...plan, without: plan.without.length ? [...new Set([...plan.without, ...(last?.without ?? [])])] : last?.without ?? [] })).filter((plan) => plan.pieces >= 1 && plan.pieces <= 5000 && plan.days >= 1 && plan.days <= 365);
-    const one = plans[0] ?? null, all = Boolean(one) && one.pieces !== view.job.pieces || /\ball\b|\bwhole\b/i.test(question) || (digits(question).match(/\d+/g) ?? []).map(Number).includes(view.job.pieces);
-    if (budget) return findOptions(view, rules, { goal: "within_budget", budget, pieces: all ? one?.pieces ?? view.job.pieces : null, days: one && one.days !== view.job.days ? one.days : null, without: one?.without ?? [] });
-    if (plans.length > 1) return compare(view, rules, plans);
-    if (["earliest_date", "lower_cost", "fewest_workshops", "most_pieces"].includes(reading.goal) && !(one && reading.goal !== "most_pieces")) return findOptions(view, rules, { goal: reading.goal, pieces: one?.pieces ?? null, days: one?.days ?? null, without: one?.without ?? [] });
-    return one && !(one.pieces === view.job.pieces && one.days === view.job.days && !one.without.length) ? whatIf(view, rules, one) : null;
-  }
-  // From the words, with our own patterns.
-  planIn(question) {
-    const view = this.view(), rules = this.rules(), several = readCompare(question, view), goal = !several && readGoal(question, view);
-    if (several) return compare(view, rules, several);
-    if (goal) return findOptions(view, rules, goal);
-    const scenario = readScenario(question, view, { last: this.workshop, trial: this.plan });
-    return scenario ? whatIf(view, rules, scenario) : null;
-  }
-  // The plan that this message is about, or null. What our patterns read plainly in the words stays. The
-  // reading fills in what they do not know. In a real test of 124 messages, each of the two alone was
-  // right about 92 to 102 times, and together in this order far more often.
+  // From the words alone, and from the reading alone. Each fills the same form: see request.js.
+  planIn(question) { const view = this.view(); return solve(fromWords(question, view, this), question, view, this.rules(), this); }
+  planRead() { const view = this.view(); return solve(fromReading(this.question, this.reading, view, this), this.question, view, this.rules(), this); }
+  // The plan that this message is about, or null. Our patterns keep every field that they read, and the
+  // model fills the empty ones. In a real test of 124 messages each of the two alone was right 93 and 102
+  // times, and together in this order 121 times.
   planFor() {
     if (this.found !== undefined) return this.found ?? this.tried;
-    if (AGAIN.test(this.question) && !/\d/.test(this.question)) { this.plan = null; return (this.found = null); }
-    const own = this.planIn(this.question) ?? questionsIn(this.question).map((part) => this.planIn(part)).find(Boolean) ?? null, read = this.planRead();
-    this.found = own ?? (read && this.fits(read) ? read : null);
+    const { question } = this, view = this.view(), back = this.goesBack();
+    if (back !== undefined) return (this.found = back);
+    const parts = questionsIn(question), part = fromWords(question, view, this) ? question : parts.find((item) => fromWords(item, view, this)) ?? question, words = fromWords(part, view, this), reading = fromReading(question, this.reading, view, this);
+    this.form = words ? join(words, reading, question, view) : reading && this.fits(reading) ? reading : null;
+    this.found = solve(this.form, question, view, this.rules(), this);
     return this.found ?? this.tried;
+  }
+  // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
+  // short question where every number has its place in the form, and for orders that nobody can give here.
+  sure() {
+    const { question } = this, view = this.view(), words = digits(question);
+    if (relevant(words, this.facts())[0]?.topic === "nobody can do that here") return true;
+    if (this.arabic || questionsIn(question).length > 1 || /[,;]|\b(and|but|or)\b/i.test(words.replace(/^\s*(and|but|or)\b/i, "")) || words.split(/\s+/).length > 14) return false;
+    const form = fromWords(question, view, this), numbers = (words.match(/\d+/g) ?? []).map(Number), base = this.plan?.order ?? view.job;
+    if (!form || form.compare) return false;
+    const used = [form.pieces, form.days, form.budget, form.pieces - view.job.pieces, form.pieces - base.pieces, form.days - view.job.days, form.days - base.days, view.job.pieces, view.job.days, ...Object.values(form.caps ?? {})].map(Math.abs);
+    return numbers.every((value) => used.includes(value)) && (numbers.length > 0 || form.without?.length > 0);
+  }
+  // "Forget that", "back to my order": the plan ends. "Back to the 480 idea": an earlier plan is active again.
+  goesBack() {
+    const { question } = this, words = digits(question), numbers = (words.match(/\d+/g) ?? []).map(Number), returns = /\b(go(ing)? back|back to|return to|again)\b/i.test(words) && /\b(idea|plan|one|version|option|scenario|first|previous|earlier)\b/i.test(words);
+    if (AGAIN.test(words) && !returns && !numbers.some((value) => value !== this.view().job.pieces && value !== this.view().job.days)) { this.plan = null; return null; }
+    if (!returns) return undefined;
+    const earlier = this.plans.filter((plan) => plan !== this.plan), match = numbers.length ? [...this.plans].reverse().find((plan) => numbers.some((value) => value === plan.order.pieces || value === plan.order.days)) : /\bfirst\b/i.test(words) ? this.plans[0] : earlier.at(-1);
+    return match ? whatIf(this.view(), this.rules(), { ...match.order, without: match.without, caps: match.caps }) : undefined;
   }
   // A plan that only the model sees must hold something that was said: a number, a workshop, or words
   // for more, less, sooner or money. When our patterns already know what the question is, it must be a number.
-  fits(plan) {
-    const numbers = /\d/.test(digits(this.question)) || saidIn(this.question)(0), named = this.view().partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(this.question)), hits = relevant(this.question, this.facts()), known = hits.length > 0;
+  fits(form) {
+    const numbers = /\d/.test(digits(this.question)) || saidIn(this.question)(0), named = this.view().partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(digits(this.question))), hits = relevant(digits(this.question), this.facts()), known = hits.length > 0;
     // A wish with a clear answer of its own is no plan: "make them do 300", "too expensive", "squeeze in 36 more".
-    if (hits.some((item) => /^(ask: |only our partners|a number for one|why this order|approve again)/.test(item.topic))) return false;
-    return plan.goal && plan.goal !== "compare" ? !known || numbers : numbers || (!known && (named || Boolean(this.reading?.goesOn && this.plan)));
+    if (hits.some((item) => /^(ask: |nobody can do that here|only our partners|a number for one|why this order|approve again)/.test(item.topic))) return false;
+    return form.goal ? !known || numbers : numbers || (!known && (named || Boolean(this.reading?.goesOn && this.plan)));
+  }
+
+  // Order, idea, approval or hold? The four are never mixed up, whatever was said before.
+  whatIsReal(view) {
+    const { job, offer } = view, idea = this.plan?.order && this.plan.scenario, held = view.partners.filter((partner) => partner.share && partner.hold?.verified).map((partner) => partner.name);
+    return `Your order is ${job.pieces} uniforms in ${job.days} days${offer.missing ? "" : `, for EGP ${offer.total.toLocaleString("en-US")}`}. ${idea ? `${idea[0].toUpperCase()}${idea.slice(1)} is only a what-if that we spoke about. Your order has not changed. ` : ""}${view.approved ? "You approved this offer." : "Nothing is approved yet."} ${held.length ? `Pieces held at our last checks: ${held.join(" and ")}.` : "No pieces are held."}`;
   }
 
   // The facts for every part of the message, as sentences. The plan's words come last.
   answers() {
     const { question } = this, view = this.view(), all = this.facts(), plan = this.planFor(), words = resolve(question, view, this.workshop);
-    if (AGAIN.test(question)) return byTopic(["the_plan_in_short", "next_step"], all).map((item) => item.text);
+    if (STATE.test(question)) return [this.whatIsReal(view)];
+    if (!plan && AGAIN.test(question)) return byTopic(view.offer.missing ? ["what_is_still_open"] : ["the_plan_in_short"], all).map((item) => item.text);
     const own = relevant(words, all, this.reading ? [] : this.picked), read = this.reading?.wants === "unclear" ? [] : byTopic(this.reading?.topics ?? [], all).slice(0, 2), parts = questionsIn(question);
     if (!plan) {
       // Our own reading of the words first. The model's topics answer what it does not know, and the
@@ -116,7 +129,7 @@ export class Mind {
   ends(answer) {
     const view = this.view(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0], plan = this.tried?.confirmed ? this.tried : this.planFor();
     this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? first?.id ?? this.workshop;
-    if (plan) { this.plan = { ...plan, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; } else if ((this.age += 1) >= REMEMBER) this.plan = null;
+    if (plan) { this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if ((this.age += 1) >= REMEMBER) this.plan = null;
     this.before = this.question; this.starts("");
     return plan;
   }

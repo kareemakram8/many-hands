@@ -22,5 +22,5 @@ export function desk(job = { pieces: 500, days: 10 }) {
   const converse = (questions, picked = [], readings = []) => { mind.forget(); let said = ""; questions.forEach((question, index) => { mind.starts(question, readings[index] ?? null); if (index === questions.length - 1) mind.picked = picked; said = mind.answers().join(" "); if (index < questions.length - 1) mind.ends(said); }); return said; };
   const planIn = (question) => { mind.starts(question); return mind.planFor(); };
   const hold = (id) => { const { request, args } = order.beginRequest(id, "hold"), hold = { ...args, holdRef: `${id}-1` }; order.acceptAnswer(id, request, order.partner(id).origin, { ...args, workshop: id, ok: true, status: "held", hold }); const check = order.beginRequest(id, "check"); order.acceptAnswer(id, check.request, order.partner(id).origin, { ...check.args, workshop: id, ok: true, status: "held", hold }); };
-  return { order, ask, say, converse, facts, planIn, mind, hold, rules, view: () => order.view(), limits };
+  return { order, ask, whatIf: (changes) => whatIf(order.view(), rules(), changes), say, converse, facts, planIn, mind, hold, rules, view: () => order.view(), limits };
 }

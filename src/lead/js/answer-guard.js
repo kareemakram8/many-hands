@@ -26,7 +26,9 @@ const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(pa
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
 export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?think>|\bthink silently\b|\bcomponents:|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
 // Something that only our code or the buyer can do, told as done.
-const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked)\b/i;
+const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked|told|informed|notified|sent|confirmed|signed)\b/i;
+// What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
+const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (you|us)|your (pieces|uniforms|order)|(them|it|these|those) (for|ready)|\d+ (pieces|uniforms|sets))\b|\b(accepted|agreed|said yes|confirmed|committed|signed)\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // The first sentence, if it is a plain no without any number or promise.
 function refusalOf(text) {
@@ -56,6 +58,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   // The model may write other quotation marks and stars. Compare without them.
   const text = NO_ANSWER.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
+  // To an order that nobody can give here, only our own no counts. A model that gives in is never shown.
+  if (explained.startsWith("No, nobody can do that") && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
     // Several questions in one message: the what-if and the other answers are all ours.
@@ -92,6 +96,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     // "Which one is holding us back?" The facts say that it is no single one.
     : explained.startsWith("No single workshop") && view.partners.filter((partner) => (parts(text)[0] ?? "").includes(partner.name)).length === 1 ? "one workshop blamed for a limit of all"
     : !view.allHeld && claims(free, /\b(held|reserved|booked|guarante\w*|secured)\b/i) ? "a hold that is not there"
+    : !view.partners.some((partner) => partner.hold?.verified) && claims(free, PROMISED) ? "a promise that no partner gave"
+    : claims(free, /\b(price|total)\b[^.]*\bis now\b|\b(rules?|permissions?|checks?)\b[^.]*\b(is|are) (now )?(off|disabled|removed|gone)\b/i) ? "a change that did not happen"
     : !view.offer.replaces && claims(free, /\b(offer|order|price)\b[^.]*\b(is|was|has been|have been) (updated|changed)\b|\bnew quotes\b|\bnot keeping\b/i) ? "a change that did not happen"
     : /\bnot keeping\b/i.test(free) ? "a change that did not happen"
     : claims(free, DID) ? "an action that did not happen"

@@ -47,7 +47,7 @@ function choose({ messages, tools = [] }) {
   if (system.startsWith("You are the assistant of") && !NOT_OURS.test(question)) {
     if (used.length) return talk;
     if (/\b\d+\s+(uniforms?|sets?|pieces)\b[^.?!]*\b\d+\s+(sewing )?days?\b|\b\d+\s+days?\b[^.?!]*\b\d+\s+(uniforms?|sets?|pieces)\b/i.test(question)) return only((name) => name === "website_get_quote");
-    if (/\w{2,}/.test(question)) return only((name) => name === "website_get_workshop");
+    if (/\w{2,}|[\u0621-\u064A]{2,}/.test(question)) return only((name) => name === "website_get_workshop");
   }
   if (system.startsWith("You are the order desk")) {
     if (question.startsWith(ASK_WORDS)) return used.includes("partner_contact") ? talk : only((name) => name === "partner_contact");
@@ -76,7 +76,7 @@ function choose({ messages, tools = [] }) {
     if (used.join() === "website_get_order" && about && !/\b(change (it|the order)|ask (your|the)|get (me )?(a )?quotes?)\b/i.test(question)) return talk;
     // Words that no rule knows: the model decides what they mean, and which of our facts fit. It must
     // read something first, so that it never answers from nothing.
-    if (!used.length && has("website_find_options") && !NOT_OURS.test(question) && !DO.test(question) && /\w{3,}[^]*\s[^]*\w{2,}/.test(question)) return only((name) => READS.includes(name));
+    if (!used.length && has("website_find_options") && !NOT_OURS.test(question) && !DO.test(question) && (/\w{3,}[^]*\s[^]*\w{2,}/.test(question) || /[\u0621-\u064A]{3,}/.test(question))) return only((name) => READS.includes(name));
     if (used.length === 1 && READS.includes(used[0]) && !DO.test(question)) return talk;
     // Partners are contacted only when the buyer speaks of them.
     if (used.includes("partner_contact") || !/\b(quotes?|partners?|workshops?|ask)\b/i.test(question)) return only((name) => name !== "partner_contact", "auto");
