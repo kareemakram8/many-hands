@@ -14,4 +14,7 @@ if (token && account) {
   if (found) for (const item of found.properties ?? []) console.log(`     ${item.property_id}: ${JSON.stringify(item.value).slice(0, 200)}`);
 }
 if (existsSync("tests/real-ai/tonight.json")) console.log(`     prepared for tonight: ${JSON.stringify(JSON.parse(readFileSync("tests/real-ai/tonight.json", "utf8")))}`);
+// Each answer is saved as one long line in the log. Do such lines come back whole? Random text, so nothing shortens it.
+import { createHash, randomBytes } from "node:crypto";
+for (const size of [4, 30, 100, 300]) { const text = randomBytes(size * 750).toString("base64"); console.log(`LINE ${size} ${createHash("sha256").update(text).digest("hex").slice(0, 16)} ${text}`); }
 console.log(bad ? `${bad} not ready` : "READY. No model was asked."); process.exit(bad ? 1 : 0);

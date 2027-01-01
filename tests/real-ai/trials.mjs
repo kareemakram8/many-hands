@@ -86,6 +86,16 @@ const { chromium } = createRequire(`${tools}/`)("playwright");
 
 // ---- the gateway: the only place that knows the key ----
 let calls = [], spent = 0, fatal = null;
+// What the model really received. The fixed part (the agent's instructions and its tools) is long and repeats, so it is
+// written out one time and named by its number. The messages of the talk are kept with each call.
+const fixedParts = new Set();
+function keepPrompt(sending) {
+  const [system, ...messages] = sending.messages, { messages: _, ...settings } = sending, fixed = JSON.stringify({ system, tools: sending.tools ?? null }), id = createHash("sha256").update(fixed).digest("hex").slice(0, 12); delete settings.tools;
+  if (!fixedParts.has(id)) { fixedParts.add(id); console.log(`@@${gzipSync(JSON.stringify({ kind: "fixed prompt", at: new Date().toISOString(), id, ...JSON.parse(fixed) })).toString("base64")}`); }
+  return { fixed: id, settings, messages };
+}
+// notBefore (START_NOT_BEFORE): checked again here, directly before every request that would leave this computer.
+const NOT_BEFORE = process.env.START_NOT_BEFORE ? Date.parse(process.env.START_NOT_BEFORE) : 0;
 const whoAsks = (system) => /^You are the order desk/.test(system) ? "order_desk" : /^You contact partner/.test(system) ? "partner_contact" : /You are the assistant of ([^,.\n]+)/.exec(system)?.[1] ?? "unknown";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const refuse = (response, status, words) => { response.writeHead(status, { ...cors, "Content-Type": "text/plain" }); response.end(words); };
@@ -98,14 +108,16 @@ const gateway = http.createServer(async (request, response) => {
   for await (const piece of request) text += piece;
   // After a refusal that ends the run, the page may still try something else. Nothing more leaves this computer.
   if (fatal) return refuse(response, 429, "These runs have stopped.");
+  if (!DRY && !(Date.now() >= NOT_BEFORE)) { fatal ??= `Too early. Nothing is asked before ${process.env.START_NOT_BEFORE}.`; return refuse(response, 429, "Too early."); }
   const body = JSON.parse(text);
   if (!DRY && spent >= MAX_USD) { fatal ??= `The cost limit of $${MAX_USD} was reached.`; return refuse(response, 429, "The spending limit for these runs was reached."); }
   // The same check as in the judges' service. If it says no here, judges would get a no too.
   const sending = cleanRequest(JSON.stringify({ ...body, model: MODEL }), { provider, maxOutput: MAX_TOKENS });
   if (!sending) { fatal ??= "The judges' service would refuse a request of our own page. Nothing was sent."; return refuse(response, 400, "Refused by our own rules."); }
-  const call = { agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, forReading: body.tools?.length === 1 && body.tools[0].function?.name === "understood", finish: null, tools: [], text: "", requestId: null };
+  const prompt = keepPrompt(sending), call = { prompt, agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, forReading: body.tools?.length === 1 && body.tools[0].function?.name === "understood", finish: null, tools: [], text: "", requestId: null };
   call.question = String(body.messages.findLast((item) => item.role === "user")?.content ?? "").slice(0, 600);
   calls.push(call);
+  if (!DRY && calls.length === 1 && !spent) console.log(`First request to the model at ${new Date().toISOString()}, in Cairo ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Cairo" })}`);
   const controller = new AbortController();
   response.on("close", () => { if (!response.writableEnded) controller.abort(); });
   try {
