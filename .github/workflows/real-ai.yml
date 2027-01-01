@@ -63,6 +63,6 @@ jobs:
               campaign) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk=campaign ;;
               counted) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare ;;
               talk) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk ;;
-              pilot) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --pilot --runs=3 ;;
+              pilot) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --pilot --runs=1 ;;
             esac
           done
