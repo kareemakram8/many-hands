@@ -1,0 +1,4 @@
+[
+  {"commit": "589c9267780853cccdfd399d444d593fddecff19", "runs": ["pilot", "campaign"], "newTests": true, "batches": ["calibrate"], "budget": 9000, "why": "First: one practice order with all five agents, and the 8 questions that measure the cost"},
+  {"commit": "589c9267780853cccdfd399d444d593fddecff19", "runs": ["campaign"], "newTests": true, "batches": ["quoted", "changed", "held", "gone", "outside", "refused", "partners", "FOURTH", "SIXTH", "FAMILIAR"], "budget": 9000, "why": "Then, with the measured cost: the new questions, the 23 unfamiliar ones, the newest set, and the familiar ones last"}
+]
