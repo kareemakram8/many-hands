@@ -90,7 +90,7 @@ export function wayOut(view, setup, { pieces, days, without = [], caps = {} }) {
 // The model fills in the tool. This reads the same question in code, so that a wrong number from
 // the model never reaches the buyer. null: this is not a what-if.
 const ASKS_IF = /\bwhat (if|happens? if|would happen if|about)\b|\bsuppose\b|\bimagine\b|\bif (we|i|they|you|it|the)\b|\b(could|would|can) (you|we|they|it) (still )?(do|make|manage|handle|finish|deliver|work)\b|\bshow me what happens\b|\bhow much (would|for)\b/i;
-const LEAVES = /\b(leav\w*|left|withdr\w*|quits?|cancels?|drops? out|without|remove\w*|says? no|not use|exclud\w*|vanish\w*|disappear\w*|bails?|fails?|closes?|closed|gone|burns?|burned|broken?|breaks?|is (out|sick|ill)|off the table|out of the (picture|game)|falls? (out|through)|backs? out|pulls? out)\b|\b(can(no|['’])t|cannot|won['’]?t|(is|are|was) (un|not )able to|does ?n['’]?t|fails? to) (deliver|make it|do it|sew|finish|work|take part|join|help|show up|come through)\b/i;
+const LEAVES = /\b(leav\w*|left|withdr\w*|quits?|cancels?|drops? out|without|remove\w*|says? no|not use|exclud\w*|vanish\w*|disappear\w*|bails?|fails?|closes?|closed|gone|burns?|burned|broken?|breaks?|is (out|sick|ill)|off the table|out of the (picture|game)|falls? (out|through)|(back|pull|walk)(s|ed)? (out|away))\b|\b(can(no|['’])t|cannot|won['’]?t|(is|are|was) (un|not )able to|does ?n['’]?t|fails? to) (deliver|make it|do it|sew|finish|work|take part|join|help|show up|come through)\b/i;
 const ONLY = /\b(only|at most|just|no more than|a maximum of|not more than|less than)\b(?: (?:make|makes|do|does|sew|sews|deliver|delivers|manage|manages|take|takes|give|gives|have|has|handle|finish))?(?: us)? (\d{1,4})\b(?! ?(?:days?|weeks?|EGP|pounds?|%))/i;
 // Which workshop is "the most expensive" or "the cheapest"? From their quotes, among those in the offer.
 function dearest(words, view) {
@@ -98,6 +98,11 @@ function dearest(words, view) {
   if (!used.length) return null;
   if (/\b(most|more|too|highest|worst)\b[^.]*\b(expensive|price|cost\w*|dear)\b|\b(price|cost\w*)\b[^.]*\b(most|highest|worst)\b/i.test(words)) return [used[0].id];
   return /\bcheapest\b/i.test(words) ? [used.at(-1).id] : null;
+}
+// "What if all the partners leave?", "both of them", "3 workshops"
+function manyOf(words, view) {
+  const used = view.partners.filter((partner) => partner.share).map((partner) => partner.id), count = words.match(/\b(all|every|both|no|2|two|3|three)\b (?:of )?(?:the |our |your |my |these )?(?:\w+ )?(?:them|partners?|workshops?|shops)\b/i)?.[1]?.toLowerCase();
+  return !count ? null : ["both", "2", "two"].includes(count) ? (used.length === 2 ? used : null) : view.partners.map((partner) => partner.id);
 }
 const GOES_ON = /^\s*(and|also|or|same|then|sorry|no,? i meant|i meant|i mean|actually|rather|make (it|that)|ok(ay)?,? (and|then)|what about|how about)\b/i;
 const UNIT = /\b(days?|weeks?|months?|uniforms?|pieces|sets?|students?|pupils|children|kids|EGP|pounds?|percent)\b|%/i;
@@ -118,21 +123,22 @@ export function readScenario(question, view, { last = null, trial = null } = {})
 }
 function readOne(question, view, { last }) {
   const words = digits(question), named = view.partners.filter((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(words)).map((partner) => partner.id);
-  const days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?days?\b/i)?.[1] ?? 0) || null;
-  const counts = [...words.replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds?|percent|minutes?|hours?)\b|\d+\s*%|\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra )?days?\b/gi, " ").matchAll(/\b(\d{1,5})\b/g)].map((item) => Number(item[1])).filter((value) => value > 0);
+  const time = words.match(/\b(\d+)[- ]?(more |extra |fewer |less )?days?\b/i), days = !time ? null : /fewer|less/i.test(time[2] ?? "") ? Math.max(1, view.job.days - time[1]) : Number(time[1]) || null;
+  const counts = [...words.replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds?|percent|minutes?|hours?|partners?|workshops?|shops?)\b|\d+\s*%|\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer |less )?days?\b/gi, " ").matchAll(/\b(\d{1,5})\b/g)].map((item) => Number(item[1])).filter((value) => value > 0);
   const theirs = /\b(it|they|them|that one|this one)\b/i.test(words) && !named.length && last ? [last] : named;
   // "The most expensive one": the words say which workshop, so nobody has to guess.
   const outOf = named.length > 0 && /\b(drop\w*|los(e|t|ing)|skip\w*|remove\w*|kick\w* out)\b/i.test(words);
-  const without = outOf || LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : dearest(words, view) ?? theirs) : [];
+  const without = outOf || LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : manyOf(words, view) ?? dearest(words, view) ?? theirs) : [];
   // "We need 280 uniforms in 12 days. Can you do it?" is an order, not a what-if.
   if (/^\s*(hi|hello|hey)?[,!. ]*(we|i)('d| would)? (need|want|like)\b/i.test(words) && !/\bif\b/i.test(words)) return null;
   // "We might get 50 more students": not sure, so it is no change. A plain question that names
   // another number is a what-if too. Trying it changes nothing.
-  const unsure = /\b(might|may|maybe|perhaps|possibly|probably|not sure)\b/i.test(words) && (counts.length || days);
-  const other = /\?\s*$/.test(words) && !/\b(change|make it|set|approv\w*|quotes?)\b/i.test(words) && ((days && days !== view.job.days) || (new RegExp(`\\b\\d+ (more |extra |new |additional )?(${PEOPLE})\\b`, "i").test(words) && counts[0] !== view.job.pieces));
+  const short = days && days !== view.job.days && /\b(only|just)\b (?:have |got |get |has )?\d+ days\b/i.test(words) && !counts.length;
+  const unsure = short || /\b(might|may|maybe|perhaps|possibly|probably|not sure)\b/i.test(words) && (counts.length || days);
+  const other = /\?\s*$/.test(words) && !/\b(change|make it|set|approv\w*|quotes?)\b/i.test(words) && ((days && days !== view.job.days) || (new RegExp(`\\b\\d+ (more |extra |new |additional )?(${PEOPLE})\\b`, "i").test(words) && counts[0] !== view.job.pieces) || (/^\s*(add|order|what|and|can|could|would|make)\b[^?]*\b\d+ (more|extra|new|additional)\b(?! days)/i.test(words) && counts.length === 1));
   // "Would 495 save me money?", "Squeeze me in: 680 by day 11", "No, hold on, 540": a number in the
   // size of an order, with no other meaning, is another order.
-  const alone = !named.length && counts.length === 1 && counts[0] >= 60 && counts[0] <= 5000 && counts[0] !== view.job.pieces && !/\b(approv\w*|change|make it|set)\b/i.test(words) && ((days && days !== view.job.days) || /\b(would|could|can|will|does|is|at) \d+\b(?! ?(EGP|pounds|days?|of)\b)|^\s*(no|wait|hold on|sorry|actually|rather)\b/i.test(words));
+  const alone = !named.length && counts.length === 1 && counts[0] >= 60 && counts[0] <= 5000 && counts[0] !== view.job.pieces && !/\b(approv\w*|change|make it|set)\b/i.test(words) && ((days && days !== view.job.days) || /\b(would|could|can|will|does|at) \d+\b(?! ?(EGP|pounds|days?|of|come|go)\b)|\bis \d+ (possible|ok(ay)?|doable|feasible|realistic|too (much|many))\b|^\s*(no|wait|hold on|sorry|actually|rather)\b/i.test(words));
   if (!alone && !ASKS_IF.test(words) && !(outOf && !view.partners.some((partner) => named.includes(partner.id) && partner.answer === "left")) && !(without.length && /\bwithout\b|\bif\b|\boff the table\b|\bout of the\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
   const only = named.length === 1 && !without.length && /\b(if|suppose|imagine|say|assume)\b/i.test(words) ? words.match(ONLY) : null;
   if (only) return { pieces: null, days: days ? (new RegExp("\\b\\d+ (more|extra) days?\\b", "i").test(words) ? view.job.days + days : days) : null, without: [], caps: { [named[0]]: Number(only[2]) } };

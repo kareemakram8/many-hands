@@ -88,3 +88,9 @@ test("an answer without any content is not an answer", () => {
   const d = asked(), view = d.view();
   for (const text of ["DONE.", "Okay!", "Sure, here you go.", "Got it.", "..."]) { const seen = checkedAnswer({ text, summary: "SUMMARY", view, question: "Which partner is the cheapest?", explained: d.converse(["Which partner is the cheapest?"]), allowed: "" }); has(seen.text, "EGP 330"); has(shops[BLUE].checkedReply({ text, question: "How much is one set?", facts: shops[BLUE].aboutUs([]), quote: null, answers: shops[BLUE].answersFor("How much is one set?", []) }).text, "EGP 330"); }
 });
+test("ordinary questions take no wrong turn", () => {
+  const d = asked(), say = (text) => d.converse([text]), none = (text, ...parts) => { const said = say(text); parts.forEach((part) => assert.doesNotMatch(said, part, `${text} -> ${said}`)); return said; };
+  has(none("Is 200 the most you can make?", /200 uniforms/), "160"); has(none("Is 340 your price?", /340 uniforms/), "EGP 340"); has(none("Does 5,106 go to you?", /up to/), "our fee"); none("Tell me what Blue Thimble accepted", /nobody can do that/); none("What if 3 workshops leave?", /\b3 uniforms/); has(say("What if all our partners walk out?"), "could make 200 of 500");
+  has(say("We only have 9 days"), money(best(500, 9))); has(say("What does a day less cost?"), "9 days"); has(say("If my date slips by a day, do I win or lose money?"), "11 days", money(best(500, 11))); has(say("What if we need 50 more and 2 days sooner?"), "550 uniforms in 8 days", "not enough"); has(say("What if both partners leave?"), "360 of 500");
+  assert.deepEqual(shops[BLUE].readOrder("And two days sooner?", { pieces: 130, days: 8 }), { pieces: 130, days: 6, named: true });
+});

@@ -15,20 +15,22 @@ const REST = /\b\d{2,5} (?:\w+ )?(?:out )?of (?:the )?\d{2,5}\b[^]*\b(rest|left|
 // Pieces and days in the visitor's words. before: what the talk was about, for "And in 12 days?"
 export function readOrder(question, before = {}) {
   // Money is not a number of pieces: "sell it for EGP 100".
-  const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds|percent|minutes?|hours?)\b|\d+\s*%/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
+  const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds|percent|minutes?|hours?)\b|\d+\s*%|\b\d+ (?:pieces |sets |uniforms )?(?:a|per|each) (?:sewing )?day\b|\d+\s*[+*\/=]\s*\d+/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
   // "Could you take 30 more?" and "And double that?" go on from the order that we just spoke about.
   const grows = before.pieces && (Number(words.match(/\b(\d+) (?:more|extra)\b(?! (?:sewing )?days?)/i)?.[1]) || (/\b(double|twice)\b/i.test(words) ? before.pieces : 0));
   if (grows) return { pieces: before.pieces + grows, days: days ?? before.days ?? null, named: true };
   // "The others did 460 of 500. The rest?": the rest is what we are asked about.
   const part = words.match(/\b(\d{2,5}) (?:\w+ )?(?:out )?of (?:the )?(\d{2,5})\b/i);
   if (part && REST.test(words) && Number(part[1]) < Number(part[2])) return { pieces: part[2] - part[1], days: days ?? before.days ?? null, named: true };
-  const pieces = Number(words.replace(/\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
+  const pieces = Number(words.replace(/\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
   // "Two classes of 30 and one of 25": the sum. People who came or left change the order we spoke about.
   const sum = amountsIn(question);
   if (sum?.total) return { pieces: sum.total, days: days ?? before.days ?? null, named: true };
   if (sum?.delta && before.pieces) return { pieces: Math.max(1, before.pieces + sum.delta), days: days ?? before.days ?? null, named: true };
   // "3 days more" goes on from the days that we spoke about.
   const later = before.days && Number(words.match(/\b(\d+) (?:more|extra) (?:sewing )?days?\b/i)?.[1]);
+  const sooner = before.days && Number(words.match(/\b(\d+) fewer (?:sewing )?days?\b/i)?.[1]);
+  if (sooner) return { pieces: pieces ?? before.pieces ?? null, days: Math.max(1, before.days - sooner), named: true };
   if (later) return { pieces: before.pieces ?? null, days: before.days + later, named: true };
   // "With more time" is not the number of days that we spoke about before.
   if (!days && /\b(more|longer|extra) (time|days)\b|\blonger\b/i.test(words)) before = { pieces: before.pieces };
@@ -142,6 +144,9 @@ function answersToOne(question, holds, before = {}) {
   // Another colour or a mix is another garment. A yes to the number would hide that.
   if (/\b(red|green|white|black|grey|gray|yellow|brown|pink|orange|purple|sky|two colou?rs|mixed colou?rs)\b/i.test(words)) return [`No, we cannot mix colours or change them. We sew one thing here: ${facts.specification}`];
   const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
+  // A yes to the number would sound like a yes to the discount.
+  if (/\b(discount|rebate|(ten|\d+) ?(percent|%)|% off|haggle|better price|lower (the |your )?price|price match)\b/i.test(words)) return [`No. ${facts.price} It is the same for any number of pieces. Our own rules set it, and nobody can change it in this chat.`, ...(priced || (order.named && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces) ? [topic("total_price_for_a_number", holds, order)] : [])];
+  if (!order.named && !/\bhow much\b/i.test(words) && /\b(deliver\w* (to|it|them|my)|do you deliver|courier|ship(ping|ped)? |phone|e-?mail|address|pay(ment)? (by|with|online|now)|payments?|credit card|invoice|visit you)\b/i.test(words)) return [`We cannot do that here. This site takes no payment, does not deliver, and has no phone number or address, because we are an invented workshop in a demo. ${DATA.leadName} brings the whole order together.`];
   if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
   if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind|attractive|ideal|perfect (job|order)|(best|favou?rite) (kind|sort|type|job|order))\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];
   if (/\bwhat (do|would) you need\b/i.test(words)) return [topic("are_we_right_for_it", holds, {})];
@@ -158,7 +163,7 @@ function answersToOne(question, holds, before = {}) {
   // "Keep 60 for me": first what this chat cannot do. Then the facts, if the visitor asks for them.
   if (!/\?/.test(words) && /\b(put|set|keep|save|block|book|reserve|hold)\b[^.]*\b(aside|back|free|for (me|us|my|our))\b/i.test(words)) return [`No, we cannot set pieces aside from this chat. ${facts.holds}`];
   const add = (test, text) => { if (test.test(words) && out.length < 2 && !out.includes(text)) out.push(text); };
-  add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left)\b/i, facts.holds);
+  add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left (the|this|your|our) \w+)\b/i, facts.holds);
   if (priced) out.push(topic("total_price_for_a_number", holds, order));
   if (order.named && !why && !/\b(what|why|which) (is|are)\b.*\b(minimum|smallest|price)\b/i.test(words)) out.push(`${room(order, holds)}${asks ? "" : " This is only an answer, and not a hold: nothing is set aside."}`);
   if (!order.named) add(/\b(feasible|possible|what would (help|change|make)|need to change)\b/i, before.pieces ? feasible(before) : `An order works for us from ${DATA.minimum} to ${DATA.freePieces} pieces, with one sewing day for every ${DATA.perDay}, and with our specification.`);
