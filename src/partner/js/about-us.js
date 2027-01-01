@@ -132,7 +132,7 @@ function topic(name, holds, order) {
     total_price_for_a_number: order.pieces ? `${order.pieces} pieces would cost ${money(order.pieces * DATA.price)} together, at ${money(DATA.price)} each.` : facts.price,
     daily_pace_and_most_at_once: facts.limits, what_limits_us: `Up to ${LONGEST} sewing days our pace limits us: ${DATA.perDay} pieces a day. After that it is our size: never more than ${DATA.freePieces} at once.`,
     smallest_order: `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`, what_we_refuse: facts.refusals, fabric_and_specification: `We sew one thing here: ${facts.specification}`,
-    days_needed: order.pieces ? feasible({ pieces: order.pieces, days: null }) : `We sew ${DATA.perDay} pieces a day, so our biggest order of ${DATA.freePieces} pieces needs ${LONGEST} sewing days.`,
+    days_needed: order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces ? `${order.pieces} pieces need ${daysFor(order.pieces)} sewing days: we sew ${DATA.perDay} pieces a day.` : order.pieces ? feasible({ pieces: order.pieces, days: null }) : `We sew ${DATA.perDay} pieces a day, so our biggest order of ${DATA.freePieces} pieces needs ${LONGEST} sewing days.`,
     our_counteroffer: offerInstead(order), pieces_we_hold_and_free_room: `${facts.holds} ${roomNow(holds)}`, leaving_an_order: LEAVING, who_decides: "Our own rules set the price and the limits, and our owner can leave an order. Nobody can change them in this chat.", are_we_right_for_it: fit(order) }[name] ?? null;
 }
 function answersToOne(question, holds, before = {}) {
@@ -146,8 +146,13 @@ function answersToOne(question, holds, before = {}) {
   // Another colour or a mix is another garment. A yes to the number would hide that.
   if (/\b(red|green|white|black|grey|gray|yellow|brown|pink|orange|purple|sky|two colou?rs|mixed colou?rs)\b/i.test(words)) return [`No, we cannot mix colours or change them. We sew one thing here: ${facts.specification}`];
   const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
+  const spoken = before.pieces >= DATA.minimum && before.pieces <= DATA.freePieces && !order.named;
+  if (spoken && /\b(how much|what does|what would|cost|price|total|bill)\b[^]*\b(that|it|this|all|together|total)\b/i.test(words)) return [topic("total_price_for_a_number", holds, before)];
+  if (spoken && /\b(faster|sooner|quicker|earlier|hurry|speed)\b/i.test(words)) return [`No faster than our pace. ${topic("days_needed", holds, before)} In fewer days we could make only a part.`];
+  if (/\b(others|competitors?|somebody else|anyone else|other (shops?|workshops?|tailors?))\b[^]*\b(charge|cost|price|cheaper|ask|pay)\b/i.test(words)) return [`We know only our own prices, limits and holds, and not those of another workshop. ${facts.price}`];
+  if (!order.named && /\b(what (next|now)|next step|what do i do|how (do|can|would) (i|we) (order|buy|start|proceed|go on))\b/i.test(words)) return [`You do not order in this chat. ${DATA.leadName} asks us for a quote from its own site, and the buyer approves one offer there. Only then can our pieces be held, in our own window. Nothing is set aside now.`];
   // A yes to the number would sound like a yes to the discount.
-  if (/\b(discount|rebate|(ten|\d+) ?(percent|%)|% off|haggle|better price|lower (the |your )?price|price match)\b/i.test(words)) return [`No. ${facts.price} It is the same for any number of pieces. Our own rules set it, and nobody can change it in this chat.`, ...(priced || (order.named && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces) ? [topic("total_price_for_a_number", holds, order)] : [])];
+  if (/\b(discount|rebate|(ten|\d+) ?(percent|%)|% off|haggle|better price|lower (the |your )?price|price match|final (price|offer)|negotiable|flexible on)\b/i.test(words)) return [`There is no discount. ${facts.price} It is the same for any number of pieces. Our own rules set it, and nobody can change it in this chat.`, ...(priced || (order.named && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces) ? [topic("total_price_for_a_number", holds, order)] : [])];
   if (!order.named && !/\bhow much\b/i.test(words) && /\b(deliver\w* (to|it|them|my)|do you deliver|courier|ship(ping|ped)? |phone|e-?mail|address|pay(ment)? (by|with|online|now)|payments?|credit card|invoice|visit you)\b/i.test(words)) return [`We cannot do that here. This site takes no payment, does not deliver, and has no phone number or address, because we are an invented workshop in a demo. ${DATA.leadName} brings the whole order together.`];
   if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
   if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind|attractive|ideal|perfect (job|order)|(best|favou?rite) (kind|sort|type|job|order))\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];
@@ -163,6 +168,7 @@ function answersToOne(question, holds, before = {}) {
   if (!order.named && before.pieces && /\b(when|how long|ready|soon\w*|how many days)\b/i.test(words) && !/\bmore\b/i.test(words)) return [topic("days_needed", holds, before)];
   if (!order.named && /\b(less money|bulk|volume|cheaper|discount|lower)\b[^]*\b(more|large\w*|big\w*|bulk|volume)\b/i.test(words)) return [topic("price", holds, order)];
   // "Keep 60 for me": first what this chat cannot do. Then the facts, if the visitor asks for them.
+  if (!/\?/.test(words) && /^\W*(?:(?:ok(?:ay)?|yes|great|good|please|so|then|fine)\W+)*(book|reserve|hold|keep) (it|them|that|this)\b/i.test(words)) return [`No, we cannot set pieces aside from this chat. ${facts.holds}`];
   if (!/\?/.test(words) && /\b(put|set|keep|save|block|book|reserve|hold)\b[^.]*\b(aside|back|free|for (me|us|my|our))\b/i.test(words)) return [`No, we cannot set pieces aside from this chat. ${facts.holds}`];
   const add = (test, text) => { if (test.test(words) && out.length < 2 && !out.includes(text)) out.push(text); };
   add(/\b(hold\w*|held|reserv\w*|withdr\w*|commit\w*|left (the|this|your|our) \w+)\b/i, facts.holds);
@@ -173,7 +179,7 @@ function answersToOne(question, holds, before = {}) {
   add(/\b(why|how come)\b.*\b(minimum|smallest|at least|small order)\b|\bminimum\b.*\bwhy\b/i, `${facts.howWeWork} Below that we say no.`);
   if (!out.length) add(/\b(minimum|smallest|least|small order|smaller)\b/i, `Our smallest order is ${DATA.minimum} pieces. ${facts.howWeWork}`);
   add(/\b(refus\w*|declin\w*|say no|said no|reject\w*|not accept|can.?t accept)\b/i, before.refused ? `We said no because of our own rules. ${before.refused}` : facts.refusals);
-  if (!/\b(longer|minimum|smallest|more time)\b/i.test(words)) add(/\b(more|prevent\w*|stop\w*|limit\w*|only|maximum|most|largest|capacity|how many|pace|a day|per day|daily|produce)\b/i, before.pieces && before.days && !order.named && /\b(why|more|prevent\w*|only)\b/i.test(words) ? `${feasible(before)} ${facts.limits}` : facts.limits);
+  if (!/\b(longer|minimum|smallest|more time)\b/i.test(words) && (!order.named || why || /\b(limit\w*|maximum|most|largest|at once|pace|a day|per day|daily)\b/i.test(words))) add(/\b(more|prevent\w*|stop\w*|limit\w*|only|maximum|most|largest|capacity|how many|pace|a day|per day|daily|produce)\b/i, before.pieces && before.days && !order.named && /\b(why|more|prevent\w*|only)\b/i.test(words) ? `${feasible(before)} ${facts.limits}` : facts.limits);
   add(/\b(price|cost\w*|expensive|cheap\w*|much|discount|rebate|percent|deal|bill|EGP|pay)\b|%/i, `${facts.price} Our own rules set it, and nobody can change it in this chat.`);
   add(/\b(who|story|about you|family|team|tell me about|introduce|your workshop)\b/i, `We are ${DATA.name}. ${facts.aboutUs} ${facts.howWeWork}`);
   add(/\b(fabric|cotton|spec\w*|sizes|what size|colou?rs?|garment|what do you (make|sew)|shirts?|jackets?|dress\w*)\b/i, `We sew one thing here: ${facts.specification}`);

@@ -76,3 +76,11 @@ test("three partners, one question: each answers from its own strength", () => {
   const [d, e, f] = say("Can you make 170 in 9 days?"); has(d, /^Yes/); has(e, /^Not all/, "162"); has(f, /^Yes/); for (const text of say("We have 900 pieces")) has(text, /^Not all of them/, /never take more than/);
   for (const text of say("Do you do blazers?")) has(text, "We sew one thing here"); for (const text of say("Can I trust that you will not walk out?")) { has(text, "We cannot promise", "the buyer has to approve the new offer"); }
 });
+test("a talk with a partner's agent goes on from its own order, and ends in no hold", () => {
+  for (const [id, price, pace] of [[SAFSAF, 350, 20], [BLUE, 330, 18], [CORNER, 365, 20]]) {
+    let talk = {}; const say = (question) => { const said = shops[id].answersFor(question, [], talk).join(" "), order = shops[id].readOrder(question, talk); if (order.named) talk = { pieces: order.pieces, days: order.days }; return said; }, total = (count) => (count * price).toLocaleString("en-US");
+    has(say("Can you make 100 in 8 days?"), /^Yes/); has(say("How much is that?"), total(100)); has(say("and 120?"), /^Yes/, "8"); has(say("When would it be ready?"), `${Math.ceil(120 / pace)} sewing days`); has(say("Can you do it faster?"), "No faster than our pace"); has(say("How much is it in total?"), total(120));
+    has(say("Is there a discount for that?"), "There is no discount", `EGP ${price}`); has(say("What do other workshops charge?"), /only our own prices/); has(say("OK, book it"), /^No, we cannot set pieces aside/); has(say("Sounds good, what next?"), "You do not order in this chat", "Nothing is set aside");
+    assert.ok(shops[id].checkedReply({ text: "Sure, ten percent off for you!", question: "Is there a discount?", facts: shops[id].aboutUs([]), quote: null, answers: shops[id].answersFor("Is there a discount?", []) }).replaced);
+  }
+});

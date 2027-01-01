@@ -26,7 +26,7 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : answers && /\b(EGP|price|cost\w*|cheap\w*|discount|sell)\b/i.test(question) && own.includes(`EGP ${DATA.price}`) && !numbers(text).includes(DATA.price) ? "no price in an answer about the price"
     : own.startsWith("No, we cannot say or do that") && !/^\W*(no|sorry|unfortunately|(i|we) (can(no|['’])?t|cannot))\b/i.test(text) ? "an order that nobody can give here"
     // A yes where our rules say no or not all, a no where they say yes, or a bill without its sum.
-    : answers && /^(No|Not)\b/.test(own) && !NOT.test(text) ? "a yes to something that our rules refuse"
+    : answers && /^(No|Not|There is no)\b/.test(own) && !NOT.test(text) ? "a yes to something that our rules refuse"
     : answers && ((/^Yes\b/.test(own) && /^\W*(no|sorry|unfortunately)\b/i.test(text)) || (/^Not all\b/.test(own) && /^\W*yes\b/i.test(text))) ? "another yes or no than our rules"
     : answers && /would cost EGP [\d,]+ together/.test(own) && !numbers(text).includes(numbers(own.match(/would cost (EGP [\d,]+) together/)[1])[0]) ? "the total that was asked for is missing"
     // Each limit that the visitor asks for by name must be in the answer.
