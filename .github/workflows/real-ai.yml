@@ -1,5 +1,6 @@
 # Runs the real-AI tests on GitHub's computers, with the owner's own free Cloudflare plan. It starts only
-# when the request file changes on a working branch, or by hand. The token is a repository secret: GitHub
+# when the request file or the start file (start.json) changes on a working branch, or by hand. The start file goes first,
+# and can say notBefore: then nothing is asked before that time. The token is a repository secret: GitHub
 # hides it in the logs, copies of this repository cannot use it, and the sites never receive it. Nothing is
 # published. The free plan sends no bill: when the daily amount is used up, the test stops.
 name: Real AI tests
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["agents/understanding", "agents/integration", "validation/**"]
-    paths: ["tests/real-ai/request.json"]
+    paths: ["tests/real-ai/request.json", "tests/real-ai/start.json"]
 permissions:
   contents: read
 concurrency:
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: asked }
       - id: request
-        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot","campaign","counted"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" ")); const b=r.batches??[]; if(!b.every((x)=>/^[A-Za-z]{1,20}$/.test(x))) throw new Error("bad batch"); console.log("batches="+b.join(" ")); console.log("budget="+(Number(r.budget)||10000))' >> "$GITHUB_OUTPUT"
+        run: node -e 'const fs=require("fs"), start="./asked/tests/real-ai/start.json", r=JSON.parse(fs.readFileSync(fs.existsSync(start)?start:"./asked/tests/real-ai/request.json","utf8")); if(r.notBefore&&!(Date.now()>=Date.parse(r.notBefore))) throw new Error("too early: nothing was asked"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot","campaign","counted"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" ")); const b=r.batches??[]; if(!b.every((x)=>/^[A-Za-z]{1,20}$/.test(x))) throw new Error("bad batch"); console.log("batches="+b.join(" ")); console.log("budget="+(Number(r.budget)||10000))' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.request.outputs.commit }}", path: code }
       - uses: actions/checkout@v4
