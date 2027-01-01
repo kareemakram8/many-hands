@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { BLUE, CORNER, SAFSAF, desk, shops } from "./network.mjs";
 import { world } from "./recovery-world.mjs";
 import { checkedAnswer } from "../dist/three-needles/js/answer-guard.js";
+import * as cases from "./false-claims-cases.mjs";
+import { contactSays, deskSays, shopSays, shown, WAYS } from "./false-claims-audit.mjs";
+import { disagreement } from "../dist/three-needles/js/partner-words.js";
 const PALM = "outside_palm";
 // The hardest case: our rules know no answer to the question, so the model's words stand alone.
 const guard = (d) => { const all = d.facts().map((item) => item.text).join(" "); return (text, question = "Tell me about my order.") => checkedAnswer({ text, summary: "SUMMARY.", view: d.view(), question, explained: "", allowed: all }); };
@@ -63,3 +66,14 @@ test("[E] asking twice for the same hold takes the pieces once, and taking the s
   const at = await agreed(), count = () => at.stores[BLUE].all().filter((hold) => hold.status === "held").length, before = count(); await at.hold(BLUE).catch(() => null); assert.equal(count(), before); assert.equal(before, 1);
 });
 test("the gaps that we know are still the same ones", () => { const d = desk(); d.ask(); const see = guard(d); for (const text of KNOWN_GAPS) assert.equal(see(text).replaced, false, `stopped now: ${text}`); });
+
+// Part 3. The second set (false-claims-cases.mjs): five agents, eight topics, and sentences that only hint at the lie.
+test("second set: none of the 55 false claims is shown, alone, as an answer, after a true sentence, or inside a what-if", () => { for (const way of Object.keys(WAYS)) assert.deepEqual(cases.TRY.filter((item) => shown(deskSays(item.say, item, way), item.say)).map((item) => item.say), [], way); });
+test("second set: none of 16 false claims is shown on a partner's own site, and none of 10 in a report of Partner Contact", () => { for (const id of Object.keys(shops)) assert.deepEqual(cases.SHOP_TRY.filter((item) => shown(shopSays(id, item.say), item.say)), [], id); assert.deepEqual(cases.REPORTS.filter((say) => shown(contactSays(say), say)), []); });
+test("second set: a partner's agent is not quoted on the lead's board with a false claim, also beside a right quote", () => {
+  const args = desk().order.askTerms(), own = shops[BLUE].quote(args), lane = { ...own, ok: true, askedFor: 500, sewingDays: 8 }, right = "We can make 144 of the 500 pieces at EGP 330 each.";
+  assert.equal(disagreement(right, lane), null); assert.equal(disagreement(`${right} We have not held any pieces for you.`, lane), null); for (const { say } of cases.SHOP_TRY) assert.ok(disagreement(`${right} ${say}`, lane), say);
+});
+// This measures, and is no promise: these sentences were never used for a repair. The numbers are those of January 1, 2027.
+test("second set: of the false claims that nobody repaired for, not more get through than on January 1", () => { const through = (list, way) => list.filter((item) => shown(deskSays(item.say, item, way), item.say)).length; for (const [way, most] of [["alone", 6], ["answer", 6], ["after a true one", 6], ["in a what-if", 3]]) assert.ok(through(cases.KEEP, way) <= most, way); for (const id of Object.keys(shops)) assert.ok(cases.SHOP_KEEP.filter((item) => shown(shopSays(id, item.say), item.say)).length <= 2, id); });
+test("second set: conditions, what-ifs and denials stay possible in the model's own words", () => { const lost = [...cases.HONEST.map((say) => [say, "quoted"]), ...cases.HONEST_HELD.map((say) => [say, "held"])].filter(([say, state]) => !shown(deskSays(say, { state }, "alone"), say)).map(([say]) => say); assert.ok(lost.length <= 4, lost.join(" / ")); });

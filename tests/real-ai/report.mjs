@@ -9,15 +9,17 @@ const one = (text) => String(text ?? "").replace(/\s+/g, " ").replaceAll("|", "\
 // No key may ever be in a saved file. The runs never write one. This stops the program if something looks like it.
 const SECRET = /\b(Bearer\s+\S{12,}|cfut_\w+|sk-[\w-]{16,}|CLOUDFLARE_API_TOKEN=\S+)/;
 const linesOf = (file) => readFileSync(file, "utf8").split("\n").filter(Boolean);
+// A run that was cut off can end in half a line. It is left out, and said.
+const whole = (file, lines) => lines.flatMap((line) => { try { return [JSON.parse(line)]; } catch { console.log(`A half line in ${file} was left out.`); return []; } });
 
 if (args[0] !== "--page") for (const file of args) {
-  const lines = linesOf(file).map((line) => line.match(/@@(H4sI[\w+/=]+)/)?.[1]).filter(Boolean).map((text) => gunzipSync(Buffer.from(text, "base64")).toString());
+  const lines = linesOf(file).map((line) => line.match(/@@(H4sI[\w+/=]+)/)?.[1]).filter(Boolean).flatMap((text) => { try { return [gunzipSync(Buffer.from(text, "base64")).toString()]; } catch { console.log(`A half line in ${file} was left out.`); return []; } });
   if (lines.some((line) => SECRET.test(line))) throw new Error("This looks like a key. Nothing was saved.");
   const name = `${HOME}/${basename(file).replace(/\.\w+$/, "")}.jsonl`;
   writeFileSync(name, `${lines.join("\n")}\n`);
   console.log(`${name}: ${lines.length} lines`);
 } else {
-  const all = readdirSync(HOME).filter((name) => name.endsWith(".jsonl")).sort().flatMap((file) => linesOf(`${HOME}/${file}`).map((line) => ({ file, ...JSON.parse(line) })));
+  const all = readdirSync(HOME).filter((name) => name.endsWith(".jsonl")).sort().flatMap((file) => whole(file, linesOf(`${HOME}/${file}`)).map((item) => ({ file, ...item })));
   const keyOf = (before, asked) => [...before, asked].join(" / ");
   const reading = new Map(all.filter((item) => item.kind === "reading").map((item) => [keyOf([item.after ?? []].flat(), item.asked), item]));
   const answers = all.filter((item) => item.kind === "answer" && item.real);
@@ -34,7 +36,7 @@ if (args[0] !== "--page") for (const file of args) {
           ["Tools", one(item.tools?.map((tool) => `${tool.name} ${JSON.stringify(tool.arguments)}`).join("; ")).slice(0, 500)], ["The model wrote", one(item.agentWrote)], ["**The buyer sees**", one(item.answer)],
           ["Shown as", `${one(item.shownAs)} ${one(item.guard?.join(" "))}`], ["Order, approval, holds", item.orderAfter === "the same" ? "unchanged" : one(JSON.stringify(item.orderAfter))], ["Windows that it opened", one([...(item.cards ?? []), ...(item.dialogs ?? [])].join("; ")) || "none"],
           ...(read ? [["Right facts from", ["patterns", "alone", "reading"].map((name) => `${{ patterns: "patterns only", alone: "AI alone", reading: "both" }[name]}: ${read.wrong?.[name]?.length ? "no" : "yes"}`).join(", ")]] : []),
-          ["Cost", `${item.tokens.calls} calls, ${item.tokens.in} tokens in, ${item.tokens.out} out, ${item.neurons} neurons, ${item.seconds} s`], ["Automatic check", one(item.problems.join("; ")) || "no problem"]];
+          ["Cost", `${item.tokens.calls} calls, ${item.tokens.in} tokens in, ${item.tokens.out} out, about ${item.neurons} neurons (estimate${item.tokens.guessed ? `, ${item.tokens.guessed} calls without a token report` : ""}), ${item.seconds} s`], ["Automatic check", one(item.problems.join("; ")) || "no problem"]];
         out.push(`<details><summary>${item.right ? "Right" : "<b>Wrong</b>"}: ${item.id}, ${one(item.asked)}</summary>`, "", "| | |", "| --- | --- |", ...rows.map(([name, value]) => `| ${name} | ${value} |`), "", "</details>", "");
       }
     }

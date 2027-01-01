@@ -34,6 +34,7 @@ jobs:
           - { name: "Changes before sewing starts, in WebKit", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots --browser=webkit", install: webkit }
           - { name: "Five simulated first-time users, on a desktop, a tablet and a phone", os: ubuntu-latest, run: "node tests/journeys.mjs $KIT $MODULES shots" }
           - { name: "Without AI, a failing and a slow AI, and holds with the keyboard alone", os: ubuntu-latest, run: "node tests/without-ai.mjs $KIT $MODULES shots" }
+          - { name: "The program of the real-AI runs: saving, counting, tries again, and the stop before the limit", os: ubuntu-latest, run: "node tests/real-ai/campaign-check.mjs $KIT $MODULES" }
           - { name: "Who said what, and the history", os: ubuntu-latest, run: "node tests/trust-page.mjs $KIT $MODULES shots" }
           - { name: "A workshop from outside, and the official A2A tools", os: ubuntu-latest, run: "bash tests/outside-all.sh $KIT $MODULES shots" }
           - { name: "A workshop from outside, in Firefox", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=firefox", install: firefox }

@@ -11,7 +11,7 @@ const stage = await openStage({ debugPort: 9448 });
 const { LEAD, PARTNERS, context, requests, check, newPage, view, allowAll, status, untilView, hold, clean, run, sites } = stage;
 const service = new URL(judges).origin, expected = option("expect");
 const toService = () => requests.filter((item) => item.url().startsWith(service) && item.method() === "POST");
-const others = () => requests.filter((item) => ![service, ...Object.values(sites).map(([, origin]) => origin)].includes(new URL(item.url()).origin) && /^https?:/.test(item.url()));
+const others = () => requests.filter((item) => stage.sentByUs(item) && ![service, ...Object.values(sites).map(([, origin]) => origin)].includes(new URL(item.url()).origin) && /^https?:/.test(item.url()));
 
 run(async () => {
   await clean();

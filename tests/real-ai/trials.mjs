@@ -30,7 +30,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
-import { campaign } from "./campaign.mjs";
+import { campaign, neuronsOf, useBank } from "./campaign.mjs";
 import * as sets from "./unseen-cases.mjs";
 import { LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import { createHash } from "node:crypto";
@@ -96,12 +96,14 @@ const gateway = http.createServer(async (request, response) => {
   if (request.headers.authorization) return refuse(response, 400, "The browser must not send a key.");
   let text = "";
   for await (const piece of request) text += piece;
+  // After a refusal that ends the run, the page may still try something else. Nothing more leaves this computer.
+  if (fatal) return refuse(response, 429, "These runs have stopped.");
   const body = JSON.parse(text);
   if (!DRY && spent >= MAX_USD) { fatal ??= `The cost limit of $${MAX_USD} was reached.`; return refuse(response, 429, "The spending limit for these runs was reached."); }
   // The same check as in the judges' service. If it says no here, judges would get a no too.
   const sending = cleanRequest(JSON.stringify({ ...body, model: MODEL }), { provider, maxOutput: MAX_TOKENS });
   if (!sending) { fatal ??= "The judges' service would refuse a request of our own page. Nothing was sent."; return refuse(response, 400, "Refused by our own rules."); }
-  const call = { agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, finish: null, tools: [], text: "", requestId: null };
+  const call = { agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, forReading: body.tools?.length === 1 && body.tools[0].function?.name === "understood", finish: null, tools: [], text: "", requestId: null };
   call.question = String(body.messages.findLast((item) => item.role === "user")?.content ?? "").slice(0, 600);
   calls.push(call);
   const controller = new AbortController();
@@ -138,7 +140,10 @@ const gateway = http.createServer(async (request, response) => {
     if (!DRY && call.costUsd == null && !(call.status >= 400 && call.status < 500)) call.costUsd = highestCost(provider.price, JSON.stringify(sending), MAX_TOKENS) / 1e6;
     spent += call.costUsd ?? 0; }
 }).listen(9000, "127.0.0.1");
-const scripted = DRY ? (provider.format === "messages" ? startAnthropic(9001) : startCloudflare(9001, { lazy: process.argv.includes("--lazy"), honest: TALK })) : null;
+// --check: made-up questions and a provider that fails on purpose, to test this program itself (campaign-check.mjs).
+const CHECK = DRY && process.argv.includes("--check") ? await import("./campaign-faults.mjs") : null;
+if (CHECK) useBank(CHECK.QUESTIONS);
+const scripted = CHECK ? CHECK.startProvider(9001) : DRY ? (provider.format === "messages" ? startAnthropic(9001) : startCloudflare(9001, { lazy: process.argv.includes("--lazy"), honest: TALK })) : null;
 
 // ---- the four sites, in a temporary copy that points to the gateway ----
 const work = mkdtempSync(join(tmpdir(), "many-hands-real-"));
@@ -450,15 +455,18 @@ if (TALK) {
   console.log(`  ${calls.length} AI calls, ${spent} tokens in, ${wordsOut} out, list price ${usd(spentOn(calls))}. A person must still read every answer.\nResults: ${folder}`);
   writeFileSync(join(folder, "results.json"), JSON.stringify({ dryRun: DRY, version: VERSION, provider: CHOICE || null, model: MODEL, part, ...found, calls }, null, 2));
 }
+// One packed line for the log, at once. "order starts" without an end means: this run was cut off.
+function saveLine(kind, value) { console.log(`@@${gzipSync(JSON.stringify({ kind, at: new Date().toISOString(), ...value, ...(value.calls && FREE ? { neurons: neuronsOf(value.calls, FREE) } : {}) })).toString("base64")}`); }
 for (let number = 1; !TALK && !QUESTIONS && number <= RUNS && !fatal; number += 1) {
   if (COMPARE) provider.extra = number % 2 ? {} : { chat_template_kwargs: { enable_thinking: false } };
+  saveLine("order starts", { run: number, counted: !PILOT, product: PRODUCT, commit: VERSION });
   const run = await trial(number);
   // A run that the cost limit or a refused key ended says nothing about the model.
-  if (fatal) { console.log(`Run ${number} is not counted.`); break; }
+  if (fatal) { console.log(`Run ${number} is not counted.`); saveLine("interrupted order", { ...run, run: number, why: fatal }); break; }
   run.product = PRODUCT; run.commit = VERSION;
   runs.push(run);
   save();
-  console.log(`@@${gzipSync(JSON.stringify({ kind: PILOT ? "practice order" : "counted order", ...run })).toString("base64")}`);
+  saveLine(PILOT ? "practice order" : "counted order", run);
   console.log(`Run ${number}: ${run.passed ? "passed" : "FAILED"}, ${run.activeMs ? seconds(run.activeMs) : "?"} s, ${run.calls.length} AI calls, ${usd(run.costUsd)}${run.startedTwice ? ", started twice" : ""}${run.quotesAfterMs ? `, quotes on the page after ${seconds(run.quotesAfterMs)} s, slowest request ${seconds(run.slowest.ms)} s` : ""}${run.stopped ? `, stopped: ${run.stopped}` : ""}${run.turnError ? `, chat error: ${run.turnError}` : ""}`);
   if (COMPARE) run.thinking = number % 2 ? "default" : "off";
   if (PILOT) console.log(`${COMPARE ? `  thinking: ${run.thinking}\n` : ""}  words: ${run.wordProblems?.length ? run.wordProblems.join("; ") : "no known mistake"}\n  model's own words shown: ${run.modelWordsKept ? "yes" : "no, our code wrote the facts"}\n  answer: ${(run.answer ?? "none").replace(/\s+/g, " ").slice(0, 900)}\n`);

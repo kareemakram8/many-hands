@@ -13,6 +13,7 @@ import { byTopic } from "../../dist/three-needles/js/explain.js";
 import * as every from "./unseen-cases.mjs";
 const DRY = process.argv.includes("--dry-run"), provider = PROVIDERS.cloudflare, KEY = process.env.CLOUDFLARE_API_TOKEN, ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!DRY && (!KEY || !ACCOUNT)) { console.error("Start it with: node tests/real-ai/run.mjs --read"); process.exit(2); }
+let sofar = { calls: 0, input: 0, output: 0 }; // what the questions before this one used
 let calls = 0, input = 0, output = 0, times = [], failed = 0;
 async function understand(message, about, talk) {
   if (DRY) return null;
@@ -49,7 +50,7 @@ for (const [set, cases] of (process.argv.includes("--arabic") ? ["ARABIC"] : (pr
   const wrong = Object.fromEntries(Object.entries(answers).map(([name, answer]) => [name, judge(item, answer)])), mine = (score[set] ??= { all: 0, patterns: 0, alone: 0, reading: 0 });
   mine.all += 1; for (const name of ["patterns", "alone", "reading"]) mine[name] += !wrong[name].length;
   rows.push({ set, part, ...item, reading, answers, wrong });
-  console.log(`@@${gzipSync(JSON.stringify({ kind: "reading", set, part, asked: item.say, after: item.after, reading, answers, wrong, model: DRY ? "none" : provider.model, calls, input, output })).toString("base64")}`);
+  console.log(`@@${gzipSync(JSON.stringify({ kind: "reading", at: new Date().toISOString(), neurons: provider.free ? ((input - sofar.input) * provider.free.input + (output - sofar.output) * provider.free.output) / 1e6 : 0, set, part, asked: item.say, after: item.after, reading, answers, wrong, model: DRY ? "none" : provider.model, calls: calls - sofar.calls, input: input - sofar.input, output: output - sofar.output })).toString("base64")}`); sofar = { calls, input, output };
   console.log(`${wrong.reading.length ? "WRONG" : "RIGHT"} (patterns ${wrong.patterns.length ? "wrong" : "right"}, AI alone ${wrong.alone.length ? "wrong" : "right"})  ${set} ${part}, ${item.kind}: ${before.length ? `[${before.join(" / ")}] ` : ""}${item.say}\n   read: ${short(reading) ?? "nothing"}\n   facts: ${words.slice(0, 700)}\n   patterns alone: ${answers.patterns.slice(0, 160)}${wrong.reading.length ? `\n   ${wrong.reading.map(String).join("; ")}` : ""}`);
 }
 times.sort((a, b) => a - b);
