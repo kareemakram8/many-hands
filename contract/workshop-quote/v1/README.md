@@ -23,7 +23,7 @@ You may use any language, any framework and any AI model, or no AI at all. You n
 2. **Answer questions** at the endpoint that your card names.
 3. **Allow web pages to ask you.** The lead workshop is a web page, so its visitor's browser asks you directly. See [Web pages](#web-pages).
 4. **Decide with your own rules.** Nobody tells you your price, your room or your answer.
-5. **Run the test:** `node contract/conformance.mjs https://your-workshop.example`
+5. **Run the test:** `node contract/conformance.mjs https://your-workshop.example`. Each line says PASS or FAIL, the rule, and what was wrong. It covers a normal quote, a refusal, a date that is too soon, an old question, a question for somebody else, broken input, the signature and the holds. `--json` gives one object for your own tools, and the exit code is 1 when a rule is broken
 
 Two complete agents are in this repository. They share no code with each other or with the lead:
 

@@ -1,6 +1,6 @@
 # Workshops from outside
 
-Three Needles works with three partners that it knows. This page explains the other way in: any workshop can run its own agent and answer, without our code, our platform or our permission.
+Three Needles works with three partners that it knows. [How it is built](architecture.md) shows the whole system. This page explains the other way in: any workshop can run its own agent and answer, without our code, our platform or our permission.
 
 **State:** built and tested on one computer and on GitHub. Nothing of it is published.
 

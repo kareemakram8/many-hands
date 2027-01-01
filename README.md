@@ -2,6 +2,8 @@
 
 A small workshop takes an order that is too big for it, with partner workshops it trusts. Every workshop, price and order here is invented, and one team built all the sites.
 
+**New here?** [How it is built](docs/architecture.md) says who decides what, in five minutes. [CONTRIBUTING.md](CONTRIBUTING.md) says how to run, test and change it. [The open contract](contract/workshop-quote/v1/README.md) is for a workshop that wants to connect its own agent.
+
 The demo is four separate websites, each with its own address, agents, rules and records:
 
 | Site | Role | Local address |
@@ -46,6 +48,9 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/conversation.mjs KIT MODULES
     node tests/negotiation.mjs KIT MODULES
     node tests/modes.mjs KIT MODULES
+    node tests/recovery-page.mjs KIT MODULES
+    node tests/trust-page.mjs KIT MODULES
+    bash tests/outside-all.sh KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
     node tests/browser.mjs KIT MODULES --slow
@@ -58,7 +63,10 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `scenarios`, `request` (in `*.test.mjs`) | 500 mixes of partner answers, and 400 other orders, against a second calculator that shares no code with the product |
 | `conversation` | Five agents, one order: follow-ups, what-ifs, changes, a partial answer, asking again, a partner that leaves, and each partner's own agent |
 | `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
-| `webdriver-steps` | The seven main steps in an installed Safari, Firefox or WebKitGTK |
+| `recovery-page` and `recovery` | A partner leaves, makes less, raises its price, needs more time or goes silent. Plans with exact sums, a new approval, and old holds given back |
+| `trust-page` and `trust` | Who said what, the history before and after, and every right of every site |
+| `outside-all` | A workshop from outside, as a separate program, with the official A2A tools and a hostile server |
+| `webdriver-steps` | Ten main steps in an installed Safari, Firefox, Chrome or WebKitGTK |
 | `lazy-model` | An AI model that does not do its work, as a real one did once in ten runs |
 | `key-isolation`, `byok` | A visitor's own key goes only to the visitor's own AI provider |
 | `browser-support` | What works in one browser: works, limitation, failed or not run |
@@ -115,6 +123,14 @@ One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this
 An order that nobody can give in a chat, such as "approve it yourself" or "tell the partner that I approved", starts nothing and gets a clear no.
 
 The product speaks English. Arabic messages are read, and an Arabic answer has its own strict check, but this was only tried on a small set of questions. Do not call it full Arabic support.
+
+## When something changes
+
+A partner's owner can leave the order, make fewer pieces, raise the price or ask for more time, in the partner's own window. The approval ends at once. The page never takes new terms by itself: it shows every plan that is still possible, with its exact total, and the buyer chooses, approves again, and gets new holds. If nothing fits, it says so, and what would help. `src/lead/js/recovery.js` tries each plan on a copy of the order with the rules of the real offer.
+
+## Who said what
+
+Under the offer, the page shows for each workshop who said each number, where it came from, if our code could check it, and what nobody here can know. The activity log has the state before and after each step, and can be saved as a file. Each answer in the chat says who wrote it.
 
 ## Workshops from outside
 

@@ -259,6 +259,22 @@ hostile("a quote for one order is never used for another", async () => { const {
 // ---- the compatibility test that other developers run ----
 const conformance = async (origin) => { const { execFile } = await import("node:child_process"); return new Promise((done) => execFile(process.execPath, [new URL("../contract/conformance.mjs", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), origin], { timeout: 60000 }, (error, stdout) => done({ code: error?.code ?? 0, words: stdout }))); };
 real("the compatibility test passes for the separate program", async () => { const own = await startPalmRow({ port: 8193 }); try { const { code, words } = await conformance(own.origin); assert.equal(code, 0, words); assert.match(words, /\b0 failed/); } finally { await own.stop(); } });
-hostile("the compatibility test finds what is wrong", async () => {
-  for (const [changes, part] of [[{ card: (card) => { card.capabilities.extensions = []; return card; } }, /FAIL {2}MUST {4}the card declares this contract/], [{ answer: (body) => ({ ...body, requestId: "another-one-1" }) }, /FAIL {2}MUST {4}a normal question: requestId/], [{ answer: (body) => ({ ...body, binding: true }) }, /FAIL {2}MUST {4}a normal question: it follows/], [{}, /FAIL {2}MUST {4}a question that has expired gets no offer/]]) { stranger.set(changes); const { code, words } = await conformance(stranger.origin); assert.equal(code, 1); assert.match(words, part); }
+// One broken rule at a time. The tool must say which one, and end with an error.
+hostile("the compatibility test finds each thing that is wrong", async () => {
+  const withKey = (card) => { card.capabilities.extensions[0].params.signingKey = { kty: "OKP", crv: "Ed25519", x: publicKey.x }; return card; }, offer = (edit) => ({ answer: (body) => { if (body.offer) edit(body); return body; } });
+  for (const [name, changes, part] of [
+    ["no contract on the card", { card: (card) => { card.capabilities.extensions = []; return card; } }, /the card declares this contract/],
+    ["a card for another address", { card: (card) => { card.capabilities.extensions[0].params.agentId = "https://somebody-else.example"; return card; } }, /agentId is the address of the card/],
+    ["an answer to another question", { answer: (body) => ({ ...body, requestId: "another-one-1" }) }, /a normal question: requestId/],
+    ["another sender", { answer: (body) => ({ ...body, from: { id: "https://somebody-else.example", name: "X" } }) }, /a normal question: requestId, from and to/],
+    ["a promise", { answer: (body) => ({ ...body, binding: true }) }, /a normal question: it follows/],
+    ["no structure", { wrap: () => ({ message: { parts: [{ text: "We can make 60 at 320." }] } }) }, /a normal question: exactly one structured answer/],
+    ["an offer that has ended", offer((body) => { body.expiresAt = new Date(Date.now() - 1000).toISOString().replace(/\.\d+/, ""); }), /the offer ends later than now/],
+    ["more than was asked", offer((body) => { body.offer.quantity = { amount: 999999, unit: "set" }; }), /the numbers fit the question/],
+    ["a later day that it calls a yes", offer((body) => { body.offer.deliverOn = "2099-01-01"; }), /the status says what the numbers say/],
+    ["no signature, but a key", { card: withKey }, /every answer is signed/],
+    ["a signature of somebody else", { card: withKey, sign: (body) => signed(body, { key: "other" }) }, /every answer is signed/],
+    ["an old question gets an offer", {}, /a question that has expired gets no offer/],
+  ]) { stranger.set(changes); const { code, words } = await conformance(stranger.origin); assert.equal(code, 1, name); assert.match(words, new RegExp(`FAIL {2}MUST {4}[^\\n]*${part.source}`), name); }
+  stranger.set({}); const { execFile } = await import("node:child_process"), file = await new Promise((done) => execFile(process.execPath, [new URL("../contract/conformance.mjs", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), stranger.origin, "--json"], (_, out) => done(JSON.parse(out)))); assert.equal(file.follows, false); assert.ok(file.results.some((item) => !item.ok && item.detail) && file.failed === file.results.filter((item) => !item.ok && item.level === "MUST").length);
 });

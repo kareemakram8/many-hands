@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Does an agent follow the workshop-quote contract? Run your agent, then:
-//   node contract/conformance.mjs https://your-workshop.example [--product=product.json]
+//   node contract/conformance.mjs https://your-workshop.example [--product=product.json] [--json]
+// --json prints one object for your own tools: { origin, follows, passed, failed, notes, results }. The exit code is 0 or 1.
 // It needs Node.js 22 or newer and nothing else. It sends about a dozen quote requests and no order.
 // If your card offers holds, it also holds a few pieces for a moment and gives them back. If your card has a key, it checks every signature.
 // MUST: the contract demands it. SHOULD: a good idea, and no failure. It cannot test whether your numbers are true.
@@ -13,12 +14,14 @@ const signatures = { good: 0, bad: [] };
 if (!given) { console.error("Usage: node contract/conformance.mjs https://your-workshop.example [--product=product.json]"); process.exit(2); }
 const origin = new URL(given).origin, ME = { id: "https://conformance-test.example", name: "Conformance test" };
 let passed = 0, failed = 0, advice = 0;
-const must = (name, ok, detail = "") => { ok ? passed += 1 : failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  MUST    ${name}${ok ? "" : `\n              ${String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 500)}`}`); return Boolean(ok); };
-const should = (name, ok, detail = "") => { if (ok) passed += 1; else advice += 1; console.log(`${ok ? "PASS" : "NOTE"}  SHOULD  ${name}${ok ? "" : `\n              ${detail}`}`); };
-const finish = (words) => { console.log(`\n${words ? `${words}\n` : ""}${passed} passed, ${failed} failed, ${advice} notes\n${failed ? "This agent does not follow the contract yet." : "This agent follows the contract in these tests. They do not prove that its prices or its room are true."}`); process.exit(failed ? 1 : 0); };
+const asJson = process.argv.includes("--json"), results = [], say = (words) => { if (!asJson) console.log(words); };
+const keep = (level, name, ok, detail) => results.push({ level, name, ok: Boolean(ok), ...(ok ? {} : { detail: String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 500) }) });
+const must = (name, ok, detail = "") => { ok ? passed += 1 : failed += 1; keep("MUST", name, ok, detail); say(`${ok ? "PASS" : "FAIL"}  MUST    ${name}${ok ? "" : `\n              ${String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 500)}`}`); return Boolean(ok); };
+const should = (name, ok, detail = "") => { if (ok) passed += 1; else advice += 1; keep("SHOULD", name, ok, detail); say(`${ok ? "PASS" : "NOTE"}  SHOULD  ${name}${ok ? "" : `\n              ${detail}`}`); };
+const finish = (words) => { if (asJson) console.log(JSON.stringify({ origin, contract: "workshop-quote 1.0", follows: !failed, passed, failed, notes: advice, results }, null, 2)); say(`\n${words ? `${words}\n` : ""}${passed} passed, ${failed} failed, ${advice} notes\n${failed ? "This agent does not follow the contract yet." : "This agent follows the contract in these tests. They do not prove that its prices or its room are true."}`); process.exit(failed ? 1 : 0); };
 const call = async (url, options = {}) => { try { const reply = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8000), ...options, headers: { Origin: ME.id, ...options.headers } }), text = await reply.text(); let json = null; try { json = JSON.parse(text); } catch { /* judged below */ } return { status: reply.status, json, size: text.length, headers: reply.headers }; } catch (error) { return { status: 0, json: null, size: 0, headers: new Headers(), error: error.name === "TimeoutError" ? "no answer within 8 seconds" : String(error.cause?.code ?? error.message) }; } };
 
-console.log(`Workshop-quote contract 1.0, on A2A 1.0\n${origin}\n`);
+say(`Workshop-quote contract 1.0, on A2A 1.0\n${origin}\n`);
 // ---- 1. the card ----
 const found = await call(`${origin}/.well-known/agent-card.json`), card = found.json;
 if (!must("the agent card is at /.well-known/agent-card.json", found.status === 200 && card, found.error ?? `answer ${found.status}`)) finish("Without a card nothing else can be tested.");
@@ -67,7 +70,7 @@ function judge(name, request, reply) {
 }
 const noOffer = (reply) => reply.status > 0 && !reply.answers.some((body) => ["accepted", "partial", "counteroffer"].includes(body.status)), what = (reply) => reply.error ?? reply.answers[0] ?? reply.json ?? reply.status;
 const first = question(), reply = await send(first), body = judge("a normal question", first, reply);
-if (body && !body.offer) console.log(`              (It answered "${body.status}". To test a real offer, give your own product with --product=product.json)`);
+if (body && !body.offer) say(`              (It answered "${body.status}". To test a real offer, give your own product with --product=product.json)`);
 const again = await send(first); must("the same question twice gets the same answer", JSON.stringify(again.answers[0]) === JSON.stringify(reply.answers[0]), "An answer may get lost on its way. The same requestId must not become a second quote.");
 const large = question({ quantity: { amount: 1000000, unit: product.units[0] } }); judge("far more than it can make", large, await send(large));
 const soon = question({ deliverBy: day(1) }); judge("a date that is almost now", soon, await send(soon));
@@ -83,7 +86,7 @@ const HOLDS = ["request_hold", "check_hold", "release_hold"], offered = HOLDS.fi
 if (offered.length) {
   must("request_hold, check_hold and release_hold come together", offered.length === 3, offered);
   const asked = question({ orderRef: `order-${crypto.randomUUID()}` }), { answers: [quote] } = await send(asked), base = (action, more) => ({ type: "hold_request", contractVersion: "1.0", action, requestId: crypto.randomUUID(), from: ME, to: { id: origin, name: card.name }, createdAt: stamp(0), expiresAt: stamp(120000), orderRef: asked.orderRef, authorization: { scope: "hold_only", approvedBy: "buyer" }, ...more });
-  if (!quote?.offer || quote.status === "counteroffer") console.log("              (No quote for a normal question, so holds were not tested. Give your own product with --product=product.json)");
+  if (!quote?.offer || quote.status === "counteroffer") say("              (No quote for a normal question, so holds were not tested. Give your own product with --product=product.json)");
   else {
     const { offer } = quote, terms = { quoteId: quote.responseId, quantity: offer.quantity, unitPrice: offer.unitPrice, currency: offer.currency, deliverBy: asked.deliverBy }, hold = async (action, more) => { const body = base(action, more); return [(await send(body)).answers[0], body]; };
     const [taken, sent] = await hold("hold", terms), bad = taken ? problems(schema.hold, taken) : ["there is no hold_response"];
@@ -96,7 +99,7 @@ if (offered.length) {
     }
     for (const [name, more] of [["a hold on a quote that it never gave", { ...terms, quoteId: "quote-of-nobody" }], ["a hold at another price", { ...terms, unitPrice: 1 }], ["a hold on more than it offered", { ...terms, quantity: { ...offer.quantity, amount: offer.quantity.amount + 1 } }], ["a hold that wants to be an order", { ...terms, authorization: { scope: "place_order", approvedBy: "buyer" } }]]) { const [body] = await hold("hold", more); must(`${name} is not held`, body?.status !== "held", body); }
   }
-} else console.log("              (Its card offers no holds, so they were not tested. They are optional.)");
+} else say("              (Its card offers no holds, so they were not tested. They are optional.)");
 
 const last = question(), alive = await send(last); must("after all this it still answers", alive.answers.length === 1, what(alive));
 if (profile.signingKey) must(`every answer is signed with the key on the card (${signatures.good} answers)`, signatures.good > 0 && !signatures.bad.length, [...new Set(signatures.bad)].join(", "));
