@@ -121,6 +121,14 @@ real("its room is gone, its quote is unknown, its program is off: no hold, and n
   assert.match((await holding(one, "hold", "outside_x", { price: 1 })).reason, /not its terms/); palm.change((shop) => { shop.holds.offered = false; }); assert.match((await holding(one, "hold")).reason, /holds no pieces/); palm.change((shop) => { shop.holds.offered = true; }); assert.ok((await holding(one, "hold")).ok && (await holding(one, "check")).ok);
   const two = await startPalmRow({ port: 8192 }), three = order(); await ready(three, two.origin); await two.stop(); assert.equal((await holding(three, "hold")).code, "offline"); assert.equal(three.s.holds.outside_x.status, "unknown"); assert.ok(!three.isVerified("outside_x"));
 });
+real("the answer to a hold gets lost: asking again takes the pieces once, and giving back frees all of them", async () => {
+  const one = order(), two = order(); await ready(one, palm.origin); const entry = one.outside("outside_x"), share = one.shareOf("outside_x");
+  // It reached the workshop, and the connection broke before we heard. We know nothing, and we say so.
+  const start = one.beginRequest("outside_x", "hold"); await ask(entry, holdRequest({ me: { id: HERE, name: LEAD.name }, workshop: entry, action: "hold", orderRef: "order-12345678", now: Date.now(), id: crypto.randomUUID(), pieces: share.pieces, price: share.pricePerPiece, currency: "EGP", unit: "set", deliverBy: entry.asked.deliverBy, quoteId: entry.answer.responseId }), fast); one.abandon("outside_x", start.request);
+  assert.equal(one.s.holds.outside_x.status, "unknown"); assert.ok(!one.allHeld()); assert.ok((await holding(one, "hold")).ok && (await holding(one, "check")).ok);
+  const card = await discover(palm.origin, rules, fast), other = async () => (await ask(card.found, { ...requestFor(two, card.found), orderRef: "order-somebody-else" }, fast)).body.status; assert.notEqual(await other(), "partial");
+  const { holdId } = one.s.holds.outside_x; assert.equal((await holding(one, "release", "outside_x", { holdId })).status, "released"); assert.equal(await other(), "partial");
+});
 real("its answers are signed with the key on its card, and the browser's own code checks it", async () => { const got = await bring(order(), palm.origin); assert.equal(got.signed, "yes"); assert.equal(got.found.key.length, 43); });
 hostile("a hold answer that differs in anything is no hold", async () => {
   const wrong = { "more pieces": [(body) => { body.quantity = { amount: 61, unit: "set" }; }, "different_terms"], "another price": [(body) => { body.unitPrice = 400; }, "different_terms"], "another quote": [(body) => { body.quoteId = "other-quote-1"; }, "different_terms"], "another currency": [(body) => { body.currency = "USD"; }, "different_terms"], "already over": [(body) => { body.expiresAt = stranger.stamp(-1000); }, "expired"], "a hold for a year": [(body) => { body.expiresAt = stranger.stamp(365 * 864e5); }, "wrong_time"],
@@ -250,7 +258,7 @@ hostile("a quote for one order is never used for another", async () => { const {
 
 // ---- the compatibility test that other developers run ----
 const conformance = async (origin) => { const { execFile } = await import("node:child_process"); return new Promise((done) => execFile(process.execPath, [new URL("../contract/conformance.mjs", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), origin], { timeout: 60000 }, (error, stdout) => done({ code: error?.code ?? 0, words: stdout }))); };
-real("the compatibility test passes for the separate program", async () => { const { code, words } = await conformance(palm.origin); assert.equal(code, 0, words); assert.match(words, /\b0 failed/); });
+real("the compatibility test passes for the separate program", async () => { const own = await startPalmRow({ port: 8193 }); try { const { code, words } = await conformance(own.origin); assert.equal(code, 0, words); assert.match(words, /\b0 failed/); } finally { await own.stop(); } });
 hostile("the compatibility test finds what is wrong", async () => {
   for (const [changes, part] of [[{ card: (card) => { card.capabilities.extensions = []; return card; } }, /FAIL {2}MUST {4}the card declares this contract/], [{ answer: (body) => ({ ...body, requestId: "another-one-1" }) }, /FAIL {2}MUST {4}a normal question: requestId/], [{ answer: (body) => ({ ...body, binding: true }) }, /FAIL {2}MUST {4}a normal question: it follows/], [{}, /FAIL {2}MUST {4}a question that has expired gets no offer/]]) { stranger.set(changes); const { code, words } = await conformance(stranger.origin); assert.equal(code, 1); assert.match(words, part); }
 });
