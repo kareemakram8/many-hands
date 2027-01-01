@@ -26,7 +26,10 @@
           "agentId": "http://localhost:8090",
           "demo": true,
           "operations": [
-            "request_quote"
+            "request_quote",
+            "request_hold",
+            "check_hold",
+            "release_hold"
           ],
           "products": [
             {
@@ -56,7 +59,13 @@
           "capacity": "by_request",
           "constraints": [
             "One colour in each order."
-          ]
+          ],
+          "holdMinutes": 1440,
+          "signingKey": {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+          }
         }
       }
     ]

@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1/schemas/hold-response.schema.json",
+  "title": "Hold response",
+  "description": "What the workshop keeps in its own record now.",
+  "type": "object",
+  "required": [
+    "type",
+    "contractVersion",
+    "requestId",
+    "responseId",
+    "from",
+    "to",
+    "createdAt",
+    "status",
+    "binding",
+    "explanation"
+  ],
+  "properties": {
+    "type": {
+      "const": "hold_response"
+    },
+    "contractVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d{1,3}$"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "responseId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "from": {
+      "$ref": "#/$defs/party"
+    },
+    "to": {
+      "$ref": "#/$defs/party"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "held",
+        "not_held",
+        "released",
+        "error"
+      ]
+    },
+    "binding": {
+      "const": false,
+      "description": "Always false. A hold keeps room for a time. It is no contract"
+    },
+    "holdId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "quoteId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "quantity": {
+      "$ref": "#/$defs/quantity"
+    },
+    "unitPrice": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 1000000
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/time"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "quote_expired",
+        "quote_unknown",
+        "terms_differ",
+        "no_capacity",
+        "hold_unknown",
+        "hold_expired",
+        "holds_not_offered",
+        "other"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code",
+        "retry"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,60}$"
+        },
+        "retry": {
+          "type": "boolean"
+        }
+      }
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "held"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "holdId",
+          "quoteId",
+          "quantity",
+          "unitPrice",
+          "currency",
+          "expiresAt"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "not_held"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "error"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+      "description": "UTC, ISO 8601, ending in Z"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "A calendar date, in the requester's own time zone"
+    },
+    "party": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^https?://[a-z0-9.-]+(:\\d{1,5})?$",
+          "maxLength": 200,
+          "description": "The web origin of the agent. It is the only identity in this contract"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "quantity": {
+      "type": "object",
+      "required": [
+        "amount",
+        "unit"
+      ],
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "unit": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 """The shop's own tests. They need nothing from Three Needles.   python3 -m unittest -v"""
 import copy
 import json
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -9,8 +10,10 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import agent
 import rules
 import server
+import signing
 
 SHOP = json.loads(Path(__file__).with_name("shop.json").read_text(encoding="utf-8"))
 TODAY = date(2027, 1, 4)
@@ -20,7 +23,7 @@ def request(amount=500, days=8, own="http://localhost:1", **changes):
     now = datetime.now(timezone.utc)
     return {"type": "quote_request", "contractVersion": "1.0", "requestId": f"test-{now.timestamp()}", "orderRef": "order-12345678",
             "from": {"id": "https://school.example", "name": "A school"}, "to": {"id": own, "name": "Palm Row Uniforms"},
-            "createdAt": server.stamp(now), "expiresAt": server.stamp(now + timedelta(minutes=2)),
+            "createdAt": agent.stamp(now), "expiresAt": agent.stamp(now + timedelta(minutes=2)),
             "product": {"category": "school_uniform_set", "specification": {"code": "S", "text": "Navy set"}, "attributes": {"colour": "navy", "fabric": "cotton blend", "sizeFrom": 6, "sizeTo": 14}},
             "quantity": {"amount": amount, "unit": "set"}, "deliverBy": (TODAY + timedelta(days=days)).isoformat(),
             "pricing": {"currency": "EGP", "wholeUnits": True}, "requirements": [], "authorization": {"scope": "quote_only", "contactAllowedBy": "buyer"}, **changes}
@@ -74,9 +77,10 @@ class Rules(unittest.TestCase):
 
 class Site(unittest.TestCase):
     def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
         self.http = ThreadingHTTPServer(("127.0.0.1", 0), None)
         self.url = f"http://localhost:{self.http.server_port}"
-        self.agent = server.Agent(Path(__file__).with_name("shop.json"), self.url, TODAY)
+        self.agent = agent.Agent(Path(__file__).with_name("shop.json"), self.url, TODAY, Path(self.folder.name) / "test.key")
         self.http.RequestHandlerClass = server.make_handler(self.agent, quiet=True)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
@@ -84,10 +88,11 @@ class Site(unittest.TestCase):
     def tearDown(self):
         self.http.shutdown()
         self.http.server_close()
+        self.folder.cleanup()
 
     def send(self, body, raw=None, **headers):
         message = {"message": {"messageId": "m-1", "role": "ROLE_USER", "parts": [{"data": body}]}}
-        call = urllib.request.Request(f"{self.url}/a2a/message:send", data=raw if raw is not None else json.dumps(message).encode(), headers={"Content-Type": "application/a2a+json", "A2A-Version": "1.0", "A2A-Extensions": server.EXTENSION, **headers})
+        call = urllib.request.Request(f"{self.url}/a2a/message:send", data=raw if raw is not None else json.dumps(message).encode(), headers={"Content-Type": "application/a2a+json", "A2A-Version": "1.0", "A2A-Extensions": agent.EXTENSION, **headers})
         try:
             with self.open(call) as reply:
                 return reply.status, json.load(reply)["message"]["parts"][0]["data"]
@@ -114,12 +119,47 @@ class Site(unittest.TestCase):
         self.assertEqual(self.send(body)[1], first)
 
     def test_requests_that_it_does_not_answer(self):
-        own, old = self.url, server.stamp(datetime.now(timezone.utc) - timedelta(minutes=1))
+        own, old = self.url, agent.stamp(datetime.now(timezone.utc) - timedelta(minutes=1))
         for change, code in (({"expiresAt": old}, "request_expired"), ({"to": {"id": "https://other.example", "name": "x"}}, "wrong_recipient"), ({"contractVersion": "2.0"}, "contract_version_not_supported"),
                              ({"quantity": {"amount": 1.5, "unit": "set"}}, "bad_quantity"), ({"authorization": {"scope": "order", "contactAllowedBy": "buyer"}}, "scope_not_supported"), ({"pricing": None}, "bad_request")):
             self.assertEqual(self.send(request(own=own, **change))[1]["error"]["code"], code)
         self.assertEqual(self.send(request(own=own), Origin="https://another.example")[1]["error"]["code"], "sender_mismatch")
         self.assertEqual(self.send(request(own=own), Origin="https://school.example")[1]["status"], "partial")
+
+    def hold(self, quote, action="hold", **changes):
+        now = datetime.now(timezone.utc)
+        body = {"type": "hold_request", "contractVersion": "1.0", "action": action, "requestId": f"hold-{now.timestamp()}", "orderRef": "order-12345678",
+                "from": {"id": "https://school.example", "name": "A school"}, "to": {"id": self.url, "name": "Palm Row Uniforms"}, "createdAt": agent.stamp(now), "expiresAt": agent.stamp(now + timedelta(minutes=2)),
+                "authorization": {"scope": "hold_only", "approvedBy": "buyer"}}
+        if action == "hold":
+            body.update(quoteId=quote["responseId"], quantity={"amount": 60, "unit": "set"}, unitPrice=quote["offer"]["unitPrice"], currency="EGP", deliverBy="2027-01-12")
+        return self.send({**body, **changes})[1]
+
+    def test_it_holds_checks_and_lets_go(self):
+        quote = self.send(request(own=self.url))[1]
+        held = self.hold(quote)
+        self.assertEqual((held["status"], held["quantity"]["amount"], held["binding"]), ("held", 60, False))
+        self.assertEqual(self.hold(None, "check", holdId=held["holdId"])["status"], "held")
+        # Its days are taken now, so another order gets another answer.
+        other = self.send(request(own=self.url, orderRef="order-87654321"))[1]
+        self.assertEqual(other["status"], "counteroffer")
+        self.assertEqual(self.hold(None, "check", holdId=held["holdId"], orderRef="order-87654321")["reason"], "hold_unknown")
+        self.assertEqual(self.hold(None, "release", holdId=held["holdId"])["status"], "released")
+        self.assertEqual(self.hold(None, "check", holdId=held["holdId"])["reason"], "hold_unknown")
+        self.assertEqual(self.send(request(own=self.url, orderRef="order-87654321"))[1]["offer"]["quantity"]["amount"], 60)
+
+    def test_holds_that_it_refuses(self):
+        quote = self.send(request(own=self.url))[1]
+        for change, reason in (({"quantity": {"amount": 61, "unit": "set"}}, "terms_differ"), ({"unitPrice": 1}, "terms_differ"), ({"quoteId": "palm-row-none"}, "quote_unknown"), ({"orderRef": "order-87654321"}, "quote_unknown"), ({"from": {"id": "https://other.example", "name": "x"}}, "quote_unknown")):
+            self.assertEqual(self.hold(quote, **change)["reason"], reason)
+        self.assertEqual(self.hold(quote, authorization={"scope": "hold_only", "approvedBy": "nobody"})["error"]["code"], "scope_not_supported")
+        self.agent.quotes[quote["responseId"]]["ends"] = datetime.now(timezone.utc)
+        self.assertEqual(self.hold(quote)["reason"], "quote_expired")
+
+    def test_a_hold_ends_by_itself(self):
+        held = self.hold(self.send(request(own=self.url))[1])
+        self.agent.holds[held["holdId"]]["ends"] = datetime.now(timezone.utc)
+        self.assertEqual(self.hold(None, "check", holdId=held["holdId"])["status"], "not_held")
 
     def test_calls_that_are_no_valid_a2a(self):
         body = request(own=self.url)
@@ -131,8 +171,17 @@ class Site(unittest.TestCase):
         self.assertEqual(self.send(None, raw=b"x" * 40000)[0], 413)
 
     def test_too_many_requests(self):
-        codes = [self.send(None, raw=b"{")[0] for _ in range(server.A_MINUTE + 3)]
+        codes = [self.send(None, raw=b"{")[0] for _ in range(agent.A_MINUTE + 3)]
         self.assertEqual(codes[-1], 429)
+
+
+class Signing(unittest.TestCase):
+    def test_the_values_of_rfc_8032(self):
+        for seed, public, message, signature in (
+            ("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "", "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+            ("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72", "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00")):
+            key = signing.Key(bytes.fromhex(seed))
+            self.assertEqual((key.public.hex(), key.sign(bytes.fromhex(message)).hex()), (public, signature))
 
 
 if __name__ == "__main__":

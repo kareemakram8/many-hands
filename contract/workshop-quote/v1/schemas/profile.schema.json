@@ -39,7 +39,7 @@
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]{1,40}$"
       },
-      "description": "Version 1 has one operation: request_quote"
+      "description": "request_quote is required. request_hold, check_hold and release_hold are optional, and belong together"
     },
     "products": {
       "type": "array",
@@ -136,6 +136,33 @@
     "contact": {
       "type": "string",
       "maxLength": 200
+    },
+    "holdMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 43200,
+      "description": "How long a hold usually lasts. Only with request_hold"
+    },
+    "signingKey": {
+      "type": "object",
+      "required": [
+        "kty",
+        "crv",
+        "x"
+      ],
+      "properties": {
+        "kty": {
+          "const": "OKP"
+        },
+        "crv": {
+          "const": "Ed25519"
+        },
+        "x": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "description": "Optional public key. With it, every answer must be signed"
     }
   }
 }

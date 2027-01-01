@@ -1,0 +1,27 @@
+{
+  "type": "hold_response",
+  "contractVersion": "1.0",
+  "requestId": "b7e7a5f4-3a57-4b0e-8a52-6f1b7a0f2c33",
+  "responseId": "palm-row-000018",
+  "from": {
+    "id": "http://localhost:8090",
+    "name": "Palm Row Uniforms"
+  },
+  "to": {
+    "id": "http://127.0.0.1:8080",
+    "name": "Three Needles Cooperative"
+  },
+  "createdAt": "2027-01-04T09:10:01Z",
+  "status": "held",
+  "binding": false,
+  "holdId": "6f7d2c52-3f2b-4c7a-9a0f-0c1a8b1f8f10",
+  "quoteId": "palm-row-000017",
+  "quantity": {
+    "amount": 60,
+    "unit": "set"
+  },
+  "unitPrice": 332,
+  "currency": "EGP",
+  "expiresAt": "2027-01-05T09:10:01Z",
+  "explanation": "We keep these days free for you until tomorrow. This is a demo record."
+}

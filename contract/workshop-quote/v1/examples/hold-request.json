@@ -1,0 +1,29 @@
+{
+  "type": "hold_request",
+  "contractVersion": "1.0",
+  "action": "hold",
+  "requestId": "b7e7a5f4-3a57-4b0e-8a52-6f1b7a0f2c33",
+  "from": {
+    "id": "http://127.0.0.1:8080",
+    "name": "Three Needles Cooperative"
+  },
+  "to": {
+    "id": "http://localhost:8090",
+    "name": "Palm Row Uniforms"
+  },
+  "createdAt": "2027-01-04T09:10:00Z",
+  "expiresAt": "2027-01-04T09:12:00Z",
+  "orderRef": "order-7f3a9c20",
+  "quoteId": "palm-row-000017",
+  "quantity": {
+    "amount": 60,
+    "unit": "set"
+  },
+  "unitPrice": 332,
+  "currency": "EGP",
+  "deliverBy": "2027-01-12",
+  "authorization": {
+    "scope": "hold_only",
+    "approvedBy": "buyer"
+  }
+}

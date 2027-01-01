@@ -1,0 +1,19 @@
+{
+  "type": "hold_response",
+  "contractVersion": "1.0",
+  "requestId": "b7e7a5f4-3a57-4b0e-8a52-6f1b7a0f2c33",
+  "responseId": "palm-row-000018",
+  "from": {
+    "id": "http://localhost:8090",
+    "name": "Palm Row Uniforms"
+  },
+  "to": {
+    "id": "http://127.0.0.1:8080",
+    "name": "Three Needles Cooperative"
+  },
+  "createdAt": "2027-01-04T09:10:01Z",
+  "status": "not_held",
+  "binding": false,
+  "explanation": "That quote has ended. Ask for a new one.",
+  "reason": "quote_expired"
+}
