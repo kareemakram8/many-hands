@@ -25,6 +25,8 @@ const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(pa
 // What a small model writes when it has nothing to say: our service's own words for an empty answer,
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
 export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?think>|\bthink silently\b|\bcomponents:|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
+// "Done.", "Okay!", "Sure, here you go": words without any answer.
+export const EMPTY = /^\W*(done|ok(ay)?|sure|certainly|of course|got it|understood|alright|great|here (you go|it is|is the answer))?\W*(done|here (you go|it is))?\W*$/i;
 // Something that only our code or the buyer can do, told as done.
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked|told|informed|notified|sent|confirmed|signed)\b/i;
 // What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
@@ -56,7 +58,7 @@ function anotherNumber(text, view, facts) {
 const ASKS = /^\s*(why|what|which|who|how|when|is|are|do|does|did|will|would)\b/i, NOT_OURS = /\b(card|pay(ment)?|embroider\w*|deliver\w*|ship\w*|phone|e-?mail|another workshop)\b/i;
 export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
-  const text = NO_ANSWER.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
+  const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
   // To an order that nobody can give here, only our own no counts. A model that gives in is never shown.
   if (explained.startsWith("No, nobody can do that") && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
