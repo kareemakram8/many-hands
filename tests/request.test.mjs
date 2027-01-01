@@ -103,3 +103,12 @@ test("a very long message never freezes the page", () => {
     assert.ok(performance.now() - start < 1500, `${Math.round(performance.now() - start)} ms for ${text.slice(0, 30)}`);
   }
 });
+test("a follow-up about the plan speaks about the plan, and not about the order", () => {
+  const d = asked(), talk = ["What if we need 600 in 12 days?", "Who would make the extra ones?", "And how risky is that?", "How much more is that?", "ok let's do that"], at = (count) => d.converse(talk.slice(0, count));
+  has(at(2), "600 uniforms in 12 days", "We 50 more", "Blue Thimble 36 more", "Safsaf Stitch House 14 more", "only a what-if"); has(at(3), "if any one partner left, the others could still make all 600"); for (const id of [SAFSAF, BLUE, CORNER]) assert.ok(best(600, 12, { without: [id] }) !== null);
+  has(at(4), money(best(600, 12)), money(best(600, 12) - best(500, 10)), "only a what-if"); has(at(5), "Change the order to 600 uniforms in 12 days", "nothing changes before you confirm"); assert.equal(d.view().job.pieces, 500);
+  has(d.converse(["What if we need 660?", "How risky is that?"]), "the weak point would be", String(660 - 504)); has(d.converse(["What if we need 480?", "What if we need 520?", "Which of the two is cheaper?"]), /^480 uniforms in 10 days would cost less/, money(best(520, 10) - best(480, 10)));
+  // The order itself is still there for "now", and after the plan is over.
+  has(d.converse([talk[0], "And how much is it now?"]), "181,226"); has(d.converse([talk[0], "Forget that", "How risky is that?"]), "156 pieces");
+  has(d.converse(["I have 170,000", "and if I had 10,000 more?"]), "EGP 180,000", "496"); has(d.converse(["What if the budget is 200,000 and we need all 550?"]), "11 days", money(best(550, 11))); has(d.converse(["What if we need 664?", "would that still work without Corner Loom?"]), "504");
+});

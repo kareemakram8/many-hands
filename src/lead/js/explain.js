@@ -190,7 +190,7 @@ const POINTS = /\b(they|them|their|it|its|that (one|workshop|partner)|this (one|
 export function resolve(question, view, last) {
   const words = String(question), partner = view.partners.find((item) => item.id === last);
   if (view.partners.some((item) => new RegExp(`\\b${item.name.split(" ")[0]}\\b`, "i").test(words))) return words;
-  if (/^\s*(why )?(is|was|does|did|has) it (so )?(expensive|cost|much|cheap)/i.test(words) || /\bwhy is (it|this) so (expensive|much)\b/i.test(words)) return "Why is the total price so high?";
+  if (/^\s*(why )?(is|was|does|did|has) it (so )?(expensive|cost|much|cheap)/i.test(words) || /\bwhy is (it|this) so (expensive|much)\b|\bhow much (is|does|would) (it|this|everything|all of it) (cost )?(now|in total|all together|altogether)\b/i.test(words)) return "Why is the total price so high?";
   if (partner && OTHER.test(words)) { const rest = view.partners.filter((item) => item.id !== last && item.answer === "offered"), used = rest.filter((item) => item.share); return `${words} (${(used.length ? used : rest).map((item) => item.name).join(" and ")})`; }
   return partner && POINTS.test(words) ? `${words} (${partner.name})` : words;
 }

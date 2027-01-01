@@ -27,6 +27,9 @@ export function fromWords(question, view, { workshop, plan }) {
   // "Sorry, I meant 165,000": another sum for the plan that we just spoke about.
   const sum = MEANT.test(words) && plan?.form?.budget ? numbersIn(question).find((value) => value >= 10000) : null;
   if (sum) return { ...plan.form, budget: sum };
+  // "And if I had 10,000 more?" after a plan for a sum of money
+  const change = plan?.form?.budget && words.match(/\b(\d{3,7})\b(?: EGP| pounds?)? (more|extra|less|fewer)\b/i);
+  if (change && !/\b(uniforms?|pieces|sets?|days?)\b/i.test(words)) return { ...plan.form, budget: plan.form.budget + (/more|extra/i.test(change[2]) ? 1 : -1) * change[1] };
   const form = { ...(scenario ?? {}), ...(goal ? Object.fromEntries(Object.entries(goal).filter(([, value]) => value !== null && value !== undefined)) : {}) };
   // A budget is not a number of uniforms, and a number for the goal is not another scenario.
   if (goal?.budget && scenario?.pieces && !goal.pieces && !/\b(uniforms?|pieces|sets?|all|whole)\b/i.test(words)) form.pieces = null;

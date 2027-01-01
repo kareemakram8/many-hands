@@ -104,7 +104,7 @@ function manyOf(words, view) {
   const used = view.partners.filter((partner) => partner.share).map((partner) => partner.id), count = words.match(/\b(all|every|both|no|2|two|3|three)\b (?:of )?(?:the |our |your |my |these )?(?:\w+ )?(?:them|partners?|workshops?|shops)\b/i)?.[1]?.toLowerCase();
   return !count ? null : ["both", "2", "two"].includes(count) ? (used.length === 2 ? used : null) : view.partners.map((partner) => partner.id);
 }
-const GOES_ON = /^\s*(and|also|or|same|then|sorry|no,? i meant|i meant|i mean|actually|rather|make (it|that)|ok(ay)?,? (and|then)|what about|how about)\b/i;
+const GOES_ON = /^\s*(and|also|or|same|then|sorry|no,? i meant|i meant|i mean|actually|rather|make (it|that)|ok(ay)?,? (and|then)|what about|how about|(would|does|will|could|can|is) (that|this) (still )?(work|be|fit|hold|possible|go))\b/i;
 const UNIT = /\b(days?|weeks?|months?|uniforms?|pieces|sets?|students?|pupils|children|kids|EGP|pounds?|percent)\b|%/i;
 const PEOPLE = "uniforms?|pieces|sets?|students?|pupils|children|kids|boys|girls";
 const FEWER = new RegExp(`\\b\\d+ (fewer|less)\\b|\\b\\d+ (${PEOPLE}) (\\w+ )?(leav\\w*|left|drop\\w*|go(ing)? away)\\b`, "i");
@@ -124,7 +124,7 @@ export function readScenario(question, view, { last = null, trial = null } = {})
 function readOne(question, view, { last }) {
   const words = digits(question), named = view.partners.filter((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(words)).map((partner) => partner.id);
   const time = words.match(/\b(\d+)[- ]?(more |extra |fewer |less )?days?\b/i), days = !time ? null : /fewer|less/i.test(time[2] ?? "") ? Math.max(1, view.job.days - time[1]) : Number(time[1]) || null;
-  const counts = [...words.replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds?|percent|minutes?|hours?|partners?|workshops?|shops?)\b|\d+\s*%|\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer |less )?days?\b/gi, " ").matchAll(/\b(\d{1,5})\b/g)].map((item) => Number(item[1])).filter((value) => value > 0);
+  const counts = [...words.replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds?|percent|minutes?|hours?|partners?|workshops?|shops?)\b|\d+\s*%|\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer |less )?days?\b/gi, " ").matchAll(/\b(\d{1,5})\b/g)].map((item) => Number(item[1])).filter((value) => value > 0 && (value <= 5000 || new RegExp(`\\b${value} (\\w+ )?(${PEOPLE})\\b`, "i").test(words)));
   const theirs = /\b(it|they|them|that one|this one)\b/i.test(words) && !named.length && last ? [last] : named;
   // "The most expensive one": the words say which workshop, so nobody has to guess.
   const outOf = named.length > 0 && /\b(drop\w*|los(e|t|ing)|skip\w*|remove\w*|kick\w* out)\b/i.test(words);

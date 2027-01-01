@@ -104,7 +104,7 @@ export function compare(view, setup, scenarios) {
 // ---- the same goals, read in code from the buyer's own words, as a safety net ----
 const amountIn = (words) => Number(words.match(/\bEGP\s*(\d{4,7})\b/i)?.[1] ?? words.match(/\b(\d{4,7})\s*(EGP|pounds?|budget)\b/i)?.[1] ?? words.match(/\b(?:budget|spend|afford)\b\D{0,20}(\d{4,7})\b/i)?.[1] ?? words.match(/\b(?:over|under|below|above|exceed\w*|within|than|only|just|have|got|to|is)\b[^\d.?!]{0,12}?(\d{5,7})\b/i)?.[1] ?? 0) || null;
 export function readGoal(question, view) {
-  const words = digits(question), plus = Number(words.match(/\b(\d+) (?:more|extra) days?\b/i)?.[1]) || 0, days = plus ? view.job.days + plus : Number(words.match(/\b(\d+) ?days?\b/i)?.[1]) || null, budget = amountIn(words), count = Number(words.match(/\b(\d+) (?:uniforms?|pieces|sets?)\b/i)?.[1]) || null;
+  const words = digits(question), plus = Number(words.match(/\b(\d+) (?:more|extra) days?\b/i)?.[1]) || 0, days = plus ? view.job.days + plus : Number(words.match(/\b(\d+) ?days?\b/i)?.[1]) || null, budget = amountIn(words), count = Number(words.match(/\b(\d+) (?:uniforms?|pieces|sets?)\b/i)?.[1] ?? (budget ? words.match(/\b(?:all|need|make|get|of) (\d{2,4})\b(?! ?(?:EGP|pounds?|days?|percent|%|more|extra))/i)?.[1] : 0)) || null;
   const pieces = count !== view.job.pieces ? count : null;
   if (/\bapprov\w*\b/i.test(words)) return null;
   if (budget && /\b(have|budget|afford|spend|limit\w*|ceiling|maximum|at most|up to|under|within|below|gave|get|tight|for|over|exceed\w*|more than|only|pledged|donat\w*|no more)\b/i.test(words)) return { goal: "within_budget", budget, days, pieces: count ?? (/\ball\b|\bwhole\b/i.test(words) || new RegExp(`\\b${view.job.pieces}\\b`).test(words) ? view.job.pieces : null) };

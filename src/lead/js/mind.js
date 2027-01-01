@@ -15,12 +15,14 @@ const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore 
 
 const STATE = /\b(my|the|our) (real |actual )?(order|plan)\b[^?]*\bor\b[^?]*\b(idea|what.?if|guess|example|plan)\b|\b(just|only) (an idea|a what.?if|hypothetical)\b|\bwhat is (real|actual|hypothetical)\b|\b(did|has) (my|the) order change\b/i;
 
+const REFERS = /\b(that|this|those|them|then|(the|these) extra( ones)?|(the|these) (two|other ones)|of the two|both)\b/i;
+
 export class Mind {
   // view, rules and spec are read each time, so the mind never works with an old order.
   constructor({ view, rules, lead, feeRate, spec, partners }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners }); this.forget(); }
   forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
   // For an Arabic message our patterns work on its simple English words. The model reads the original.
-  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null }); }
+  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false }); }
 
   // ---- what the first step needs ----
   about() {
@@ -68,7 +70,7 @@ export class Mind {
     if (this.found !== undefined) return this.found ?? this.tried;
     const { question } = this, view = this.view(), back = this.goesBack();
     if (back !== undefined) return (this.found = back);
-    const parts = questionsIn(question), part = fromWords(question, view, this) ? question : parts.find((item) => fromWords(item, view, this)) ?? question, words = fromWords(part, view, this), reading = fromReading(question, this.reading, view, this);
+    const parts = questionsIn(question), part = fromWords(question, view, this) ? question : parts.find((item) => fromWords(item, view, this)) ?? question, words = fromWords(part, view, this), reading = !words && this.aboutPlan(view) ? null : fromReading(question, this.reading, view, this);
     this.form = words ? join(words, reading, question, view) : reading && this.fits(reading) ? reading : null;
     this.found = solve(this.form, question, view, this.rules(), this);
     return this.found ?? this.tried;
@@ -78,6 +80,7 @@ export class Mind {
   sure() {
     const { question } = this, view = this.view(), words = digits(question);
     if (relevant(words, this.facts())[0]?.topic === "nobody can do that here") return true;
+    if (!/\d/.test(words) && !fromWords(question, view, this) && questionsIn(question).length < 2 && this.aboutPlan(view)) return true;
     if (this.arabic || questionsIn(question).length > 1 || /[,;]|\b(and|but|or)\b/i.test(words.replace(/^\s*(and|but|or)\b/i, "")) || words.split(/\s+/).length > 14) return false;
     const form = fromWords(question, view, this), numbers = (words.match(/\d+/g) ?? []).map(Number), base = this.plan?.order ?? view.job;
     if (!form || form.compare) return false;
@@ -101,6 +104,32 @@ export class Mind {
     return form.goal ? !known || numbers : numbers || (!known && (named || Boolean(this.reading?.goesOn && this.plan)));
   }
 
+  // "How risky is that?", "Who would make the extra ones?", "Let's do that": about the plan that we just
+  // spoke about, and not about the order. Every number comes from the same rules.
+  aboutPlan(view) {
+    const words = digits(this.question), { plan } = this;
+    if (!plan?.order || this.age || !REFERS.test(words) || /\b(now|my order|the order|this offer|real)\b/i.test(words)) return null;
+    const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`, name = plan.scenario, label = "It is only a what-if. Your order has not changed.", nameOf = (id) => (id === this.lead.id ? "we" : this.nameOf(id)), changes = { ...plan.order, without: plan.without ?? [], caps: plan.caps ?? {} };
+    if (/\b(two|both|which( one)?|better|worse|cheaper)\b/i.test(words) && /\b(two|both|of (them|those|these)|or the (first|other))\b/i.test(words)) {
+      const [one, two] = this.plans.slice(-2); if (!two || one.total === null || two.total === null) return null;
+      const low = one.total <= two.total ? one : two, high = low === one ? two : one;
+      return `${low.scenario[0].toUpperCase()}${low.scenario.slice(1)} would cost less: about ${money(low.total)}. ${high.scenario[0].toUpperCase()}${high.scenario.slice(1)} would cost about ${money(high.total)}, ${money(high.total - low.total)} more. ${label.replace("It is", "Each is")}`;
+    }
+    if (/\b(let['’]?s|we(['’]ll| will)?|i(['’]ll| will)?|ok(ay)?|yes|please)\b[^.?!]*\b(do|go with|take|choose|want|use) (that|this|it)\b/i.test(words)) return plan.order.pieces === view.job.pieces && plan.order.days === view.job.days ? null : `To change your order, say: "Change the order to ${plan.order.pieces} uniforms in ${plan.order.days} days". A window shows the old and the new order, and nothing changes before you confirm it there. Then we ask the partners again, because their quotes are for the order now.`;
+    if (plan.total === null) return null;
+    if (/\b(risk\w*|safe|danger\w*|weak\w*|worr\w*|depend\w*)\b/i.test(words)) {
+      const alone = (plan.shares ?? []).filter((share) => share.workshop !== this.lead.id).map((share) => ({ share, rest: whatIf(view, this.rules(), { ...changes, without: [...changes.without, share.workshop] }) })), bad = alone.filter((item) => !item.rest.possible).sort((a, b) => b.rest.missing - a.rest.missing)[0];
+      return !alone.length ? `${name}: we would make all of it ourselves, so no partner could stop it. ${label}` : bad ? `${name}: the weak point would be ${bad.share.name}. Without it, ${bad.rest.missing} of ${plan.order.pieces} pieces would have no workshop. ${label}` : `${name}: if any one partner left, the others could still make all ${plan.order.pieces} pieces. The price could change. ${label}`;
+    }
+    if (/\b(who|extra|which workshop)\b/i.test(words)) {
+      const before = Object.fromEntries(view.offer.shares.map((share) => [share.workshop, share.pieces])), moved = [...new Set([...Object.keys(before), ...(plan.shares ?? []).map((share) => share.workshop)])].map((id) => ({ id, change: (plan.shares.find((share) => share.workshop === id)?.pieces ?? 0) - (before[id] ?? 0) })).filter((item) => item.change);
+      const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`), cap = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
+      return `${name}: ${list(plan.shares.map((share) => `${share.name} would make ${share.pieces}`))}.${view.offer.missing || !moved.length ? "" : ` Compared with your order now: ${cap(list(moved.map((item) => `${nameOf(item.id)} ${Math.abs(item.change)} ${item.change > 0 ? "more" : "fewer"}`)))}.`} ${label}`;
+    }
+    if (/\b(how much|cost\w*|price|total|more|cheaper|expensive|difference)\b/i.test(words)) return `${name}: the total would be about ${money(plan.total)}${plan.difference ? `, ${money(Math.abs(plan.difference))} ${plan.difference > 0 ? "more" : "less"} than your order now` : plan.difference === 0 ? ", the same as now" : ""}. ${label}`;
+    return null;
+  }
+
   // Order, idea, approval or hold? The four are never mixed up, whatever was said before.
   whatIsReal(view) {
     const { job, offer } = view, idea = this.plan?.order && this.plan.scenario, held = view.partners.filter((partner) => partner.share && partner.hold?.verified).map((partner) => partner.name);
@@ -111,6 +140,8 @@ export class Mind {
   answers() {
     const { question } = this, view = this.view(), all = this.facts(), plan = this.planFor(), words = resolve(question, view, this.workshop);
     if (STATE.test(question)) return [this.whatIsReal(view)];
+    const about = plan ? null : this.aboutPlan(view);
+    if (about) { this.still = true; return [about]; }
     if (!plan && AGAIN.test(question)) return byTopic(view.offer.missing ? ["what_is_still_open"] : ["the_plan_in_short"], all).map((item) => item.text);
     const own = relevant(words, all, this.reading ? [] : this.picked), read = this.reading?.wants === "unclear" ? [] : byTopic(this.reading?.topics ?? [], all).slice(0, 2), parts = questionsIn(question);
     if (!plan) {
@@ -128,8 +159,8 @@ export class Mind {
   // After the answer: what the talk is about now.
   ends(answer) {
     const view = this.view(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0], plan = this.tried?.confirmed ? this.tried : this.planFor();
-    this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? first?.id ?? this.workshop;
-    if (plan) { this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if ((this.age += 1) >= REMEMBER) this.plan = null;
+    this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? (plan || this.still ? null : first?.id) ?? this.workshop; // a plan names every workshop
+    if (plan) { this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if (!this.still && (this.age += 1) >= REMEMBER) this.plan = null;
     this.before = this.question; this.starts("");
     return plan;
   }
