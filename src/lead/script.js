@@ -16,6 +16,7 @@ import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
 import { understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
+import { about, excluded, GRADE, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -55,6 +56,9 @@ class LeadPage {
     $("#what-if-ask").addEventListener("click", () => { const { order } = this.trial; sayInChat(`Ask our partners about ${order.pieces} uniforms in ${order.days} days.`); this.talkToAgent(); });
     $("#what-if-use").addEventListener("click", () => { const { order } = this.trial; this.openPart("order"); $("#pieces").value = order.pieces; $("#days").value = order.days; this.typed = true; $("#order-form button").focus(); $("#order-form").scrollIntoView({ block: "center" }); });
     setUpFolds();
+    $("#open-proof").addEventListener("click", () => { $("#proof").open = true; $("#proof").scrollIntoView({ block: "start" }); $("#proof summary").focus({ preventScroll: true }); });
+    $("#proof").addEventListener("toggle", () => this.renderProof(this.getState()));
+    $("#log-save").addEventListener("click", () => { const view = this.getState(), link = Object.assign(make("a"), { href: URL.createObjectURL(new Blob([JSON.stringify(history(view, this.order.s.log, (by) => (by === "buyer" ? "The buyer" : shopOf(by)?.name ?? "A workshop")), null, 2)], { type: "application/json" })), download: `many-hands-history-${view.orderRef.slice(0, 8)}.json` }); link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); });
   }
   openPart(name) { this.typed = false; this.chosen = { name, instead: this.autoView }; this.render(); }
   // On a wide screen the assistant is always beside the order. On a small one it opens over it.
@@ -345,6 +349,7 @@ class LeadPage {
     this.renderDock(view);
     this.renderTalk(view);
     this.renderLog();
+    this.renderProof(view);
     this.outside?.render(view);
   }
 
@@ -574,17 +579,28 @@ class LeadPage {
       : used.some((partner) => partner.hold?.status === "held" && !partner.hold.verified) ? "Offer approved, but some holds are only our last record. Check them with the workshop." : "Offer approved, but not every workshop holds its pieces yet. Open each workshop to hold them.";
     $("#state").dataset.state = view.allHeld ? "all-held" : "open";
   }
+  // Who said what. Drawn only while it is open.
+  renderProof(view) {
+    if (!$("#proof")?.open) return;
+    const lanes = this.talk.lanes(), time = (at) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), rows = view.partners.map((partner) => ({ partner, rows: about(partner, view, { entry: partner.outside ? this.order.outside(partner.id) : null, lane: lanes[partner.id], clock: time }) })), total = sums(view, { lead: LEAD, feeRate: CONFIG.feeRate }), why = reasons(view, { lead: LEAD }), out = excluded(this.order.s.log, (by) => shopOf(by)?.name ?? "A workshop"), open = unknowns(view);
+    const made = JSON.stringify([rows, total, why, out, open]); if (made === this.shownProof) return; this.shownProof = made;
+    $("#proof-shops").replaceChildren(...rows.map(({ partner, rows: lines }) => { const box = make("section", "proof-shop"), all = make("ul"); box.dataset.shop = partner.id; all.append(...lines.map((line) => { const item = make("li"), what = make("p"); item.dataset.grade = line.grade; what.append(make("b", "", `${line.what}: `), line.says); item.append(make("span", "grade", GRADE[line.grade]), what, make("p", "quietly", `From: ${line.from}. ${line.how}`)); return item; })); box.append(make("h3", "", partner.name), all); return box; }));
+    $("#proof-sum tbody").replaceChildren(...[...total.lines, { name: "Total", how: total.same ? "the same as in the offer" : "NOT the same as in the offer", amount: total.total }].map((line) => { const row = make("tr", line.name === "Total" ? "total" : ""), name = make("th", "", line.name); name.scope = "row"; name.append(make("small", "", line.how)); row.append(name, make("td", "", money(line.amount))); return row; }));
+    const fill = (id, items) => $(id).replaceChildren(...items.map((words) => make("li", "", words)));
+    fill("#proof-why", why); fill("#proof-open", open); $("#proof-out").hidden = !out.length; fill("#proof-out-list", out.map((item) => `${item.who}, ${time(item.at)}: ${item.why}`));
+  }
   renderLog() {
     const { log } = this.order.s;
     $("#log-count").textContent = `(${log.length})`;
     const who = (by) => by === "buyer" ? "Buyer, on this page" : nameOf(by);
     const site = (by) => by === "buyer" || by === LEAD.id ? location.host : new URL(shopOf(by)?.origin ?? "http://outside.invalid").host;
-    $("#log-rows").replaceChildren(...[...log].reverse().map((item) => {
+    $("#log-rows").replaceChildren(...log.map((item, index) => ({ item, before: stateWords(log[index - 1]?.state) })).reverse().map(({ item, before }) => {
+      const after = stateWords(item.state), result = make("td", "", item.result); if (before && after && before !== after) result.append(make("small", "was-now", `Before: ${before}. After: ${after}.`));
       const line = make("tr");
       const by = make("td", "", who(item.by));
       by.append(make("small", "", site(item.by)));
-      line.append(make("td", "", new Date(item.at).toLocaleTimeString()), make("td", "", eventName(item.event)), by, make("td", "", item.version ? String(item.version) : "None"), make("td", "", item.result));
-      [...line.children].forEach((cell, index) => { cell.dataset.label = ["Time", "Event", "Who", "Offer", "Result"][index]; });
+      line.append(make("td", "", new Date(item.at).toLocaleTimeString()), make("td", "", eventName(item.event)), by, make("td", "", item.version ? String(item.version) : "None"), result, make("td", "", proofOf(item.event)));
+      [...line.children].forEach((cell, index) => { cell.dataset.label = ["Time", "Event", "Who", "Offer", "Result", "How sure"][index]; });
       return line;
     }));
   }
@@ -602,7 +618,7 @@ class LeadPage {
     const seen = hold?.checkedAt ? `last checked at ${clock(hold.checkedAt)}` : "not checked yet";
     const label = noHolds(partner) ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && !["left", "changed"].includes(partner.answer) && !freed ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their ${partner.outside ? "answer" : "window"}${hold?.checkedAt ? `, ${seen}` : ""}`
       : freed ? `${hold.pieces ? `It may still hold ${hold.pieces}` : "It may still hold pieces"} that your offer does not need`
-      : !hold ? (partner.outside ? "Quoted, not reserved" : "") : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
+      : !hold ? (partner.outside ? "Quoted, not reserved" : "") : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}${hold.expiresAt ? `. Ends ${new Date(hold.expiresAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
       : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, ended: `Its hold ended at ${clock(hold.expiresAt)}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}`, changed: `Its hold ended at ${clock(hold.at)}: its terms changed` }[hold.status];
     const status = make("div", "part");
     status.dataset.tone = partner.waiting || freed ? "warn" : !hold || !partner.share ? "" : hold.verified ? "good" : hold.status === "held" ? "warn" : "bad";

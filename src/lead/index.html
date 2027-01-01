@@ -55,6 +55,7 @@
         <div class="offer-parts"><table id="costs" class="costs"><caption><span>Workshop, pieces and unit price</span><span>Subtotal</span></caption><tbody></tbody></table>
         <div class="decide"><ol class="acts"><li id="act-approve"><b>You approve the offer</b><span id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</span></li><li id="act-hold"><b>Each partner holds its pieces</b><span>One by one, in a window on its own site. "All held" is what we saw at the last checks. We do not watch the holds.</span></li></ol>
         <button id="approve" type="button" class="main-button">Approve this offer</button>
+        <p><button id="open-proof" type="button" class="link-button">Who said these numbers, and how sure are we?</button></p>
         <p id="unallocated" class="spare"></p></div></div></section></div>
   </section>
   <section class="view" data-view="holds" aria-labelledby="work-title" hidden>
@@ -75,6 +76,17 @@
       <p id="outside-news" class="sr" role="status"></p>
       <p class="quietly">A quote is not a reservation. Your approval is not a reservation either. After your approval you can ask it to hold its own pieces, if it offers that.</p>
     </details>
+    <details id="proof" class="proof"><summary>Who said what, and how sure we are</summary>
+      <p>Each line names who said it, where it came from, and what our code did with it. AI agents pass questions and explain. They never set a price, a number or a hold.</p>
+      <ul class="grades"><li data-grade="checked"><b>Our code checked it</b> against your order.</li><li data-grade="word"><b>Its own word.</b> Nobody here can check if it is true.</li><li data-grade="open"><b>Not settled.</b> It did not happen, or it no longer counts.</li></ul>
+      <div id="proof-shops" class="proof-shops"></div>
+      <div class="proof-columns"><section aria-labelledby="proof-sum-title"><h3 id="proof-sum-title">How the total is made</h3><table id="proof-sum"><tbody></tbody></table></section>
+        <section aria-labelledby="proof-why-title"><h3 id="proof-why-title">Why these workshops</h3><ul id="proof-why"></ul></section>
+        <section id="proof-out" aria-labelledby="proof-out-title"><h3 id="proof-out-title">Answers that we did not use</h3><ul id="proof-out-list"></ul></section>
+        <section aria-labelledby="proof-open-title"><h3 id="proof-open-title">What nobody here can know</h3><ul id="proof-open"></ul></section></div>
+      <h3>Six words that do not mean the same</h3>
+      <dl class="words"><div><dt>Question</dt><dd>We ask what a workshop could do. You allow each contact.</dd></div><div><dt>Quote</dt><dd>Its answer: pieces and price. Nothing is set aside.</dd></div><div><dt>Offer</dt><dd>The plan that our code made from the quotes. It waits for you.</dd></div><div><dt>Approval</dt><dd>Your yes to one exact offer. It holds nothing, and it ends when the offer changes.</dd></div><div><dt>Hold</dt><dd>A workshop keeps its own pieces for a time. We say "held" only after we read its record.</dd></div><div><dt>Real order</dt><dd>A contract between real people. This demo never makes one.</dd></div></dl>
+    </details>
     <details id="guide"><summary>How this demo works</summary>
     <div class="guide-columns">
       <div><h2>What you will do</h2><ol>
@@ -90,7 +102,8 @@
     </details>
   <details class="log" id="log"><summary>Activity log <span id="log-count"></span></summary>
     <p>What this page recorded for this order, newest first. It is saved in this browser only.</p>
-    <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer</th><th scope="col">Result</th></tr></thead><tbody id="log-rows"></tbody></table>
+    <p><button id="log-save" type="button" class="quiet">Save this history as a file</button></p>
+    <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer</th><th scope="col">Result</th><th scope="col">How sure</th></tr></thead><tbody id="log-rows"></tbody></table>
   </details>
     <p><button id="reset" type="button" class="link-button">Reset this demo</button></p>
   </section>

@@ -46,7 +46,7 @@ export class LeadOrder {
   // The activity log. Written only here, by the rules below, when something really happened.
   // by: "buyer", the lead's id or a partner's id.
   note(event, by, result) {
-    this.s.log.push({ at: this.now(), event, by, version: this.s.offer?.version ?? null, result: String(result).slice(0, 200) });
+    this.s.log.push({ at: this.now(), event, by, version: this.s.offer?.version ?? null, result: String(result).slice(0, 200), ...(this.s.offer ? { state: { offer: this.s.offer.version, total: this.s.offer.total, missing: this.s.offer.missing, approved: this.s.approved === this.s.offer.version } } : {}) });
     if (this.s.log.length > LOG_KEEPS) this.s.log.splice(0, this.s.log.length - LOG_KEEPS);
   }
   save() { this.storage.setItem(KEY, JSON.stringify(this.s)); }
@@ -363,7 +363,7 @@ export class LeadOrder {
   // checkedAt only tells the visitor when we last read the partner's record. It proves nothing.
   saveHold(status, hold, kind) {
     const { holdRef, offerVersion, garment, pieces, sewingDays, specVersion, pricePerPiece } = hold;
-    return { status, holdRef, offerVersion, pieces, terms: { garment, pieces, sewingDays, specVersion, pricePerPiece }, ...(hold.holdId ? { holdId: hold.holdId, quoteId: hold.quoteId, expiresAt: hold.expiresAt } : {}), at: this.now(), checkedAt: kind === "hold" ? null : this.now() };
+    return { status, holdRef, offerVersion, pieces, terms: { garment, pieces, sewingDays, specVersion, pricePerPiece }, ...(hold.holdId ? { holdId: hold.holdId, quoteId: hold.quoteId } : {}), ...(Number.isInteger(hold.expiresAt) && hold.expiresAt > this.now() ? { expiresAt: hold.expiresAt } : {}), at: this.now(), checkedAt: kind === "hold" ? null : this.now() };
   }
   readRelease(id, request, answer) {
     if (answer.orderRef !== request.orderRef) return no("The answer is for another order.", "wrong_order");
@@ -441,7 +441,7 @@ export class LeadOrder {
   // The same order on paper, for a preview. What happens to the copy never reaches this order.
   copy() { const shelf = new Map([[KEY, JSON.stringify(this.s)]]); return new LeadOrder({ lead: this.lead, partners: this.known, config: this.config, ownQuote: this.ownQuote, now: this.now, id: this.id, storage: { getItem: (key) => shelf.get(key) ?? null, setItem: (key, value) => shelf.set(key, value) } }); }
 
-  // A workshop from outside says itself when its hold ends. After that moment it counts for nothing.
+  // A workshop says itself when its hold ends. After that moment it counts for nothing.
   holdOver(id) { const ends = this.s.holds[id]?.expiresAt; return Boolean(ends) && ends <= this.now(); }
   isVerified(id) {
     const last = this.verified.get(id);

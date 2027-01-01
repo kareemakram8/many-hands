@@ -20,7 +20,7 @@ export function registerActions(actions) {
   const store = new HoldStore();
   // Every answer repeats the caller's nonce and order, and says what this site's store holds.
   const answer = (args, body) => ({ nonce: args.nonce, orderRef: args.orderRef, workshop: DATA.id, ...body });
-  const record = (hold) => hold && { holdRef: hold.holdRef, status: hold.status, offerVersion: hold.offerVersion, garment: hold.garment, pieces: hold.pieces, sewingDays: hold.sewingDays, specVersion: hold.specVersion, pricePerPiece: hold.pricePerPiece };
+  const record = (hold) => hold && { holdRef: hold.holdRef, status: hold.status, offerVersion: hold.offerVersion, garment: hold.garment, pieces: hold.pieces, sewingDays: hold.sewingDays, specVersion: hold.specVersion, pricePerPiece: hold.pricePerPiece, expiresAt: hold.createdAt + 24 * 60 * 60 * 1000 };
   const terms = (hold) => { const { canMake, minimumPieces, pricePerPiece, sewingDays } = hold.change; return { canMake, minimumPieces, pricePerPiece, sewingDays }; };
   const status = (args, caller) => {
     const hold = store.find(caller, args.orderRef);
