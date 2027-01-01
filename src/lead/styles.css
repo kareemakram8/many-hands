@@ -170,3 +170,25 @@ body:not([data-view="order"]) .promise { display: none; }
 
 /* Under each answer: who wrote it. It is no part of the words themselves. */
 #agent-app .ns-msg.bot[data-note]::after { content: attr(data-note); display: block; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--soft); font-size: .84rem; color: var(--soft); }
+
+/* The settings of the AI are longer than the panel. They push the rest down, and never lie on it. */
+.assistant:has(.ns-settings[open]) #agent-app { flex: none; } .assistant:has(.ns-settings[open]) .assistant-panels { min-height: 200px; } .assistant:has(.ns-settings[open]) #agent-app [data-ns-slot="chat"] { height: 200px; }
+.docked.no-key #dock-head { position: sticky; top: -18px; z-index: 2; margin-top: -18px; padding: 18px 0 10px; background: var(--surface); }
+.docked.no-key:not(.talk) .assistant-panels { display: none; }
+#agent-app .ns-msg.bot[data-old] { background: var(--surface); color: var(--soft); border: 1px dashed var(--soft); }
+#agent-app .ns-consent-actions button[data-d="always"] { background: var(--surface); color: var(--ink); border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent); }
+
+/* Who speaks, in words and not only by the shape of the box. */
+.lane-who { margin-bottom: -6px; font-size: .84rem; font-weight: 650; color: var(--soft); } @media (max-width: 1000px) { .of-quote { display: none; } } .talk-ask .talk-plain { font-size: .92rem; }
+.proof [data-later] .grade, .grades [data-grade="later"] b { color: var(--soft); }
+/* A narrow part of the cloth keeps its number. Its name stands under the bar. */
+.share { container-type: inline-size; } .share > * { position: relative; }
+@container (max-width: 74px) { .share span { display: none; } }
+.share:not(:first-child) { min-width: 30px; } .tape-names { margin-top: 6px; font-size: .92rem; color: var(--soft); }
+.journey-count { display: none; }
+@media (max-width: 700px) { .journey-count { display: block; margin-bottom: 8px; font-size: .9rem; font-weight: 650; color: var(--soft); } }
+
+/* The whole demonstration, for somebody who judges it. */
+.whole { display: grid; gap: 14px; margin: 14px 0 26px; padding-bottom: 24px; border-bottom: 1px solid rgb(255 255 255 / .22); } .whole p, .deciders { max-width: 84ch; }
+.whole th, .whole td { padding: 9px 18px 9px 0; border-bottom: 1px solid rgb(255 255 255 / .16); vertical-align: top; } .whole thead th { font-size: .9rem; color: #d9cdb9; }
+@media (max-width: 760px) { .whole thead { display: none; } .whole tr { display: grid; padding: 10px 0; border-bottom: 1px solid rgb(255 255 255 / .16); } .whole th, .whole td { padding: 2px 0; border: 0; } .whole td:nth-child(4)::before { content: "Can never: "; color: #d9cdb9; } }

@@ -6,7 +6,10 @@ export function headline(view) {
   const { job, offer } = view;
   if (view.leadCanMake >= job.pieces) return `We can make all ${job.pieces} uniforms ourselves`;
   if (offer.missing && offer.replaces) return `Now we can make only ${job.pieces - offer.missing} of your ${job.pieces} uniforms in time`;
-  if (offer.missing) return `We can make ${view.leadCanMake} of your ${job.pieces} uniforms in time`;
+  // Once partners have answered, "we" are all of us, as in the bar below the headline.
+  if (offer.missing) { const ready = job.pieces - offer.missing; return ready > view.leadCanMake ? `Together, we can make ${ready} of your ${job.pieces} uniforms in time` : `We can make ${view.leadCanMake} of your ${job.pieces} uniforms in time`; }
+  const moved = offer.replaces && !view.approved ? view.partners.filter((partner) => partner.change || ["left", "changed"].includes(partner.answer)) : [];
+  if (moved.length) return `${moved.length > 1 ? `${moved.length} workshops changed their part` : `${moved[0].name} ${moved[0].answer === "left" ? "left" : "changed its terms"}`}. We can still make all ${job.pieces} in time`;
   return view.allHeld ? `All ${job.pieces} uniforms have a workshop` : `Together, we can make all ${job.pieces} uniforms in time`;
 }
 
@@ -23,7 +26,7 @@ export const holdKind = (partner) => ((partner.outside ? ["held"] : ["held", "un
 export const holdLabel = (partner) => (holdKind(partner) === "check" ? `Check with ${partner.name}` : partner.outside ? `Ask ${partner.name} to hold ${partner.share}` : `Open ${partner.name} to hold ${partner.share}`);
 
 // choices: how many plans the buyer can compare now (recovery.js). hurt: a workshop left, changed or went silent.
-export function nextStep(view, { working = false, waitingFor = [], docked = false, choices = 0, hurt = false } = {}) {
+export function nextStep(view, { working = false, waitingFor = [], docked = false, choices = 0, hurt = false, picked = false } = {}) {
   const { offer } = view, used = view.partners.filter((partner) => partner.share > 0);
   if (waitingFor.length) return { id: "permission", title: `Do you allow us to contact ${waitingFor[0]}?`, actions: docked ? [] : [{ kind: "chat", label: "Show the question", main: true }] };
   if (offer.missing) {
@@ -34,6 +37,9 @@ export function nextStep(view, { working = false, waitingFor = [], docked = fals
   }
   const late = stillAnswering(view);
   if (!view.approved && late.length) return { id: "asking", title: `Your offer is almost ready. ${late.join(" and ")} is still answering`, actions: [] };
+  // A change ended the approval. First the choice, then one clear way on from the plan that the buyer chose.
+  if (!view.approved && offer.replaces && picked) return { id: "approve", title: "You chose a plan. Check it, then approve it", note: "It is not approved yet, and nobody holds the changed pieces.", actions: [{ kind: "review", label: "See the new offer", main: true }, ...(hurt && choices > 1 ? [{ kind: "recovery", label: `Compare ${choices} plans again`, main: false }] : [])] };
+  if (!view.approved && offer.replaces && hurt && choices > 1) return { id: "approve", title: "Your approval ended. Choose how to go on", note: "You said yes to an offer that is no longer possible, so that yes does not count for the new one. Nothing was accepted for you.", actions: [{ kind: "recovery", label: `Compare ${choices} plans`, main: true }, { kind: "offer", label: "See what changed", main: false }] };
   if (!view.approved) return { id: "approve", note: offer.replaces ? "Your earlier approval no longer counts. Approving again does not hold any pieces." : "Approving accepts the offer. It does not hold any pieces.", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [...(hurt && choices > 1 ? [{ kind: "recovery", label: `Compare ${choices} plans`, main: true }] : []), { kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: !(hurt && choices > 1) }] };
   if (!used.length) return { id: "done", title: "Approved. No partner is needed", actions: [] };
   if (!view.allHeld) {

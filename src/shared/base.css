@@ -64,7 +64,7 @@ button:disabled { opacity: .55; cursor: default; }
 .developers { --side: max(var(--edge), calc((100vw - var(--panel, 0px) - var(--page)) / 2)); margin: 0 calc(-1 * var(--side)) calc(-1 * var(--gap-4)); padding: 18px var(--side); background: #2b2a28; color: #f3ecdf; }
 .developers summary { width: 100%; padding: 12px 0; cursor: pointer; } .developers summary h2 { display: inline; font-size: 1.12rem; } .developers[open] { padding-bottom: var(--gap-3); } .developers > p { margin-top: 10px; } .developers code { color: #f2cf8d; font-size: .95em; }
 .network-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px 40px; margin: 24px 0; } .developers h3 { margin-bottom: 6px; } .developers ul { padding-left: 18px; } .developers li { margin-bottom: 4px; }
-.developers .files { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.developers :is(.files, .papers) { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 
 footer { padding: 28px max(var(--edge), calc((100vw - var(--page)) / 2)); display: grid; gap: 10px; font-size: .95rem; }
 .others { display: flex; flex-wrap: wrap; gap: 0 22px; padding: 0; list-style: none; } .others a { display: inline-block; padding: 8px 0; font-weight: 650; }

@@ -8,18 +8,19 @@
   <nav aria-label="On this page"><a href="#guide">How it works</a><a href="#network">For developers</a><button id="open-chat" type="button" class="chat-button">Ask our agent</button></nav></header>
 <p class="demo-line"><b>This is a demo.</b> Every workshop here is invented, and no real order is made.</p>
 <main>
-  <nav class="progress" aria-label="Steps of this order"><ol id="journey" class="journey"></ol></nav>
+  <nav class="progress" aria-label="Steps of this order"><p id="journey-count" class="journey-count"></p><ol id="journey" class="journey"></ol></nav>
   <section class="hero" aria-labelledby="title">
     <div class="hero-words"><h1 id="title" tabindex="-1">{{startTitle}}</h1>
       <p class="promise">Some orders are too big for one small workshop. With <b>Many Hands</b>, we share them with workshops we already trust, and you still get one offer.</p></div>
     <div class="measure">
       <p id="before-label" class="before-label" hidden></p><div id="before" class="tape before" aria-hidden="true" hidden></div>
       <div id="tape" class="tape" role="img"></div>
+      <p id="tape-names" class="tape-names" aria-hidden="true" hidden></p>
       <div id="ruler" class="ruler" aria-hidden="true"></div>
       <p class="under"><span id="sub"></span> <button id="change-order" type="button" class="link-button">Change the order</button></p>
     </div>
     <div id="next" class="next">
-      <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
+      <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="no-key" class="next-note" hidden>Without AI, each workshop still answers on its own site: {{partnerLinks}}.</p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
       <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
     </div>
     <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden><h2 id="recovery-title" tabindex="-1"></h2><p id="recovery-what"></p>
@@ -40,7 +41,7 @@
   <div class="view" data-view="partners" hidden>
     <section id="talk" class="talk" aria-labelledby="talk-title">
       <div class="talk-top"><h2 id="talk-title">Our agent asks theirs</h2><p id="talk-status" role="status">Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it.</p></div>
-      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p></div>
+      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p><p class="talk-plain">In plain words: how many can you make in time, what is your smallest order, and what does one cost?</p></div>
       <ol id="lanes" class="lanes">{{startLanes}}</ol>
       <p id="talk-sum" class="talk-sum" hidden></p>
       <details id="trail" class="trail" hidden><summary>Every step, with its time</summary><p>Only what really happened, as this page recorded it.</p><div id="trail-steps" class="trail-steps"></div></details>
@@ -70,7 +71,8 @@
   <section class="more" aria-label="More">
     <details id="outside" class="outside"><summary>Ask a workshop from outside</summary>
       <p>Our three partners are not the only workshops. Any workshop can run its own agent, with its own rules and prices, and answer us through an open contract. You choose the address, and you allow each question.</p>
-      <form id="outside-form" class="outside-form"><label class="field">Web address of the workshop <input id="outside-address" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="workshop.example"></label><button id="outside-look" class="quiet">Read its card</button></form>
+      <form id="outside-form" class="outside-form"><label class="field">Web address of the workshop <input id="outside-address" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" placeholder="workshop.example"></label><button id="outside-look" class="quiet">Look it up</button></form>
+      <p class="quietly" id="outside-hint" hidden>This is the address of our example workshop. It is a separate program, and it must be running.</p>
       <p id="outside-problem" class="notice" data-tone="bad" role="alert"></p>
       <div id="outside-list" class="outside-list"></div>
       <p id="outside-news" class="sr" role="status"></p>
@@ -78,7 +80,7 @@
     </details>
     <details id="proof" class="proof"><summary>Who said what, and how sure we are</summary>
       <p>Each line names who said it, where it came from, and what our code did with it. AI agents pass questions and explain. They never set a price, a number or a hold.</p>
-      <ul class="grades"><li data-grade="checked"><b>Our code checked it</b> against your order.</li><li data-grade="word"><b>Its own word.</b> Nobody here can check if it is true.</li><li data-grade="open"><b>Not settled.</b> It did not happen, or it no longer counts.</li></ul>
+      <ul class="grades"><li data-grade="checked"><b>Our code checked it</b> against your order.</li><li data-grade="word"><b>Its own word.</b> Nobody here can check if it is true.</li><li data-grade="later"><b>Not yet.</b> It is a later step.</li><li data-grade="open"><b>Not settled.</b> It did not happen, or it no longer counts.</li></ul>
       <div id="proof-shops" class="proof-shops"></div>
       <div class="proof-columns"><section aria-labelledby="proof-sum-title"><h3 id="proof-sum-title">How the total is made</h3><table id="proof-sum"><tbody></tbody></table></section>
         <section aria-labelledby="proof-why-title"><h3 id="proof-why-title">Why these workshops</h3><ul id="proof-why"></ul></section>
@@ -103,7 +105,7 @@
   <details class="log" id="log"><summary>Activity log <span id="log-count"></span></summary>
     <p>What this page recorded for this order, newest first. It is saved in this browser only.</p>
     <p><button id="log-save" type="button" class="quiet">Save this history as a file</button></p>
-    <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer</th><th scope="col">Result</th><th scope="col">How sure</th></tr></thead><tbody id="log-rows"></tbody></table>
+    <table><thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Who</th><th scope="col">Offer version</th><th scope="col">Result</th><th scope="col">How sure</th></tr></thead><tbody id="log-rows"></tbody></table>
   </details>
     <p><button id="reset" type="button" class="link-button">Reset this demo</button></p>
   </section>

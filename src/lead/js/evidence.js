@@ -7,11 +7,13 @@ import { changeWords } from "./journey.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 export const GRADE = { checked: "Our code checked it", word: "Its own word", open: "Not settled" };
+// Something that is only a later step is not a fault. It has the same grade, and its own word.
+export const gradeWord = (line) => (line.later ? "Not yet" : GRADE[line.grade]);
 
 // One workshop: each thing that it said, who said it, where it came from, and what we did with it.
 // entry: the record of a workshop from outside, or null. lane: what the agents' board knows about a partner.
 export function about(partner, view, { entry = null, lane = null, clock = String } = {}) {
-  const host = new URL(partner.page).host, rows = [], add = (what, says, from, grade, how) => rows.push({ what, says, from, grade, how }), { job } = view, hold = partner.hold;
+  const host = new URL(partner.page).host, rows = [], add = (what, says, from, grade, how, later = false) => rows.push({ what, says, from, grade, how, ...(later ? { later } : {}) }), { job } = view, hold = partner.hold;
   if (entry) {
     add("Who it is", `It calls itself ${partner.name}.`, `Its card, at ${host}`, "word", "You gave this address. We know the address, and not who runs it.");
     const signed = entry.newKey ? ["open", "Its key is not the one that this browser saw before. Ask the workshop before you count on it."] : !entry.key ? ["word", "It does not sign its answers. Only the address shows where they came from."] : entry.answer?.signed === "yes" ? ["checked", "The signature fits the key on its card, so nobody changed the answer on the way. It does not show who owns the key."] : entry.answer?.signed === "unchecked" ? ["open", "It signs its answers, but this browser cannot check that kind of signature."] : ["open", "It promises a signature, and we have no signed answer yet."];
@@ -22,10 +24,10 @@ export function about(partner, view, { entry = null, lane = null, clock = String
     add(partner.change ? "Its new terms" : "Its quote", partner.change ? `${changeWords(partner.change.was, partner.change.now)}.` : `Up to ${terms.canMake} pieces at ${money(terms.pricePerPiece)} each, from ${terms.minimumPieces}.`, partner.change ? `Its owner, in its own window, at ${clock(at)}` : `${entry ? "Its own program" : "The rules on its own site"}, at ${clock(at)}`, "checked",
       `It answers our question: ${job.pieces} uniforms, ${job.sewingDays} sewing days, ${job.specVersion}. The numbers are whole and fit together. That it can really sew them is its own word.${entry && partner.expiresAt ? ` This quote ${partner.fresh ? "ends" : "ended"} at ${clock(partner.expiresAt)}.` : ""}`);
     if (lane?.problem && !["no words", "no quote"].includes(lane.problem)) add("Its agent's words", "They did not agree with its own quote.", `Its agent, at ${host}`, "open", "We do not show them, and we use only the quote.");
-  } else add("Its quote", { refused: `It refused. ${partner.reason ?? ""}`.trim(), declined: "You chose not to ask.", no_answer: "No answer that we can use.", left: "It left the order.", left_out: "You plan without it.", asking: "Still answering.", not_asked: "Not asked yet." }[partner.answer], host, "open", "Nothing of it is in the offer.");
+  } else add("Its quote", { refused: `It refused. ${partner.reason ?? ""}`.trim(), declined: "You chose not to ask.", no_answer: "No answer that we can use.", left: "It left the order.", left_out: "You plan without it.", asking: "Still answering.", not_asked: "Not asked yet." }[partner.answer], host, "open", "Nothing of it is in the offer.", ["asking", "not_asked"].includes(partner.answer));
   if (partner.share || hold) {
     const ends = hold?.expiresAt ? ` It ends at ${clock(hold.expiresAt)}.` : "";
-    if (!hold) add("Its hold", "Nothing is held.", host, "open", view.approved ? "You approved, and it did not hold yet." : "A hold can only start after your approval.");
+    if (!hold) add("Its hold", "Nothing is held.", host, "open", view.approved ? "You approved, and it did not hold yet." : "A hold can only start after your approval.", true);
     else if (hold.verified) add("Its hold", `${hold.pieces} pieces.${ends}`, `Its own record, at ${clock(hold.checkedAt)}`, "checked", "We asked twice: first to hold, and then to show its record. The record has the pieces and the price of this offer. It counts here for ten minutes, and then we must look again. That real cloth is set aside is its own word, and here it is only a demo.");
     else add("Its hold", { held: `Our last record says ${hold.pieces}.${ends}`, unknown: "We got no answer, so we do not know.", different: `It holds ${hold.pieces}, on other terms than this offer.`, not_held: "It did not hold.", not_found: "It holds nothing for this order.", ended: "It ended by itself.", withdrawn: "It ended when the workshop left.", changed: "It ended when the terms changed." }[hold.status], host, "open", "We do not count it for this offer.");
   }

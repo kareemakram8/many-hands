@@ -79,12 +79,26 @@ function siteScript({ greeting, dialogs, details }) {
 // What each site publishes, in plain words. Built from the same lists as its agent files.
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
-const networkSection = ({ role, address, name, agents, actions, limits }) => `<details class="developers" id="network"><summary><h2 id="network-title">For developers and connected agents</h2></summary>
+// The documents are in the public repository. HEAD is its main branch, so these addresses stay right.
+const REPO = "https://github.com/kareemakram8/many-hands", paper = (file, words) => `<a href="${REPO}/blob/HEAD/${file}">${words}</a>`;
+const networkSection = ({ role, address, name, agents, actions, limits, whole = "" }) => `<details class="developers" id="network"><summary><h2 id="network-title">For developers and connected agents</h2></summary>${whole}
     <p><b>This site on the agentic web.</b> ${escape(role)} It has its own address: <code>${escape(address)}</code></p>
     <div class="network-columns"><div><h3>${agents.length === 1 ? "Its agent" : "Its agents"}</h3>${list(agents.map((agent) => `<code>${agent.name}</code>: ${escape(agent.does)}`))}</div>
       <div><h3>What it can do</h3>${list(actions.map((action) => `<code>${action.name}</code>: ${escape(action.does)}`))}</div>
       <div><h3>What it cannot do</h3>${list(limits.map(escape))}</div></div>
-    <p class="files">Public files: <a href="agent-manifest.json">manifest</a> <a href="${name}.network.json">network</a> <a href="${name}.hocon">agent instructions</a> <a href="agent-mcp.json">MCP</a></p></details>`;
+    <p class="files">Public files: <a href="agent-manifest.json">manifest</a> <a href="${name}.network.json">network</a> <a href="${name}.hocon">agent instructions</a> <a href="agent-mcp.json">MCP</a></p>
+    <p class="papers">All four sites together: <a href="${REPO}">source code</a> ${paper("docs/architecture.md", "how it is built")} ${paper("README.md", "run it yourself")}</p></details>`;
+// For somebody who judges the whole: who takes part, who decides what, and where to read on.
+const wholeDemo = () => `
+    <div class="whole"><h3>Five agents on four websites, and who decides what</h3>
+    <table><thead><tr><th scope="col">Agent</th><th scope="col">Lives at</th><th scope="col">Does</th><th scope="col">Can never</th></tr></thead><tbody>
+      <tr><th scope="row">Order Desk</th><td>${escape(lead.name)}</td><td>Talks with the buyer, explains the offer, works out a what-if</td><td>Approve without the buyer's own yes, set a price, or hold pieces</td></tr>
+      <tr><th scope="row">Partner Contact</th><td>${escape(lead.name)}</td><td>Asks the partners, after the buyer allows each contact</td><td>Change the order, or contact a stranger</td></tr>
+${partners.map((shop) => `      <tr><th scope="row">${escape(shop.name)}'s agent</th><td>Its own website</td><td>Answers from its own workshop's rules</td><td>Speak for another workshop, or call other sites</td></tr>`).join("\n")}
+    </tbody></table>
+    <ul class="deciders"><li><b>Code</b> works out every price, split and plan, and checks each answer.</li><li><b>The buyer</b> allows each contact, chooses a plan and approves.</li><li><b>Each workshop</b> holds only its own pieces, in its own window and its own record.</li><li><b>AI</b> understands questions, passes them on and explains. It decides nothing.</li></ul>
+    <p><b>Workshops from outside</b> need no code from us. They answer an open contract on A2A 1.0, and can sign their answers: ${paper("contract/workshop-quote/v1/README.md", "the contract")}, ${paper("docs/outside-workshops.md", "how we check them")}, ${paper("CONTRIBUTING.md", "a guide and a compatibility test")}.</p>
+    <p>To see the whole story, follow <a href="#guide">How this demo works</a>.</p></div>`;
 
 // The kit's section, with our own words around it. Its ids and its message about data stay.
 const assistant = (heading, sentence, can) => {
@@ -217,7 +231,7 @@ writeFileSync(join(out, "index.html"), fill(read(join(out, "index.html")), {
   startLanes: partners.map((shop) => `<li class="lane" data-lane="${shop.id}" data-state="idle"><h3>${escape(shop.name)}</h3><p class="lane-state">Not asked yet</p></li>`).join(""),
   startShops: [[lead.name, `Can make ${ownPieces} at EGP ${lead.price} each`], ...partners.map((shop) => [shop.name, "Not asked yet"])].map(([name, words]) => `<li class="shop"><div class="who"><strong class="name">${escape(name)}</strong><span>${words}</span></div></li>`).join(""),
   aiGuide: hostedGuide ?? ownKeyGuide, brandMark: mark(lead.id, lead.theme), partnerLinks: linksTo(partners).join(", "), others: linksTo(partners).map((link) => `<li>${link}</li>`).join(""),
-  network: networkSection({ role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
+  network: networkSection({ whole: wholeDemo(), role: `${lead.name} is the lead workshop. The order starts and ends here.`, address: origin(lead), name: lead.id,
     agents: [{ name: "order_desk", does: "speaks with you and explains the offer." }, { name: "partner_contact", does: "asks the partners for quotes. It cannot change anything here." }],
     actions: [{ name: "get_order", does: "read the order. Both agents." }, { name: "try_order", does: "work out a what-if. It changes nothing. order_desk only." }, { name: "find_options", does: "find the best plan for a goal: the earliest date, a budget, a lower cost. It changes nothing. order_desk only." }, { name: "set_order", does: "ask you to change the order, in a dialog. order_desk only." }, { name: "approve_offer", does: "ask you to approve, in a dialog. order_desk only." }],
     limits: ["No agent can enter a quote, price, hold or withdrawal.", "The chat can be wrong. If it disagrees with the page, the page is right.", `Only these partners can be asked: ${partners.map((shop) => shop.name).join(", ")}.`] }),

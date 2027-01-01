@@ -16,10 +16,11 @@ import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
 import { understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
-import { about, excluded, GRADE, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
+import { about, excluded, gradeWord, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const dateIn = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 let outsideOf = () => null; // an outside workshop of this order, also when it is not in the offer
 const shopOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id) ?? outsideOf(id)), nameOf = (id) => shopOf(id)?.short ?? shopOf(id)?.name ?? "An outside workshop";
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
@@ -79,11 +80,12 @@ class LeadPage {
   // The kit asks for each permission inside the chat. While partners are asked from the button,
   // the chat comes to the side of the screen, so no question waits where nobody sees it.
   setUpAssistant() {
+    const reach = () => { const talk = $("#ns-msgs"); if (!talk || talk.tabIndex === 0) return; talk.tabIndex = 0; talk.setAttribute("role", "log"); talk.setAttribute("aria-label", "Messages"); }; reach(); new MutationObserver(reach).observe($("#agent-app"), { childList: true, subtree: true });
     this.lookAgain = watchAssistant(() => goodQuestions(this.getState()), () => {
       this.needsKey = needsKey();
       this.working = isWorking();
       const said = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1);
-      if (this.answerNote && !this.working && said?.textContent.trim()) { said.dataset.note = this.answerNote; this.answerNote = ""; const talk = $("#ns-msgs"); if (talk.scrollHeight - talk.scrollTop - talk.clientHeight < 90) talk.scrollTop = talk.scrollHeight; }
+      if (this.answerNote && !this.working && said?.textContent.trim()) { said.dataset.note = this.answerNote; said.dataset.about = this.moment(); this.answerNote = ""; const talk = $("#ns-msgs"); if (talk.scrollHeight - talk.scrollTop - talk.clientHeight < 90) talk.scrollTop = talk.scrollHeight; }
       // A partner whose hidden page did not answer can still be asked in its own window. The kit asks.
       this.windowFor = [...document.querySelectorAll("#ns-msgs .ns-action-window")].find((card) => card.querySelector("button"))?.textContent ?? "";
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
@@ -194,8 +196,8 @@ class LeadPage {
       $("#dock-title").textContent = "Ask Three Needles"; $("#dock-text").textContent = ""; $("#dock-close").textContent = "Close"; $("#dock-again").hidden = true;
       return;
     }
-    $("#dock-title").textContent = this.needsKey ? "Add an AI key to ask partners" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
-    $("#dock-text").textContent = this.needsKey ? "Our agents need an AI provider. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
+    $("#dock-title").textContent = this.needsKey ? "Our agents need an AI key" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
+    $("#dock-text").textContent = this.needsKey ? "Quickest: press Connect with OpenRouter below and sign in. Or paste your own key. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
     $("#dock-close").textContent = missing ? "Close" : "See the offer";
     const done = !missing && !this.working;
     $("#dock-again").hidden = !missing || this.working || this.needsKey || !canAsk(view);
@@ -254,9 +256,10 @@ class LeadPage {
   askInChat() {
     this.talking = false; $("#assistant").classList.remove("talk");
     if (this.needsKey) {
-      this.message = "Asking partners needs an AI key. Add one under AI model settings in the chat, then press the button again. Nobody was contacted.";
-      this.render();
-      return this.dock(true);
+      // A step that is missing, and not something that went wrong.
+      this.message = "Nobody was contacted yet. Connect an AI model in the chat, and then press the button again."; this.messageTone = "warn";
+      this.render(); this.dock(true); document.querySelector("#agent-app .ns-start-actions")?.scrollIntoView({ block: "nearest" });
+      return;
     }
     this.message = "";
     if (sayInChat(askLine(this.order.askTerms()))) return this.dock(true);
@@ -271,8 +274,8 @@ class LeadPage {
   }
   usePlan(plan, version) {
     const result = this.order.choosePlan(plan.steps, version);
-    this.message = result.ok ? "" : result.reason; this.render();
-    if (result.ok) { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "center" }); }
+    this.message = result.ok ? "" : result.reason; this.picked = result.ok ? this.order.s.offer.version : null; this.render();
+    if (result.ok) this.showOffer(); // before and after, and the button that approves
   }
   renderRecovery(view, { troubles, plans, best, ways }) {
     const box = $("#recovery"); box.hidden = !troubles.length;
@@ -280,14 +283,14 @@ class LeadPage {
     const made = JSON.stringify([troubles, plans, ways, view.approved]); if (this.shownRescue === made) return; this.shownRescue = made;
     const good = plans.filter((plan) => plan.possible), first = troubles.filter((item) => item.open).at(-1) ?? troubles.at(-1);
     const silent = good.every((plan) => plan.now) && ["no_hold", "quote_ended"].includes(first.kind);
-    $("#recovery-title").textContent = silent ? (first.kind === "no_hold" ? `We have no hold from ${first.name}` : `The quote of ${first.name} has ended`) : good.length > 1 ? `${first.name}: compare your plans` : good.length ? `${first.name}: one plan is possible` : "No plan keeps your number and your date";
+    $("#recovery-title").textContent = silent ? (first.kind === "no_hold" ? `We have no hold from ${first.name}` : `The quote of ${first.name} has ended`) : good.length > 1 ? `Compare ${good.length} plans` : good.length ? "One plan is possible" : "No plan keeps your number and your date";
     $("#recovery-what").textContent = `${troubles.map((item) => item.words).join(" ")}${good.length && plans.every((plan) => plan.possible) ? ` Each plan here keeps your ${view.job.pieces} uniforms and your ${view.job.days} days.` : ""}`;
     $("#recovery-plans").replaceChildren(...plans.map((plan) => {
       const item = make("li", "plan"), head = make("div", "plan-head"), tape = make("div", "tape before"), facts = make("dl", "plan-facts"), { difference } = plan;
       item.dataset.now = plan.now ? "yes" : "no";
-      head.append(make("h3", "", plan.name), ...(plan.now ? [make("span", "plan-mark", "On the page now")] : []), ...(plan.why ?? []).map((words) => make("span", "plan-mark good", words)));
+      head.append(make("h3", "", plan.name), ...(plan.now ? [make("span", "plan-mark", "In the offer now")] : []), ...(plan.why ?? []).map((words) => make("span", "plan-mark good", words)));
       tape.setAttribute("aria-hidden", "true"); this.fillTape(tape, plan.shares, view.job.pieces, plan.missing);
-      for (const [name, value, more] of [["Total", plan.possible ? money(plan.total) : "Not complete", plan.possible ? (difference ? `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than you approved` : "the same as you approved") : `${plan.missing} pieces have no workshop`], ["New holds", plan.newHolds ? `${plan.newHolds} of ${plan.holds}` : "None. Only a new look", ""], ["Room left", `${plan.spare} pieces`, ""]]) { if (!plan.possible && name !== "Total") continue; const line = make("div"), cell = make("dd", "", value); if (more) cell.append(make("small", "", more)); line.append(make("dt", "", name), cell); facts.append(line); }
+      for (const [name, value, more] of [["Total", plan.possible ? money(plan.total) : "Not complete", plan.possible ? (difference ? `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than you approved` : "the same as you approved") : `${plan.missing} pieces have no workshop`], ["New holds", plan.newHolds ? `${plan.newHolds} of ${plan.holds} workshops` : "None. Only a new look", plan.keeps.length ? `${plan.keeps.map(nameOf).join(" and ")} can keep its hold`.replace(/( and .*) can keep its hold/, "$1 can keep their holds") : "", ""], ["Spare pieces", String(plan.spare), "if another workshop leaves"]]) { if (!plan.possible && name !== "Total") continue; const line = make("div"), cell = make("dd", "", value); if (more) cell.append(make("small", "", more)); line.append(make("dt", "", name), cell); facts.append(line); }
       item.append(head, tape, make("p", "plan-who", plan.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")), facts);
       if (!plan.now) { const button = make("button", plan === best ? "main-button" : "quiet", "Use this plan"); button.type = "button"; button.append(make("span", "sr", `: ${plan.name}`)); button.addEventListener("click", () => this.usePlan(plan, view.offer.version)); item.append(button); }
       return item;
@@ -306,17 +309,23 @@ class LeadPage {
   }
   async partnerWindow(id, kind, orderRef = null) {
     if (this.order.partner(id)?.outside) return this.outside.hold(id, kind);
-    const job = askPartner(this.order, id, kind, orderRef);
+    const job = askPartner(this.order, id, kind, orderRef), { version } = this.order.s.offer;
     this.message = "";
     this.render();
     const result = await job;
     this.message = result.ok || result.code === "cancelled" ? "" : result.reason;
     this.render();
+    // The workshop changed the offer. Go to the top, where the page says what happened, and not to the middle of the sums.
+    if (this.order.s.offer.version !== version) { $("#title").focus({ preventScroll: true }); $("#title").scrollIntoView({ block: "start" }); }
     return result;
   }
 
+  // What an answer in the chat was about. Later the order moves on, and the old words stay in the chat.
+  moment() { const { offer, orderRef, approved, allHeld, partners } = this.getState(); return JSON.stringify([orderRef, offer.version, Boolean(approved), allHeld, partners.map((partner) => partner.answer)]); }
+  markOld() { const now = this.moment(); for (const said of document.querySelectorAll("#ns-msgs .ns-msg[data-about]")) if (said.dataset.about !== now && !said.dataset.old) { said.dataset.old = "yes"; said.dataset.note = `Before the order moved on. The page shows what is true now. ${said.dataset.note}`; } }
   render() {
     const view = this.getState();
+    this.markOld();
     const { job, offer } = view;
     const alone = view.leadCanMake >= job.pieces, waitingFor = this.waitingFor ?? [];
     const changed = changes(view);
@@ -324,18 +333,19 @@ class LeadPage {
     // Numbers that the buyer is about to use stay in the form until the order starts.
     if (!this.typed && document.activeElement !== $("#pieces")) $("#pieces").value = job.pieces;
     if (!this.typed && document.activeElement !== $("#days")) $("#days").value = job.days;
-    $("#message").textContent = this.message;
+    $("#message").textContent = this.message; $("#message").dataset.tone = this.message && this.messageTone ? this.messageTone : "bad"; if (!this.message) this.messageTone = "";
+    $("#no-key").hidden = !this.needsKey || !canAsk(view) || Boolean(this.working); $("#assistant").classList.toggle("no-key", Boolean(this.needsKey));
     if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
-    $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs.${alone ? " No partner is needed." : ""}`;
+    $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs. Started today, that is ${dateIn(job.days)}.${alone ? " No partner is needed." : ""}`;
     this.renderTape(view, changed);
     $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
-    $("#ask-note").textContent = this.needsKey ? "This starts our AI agents, so it needs an AI key. The rest of this page works without one." : "You allow each contact. We send only the order, and nothing is approved or held.";
+    $("#ask-note").textContent = this.needsKey ? "Our AI agents do the asking, so this step needs an AI key once. The quickest way is to sign in with OpenRouter: you copy nothing, and it has a free model with a daily limit." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
     this.renderState(view);
-    const rescue = this.recovery(), now = { working: this.working, waitingFor, docked: this.docked && !this.talking, hurt: rescue.troubles.length > 0, choices: rescue.plans.filter((plan) => plan.possible).length }, auto = openView(view, now);
+    const rescue = this.recovery(), now = { working: this.working, waitingFor, docked: this.docked && !this.talking, hurt: rescue.troubles.length > 0, choices: rescue.plans.filter((plan) => plan.possible).length, picked: this.picked === offer.version }, auto = openView(view, now);
     // The order moved on: open the part that it needs, also when the visitor was looking elsewhere.
     if (auto !== this.autoView) { this.autoView = auto; this.chosen = null; }
     const open = this.chosen?.name ?? auto;
@@ -405,9 +415,9 @@ class LeadPage {
       title.append(Object.assign(make("a", "", partner.name), { href: partner.page, target: "_blank", rel: "noopener" }));
       top.append(title, make("p", "lane-state", lane.label));
       item.append(top);
-      if (lane.words) { const quote = make("blockquote", "", lane.words); quote.setAttribute("aria-label", `In its agent's own words`); item.append(quote); }
+      if (lane.words) item.append(make("p", "lane-who", "Its agent said"), make("blockquote", "", lane.words));
       if (lane.reason) item.append(make("p", "lane-reason", lane.reason));
-      if (lane.facts) { const facts = make("dl", "lane-facts"); for (const [name, value] of Object.entries(lane.facts)) { const line = make("div"); line.append(make("dt", "", name), make("dd", "", value)); facts.append(line); } item.append(facts); }
+      if (lane.facts) { const facts = make("dl", "lane-facts"); for (const [name, value] of Object.entries(lane.facts)) { const line = make("div"); line.append(make("dt", "", name), make("dd", "", value)); facts.append(line); } item.append(make("p", "lane-who of-quote", "Its quote, from its own rules"), facts); }
       if (lane.checked) item.append(make("p", "lane-checked", `${lane.checked}${lane.took ? ` It took ${lane.took}.` : ""}`));
       if (lane.adds) item.append(make("p", "lane-adds", lane.adds));
       return item;
@@ -447,6 +457,7 @@ class LeadPage {
         if (kind === "list") { $("#work-title").focus({ preventScroll: true }); return $("#work-title").scrollIntoView({ block: "start" }); }
         if (kind === "recovery") { $("#recovery-title").focus({ preventScroll: true }); return $("#recovery").scrollIntoView({ block: "start" }); }
         if (kind === "outside") return this.openOutside();
+        if (kind === "review") return this.showOffer();
         if (kind !== "offer") return this.partnerWindow(id, kind);
         this.showOffer();
       });
@@ -466,6 +477,7 @@ class LeadPage {
   renderTape(view, changed) {
     const { job, offer } = view;
     this.fillTape($("#tape"), offer.shares, job.pieces, offer.missing, view.partners.filter((partner) => partner.answer === "not_asked").map((partner) => PARTNERS.find((item) => item.id === partner.id)));
+    const narrow = offer.shares.some((share) => share.pieces / job.pieces < .16); $("#tape-names").hidden = !narrow; if (narrow) $("#tape-names").textContent = offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ");
     $("#tape").dataset.held = view.allHeld ? "yes" : "no";
     $("#tape").setAttribute("aria-label", `${offer.shares.map((share) => `${nameOf(share.workshop)} ${share.pieces}`).join(", ")}${offer.missing ? `. ${offer.missing} pieces have no workshop` : ""}. ${job.pieces} pieces in total`);
     $("#ruler").replaceChildren(...[0, .2, .4, .6, .8, 1].map((part) => make("span", "", String(Math.round(job.pieces * part)))));
@@ -491,6 +503,7 @@ class LeadPage {
       item.append(button);
       return item;
     }));
+    const at = Math.max(0, steps.findIndex((step) => step.state === "now")); $("#journey-count").textContent = steps.some((step) => step.state === "now") ? `Step ${at + 1} of ${steps.length}` : `All ${steps.length} steps are done`;
     if (focused) $(`#journey button[data-step="${focused}"]`)?.focus();
   }
   // Each bar uses the same scale as the order, so workshops can be compared.
@@ -547,7 +560,7 @@ class LeadPage {
     each.append(eachName, eachMoney);
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
-    $("#unallocated").replaceChildren(make("b", "", `Unallocated quoted capacity: ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these if a workshop leaves. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
+    $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: ${offer.unallocated} spare pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. Nobody holds them for you. A workshop that leaves after sewing starts may delay or stop this order.`);
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);
@@ -591,7 +604,7 @@ class LeadPage {
     if (!$("#proof")?.open) return;
     const lanes = this.talk.lanes(), time = (at) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), rows = view.partners.map((partner) => ({ partner, rows: about(partner, view, { entry: partner.outside ? this.order.outside(partner.id) : null, lane: lanes[partner.id], clock: time }) })), total = sums(view, { lead: LEAD, feeRate: CONFIG.feeRate }), why = reasons(view, { lead: LEAD }), out = excluded(this.order.s.log, (by) => shopOf(by)?.name ?? "A workshop"), open = unknowns(view);
     const made = JSON.stringify([rows, total, why, out, open]); if (made === this.shownProof) return; this.shownProof = made;
-    $("#proof-shops").replaceChildren(...rows.map(({ partner, rows: lines }) => { const box = make("section", "proof-shop"), all = make("ul"); box.dataset.shop = partner.id; all.append(...lines.map((line) => { const item = make("li"), what = make("p"); item.dataset.grade = line.grade; what.append(make("b", "", `${line.what}: `), line.says); item.append(make("span", "grade", GRADE[line.grade]), what, make("p", "quietly", `From: ${line.from}. ${line.how}`)); return item; })); box.append(make("h3", "", partner.name), all); return box; }));
+    $("#proof-shops").replaceChildren(...rows.map(({ partner, rows: lines }) => { const box = make("section", "proof-shop"), all = make("ul"); box.dataset.shop = partner.id; all.append(...lines.map((line) => { const item = make("li"), what = make("p"); item.dataset.grade = line.grade; if (line.later) item.dataset.later = "yes"; what.append(make("b", "", `${line.what}: `), line.says); item.append(make("span", "grade", gradeWord(line)), what, make("p", "quietly", `From: ${line.from}. ${line.how}`)); return item; })); box.append(make("h3", "", partner.name), all); return box; }));
     $("#proof-sum tbody").replaceChildren(...[...total.lines, { name: "Total", how: total.same ? "the same as in the offer" : "NOT the same as in the offer", amount: total.total }].map((line) => { const row = make("tr", line.name === "Total" ? "total" : ""), name = make("th", "", line.name); name.scope = "row"; name.append(make("small", "", line.how)); row.append(name, make("td", "", money(line.amount))); return row; }));
     const fill = (id, items) => $(id).replaceChildren(...items.map((words) => make("li", "", words)));
     fill("#proof-why", why); fill("#proof-open", open); $("#proof-out").hidden = !out.length; fill("#proof-out-list", out.map((item) => `${item.who}, ${time(item.at)}: ${item.why}`));
@@ -607,7 +620,7 @@ class LeadPage {
       const by = make("td", "", who(item.by));
       by.append(make("small", "", site(item.by)));
       line.append(make("td", "", new Date(item.at).toLocaleTimeString("en-GB")), make("td", "", eventName(item.event)), by, make("td", "", item.version ? String(item.version) : "None"), result, make("td", "", proofOf(item.event)));
-      [...line.children].forEach((cell, index) => { cell.dataset.label = ["Time", "Event", "Who", "Offer", "Result", "How sure"][index]; });
+      [...line.children].forEach((cell, index) => { cell.dataset.label = ["Time", "Event", "Who", "Offer version", "Result", "How sure"][index]; });
       return line;
     }));
   }

@@ -44,7 +44,7 @@ export const wantsStranger = (question) => !/\b(leav\w*|left|withdr\w*|quits?|ta
 export class OutsidePage {
   constructor(page) {
     this.page = page; this.busy = ""; this.problem = "";
-    $("#outside-address").value = OUTSIDE[0] ?? "";
+    $("#outside-address").value = OUTSIDE[0] ?? ""; $("#outside-hint").hidden = !OUTSIDE[0];
     $("#outside-form").addEventListener("submit", (event) => { event.preventDefault(); this.look($("#outside-address").value); });
     const dialog = $("#outside-dialog"); $("#outside-no").addEventListener("click", () => dialog.close("no")); $("#outside-yes").addEventListener("click", () => dialog.close("yes"));
     // A question that was open when the page closed has no answer.
@@ -240,7 +240,7 @@ export class OutsidePage {
   // ---- show it ----
   render(view) {
     const entries = Object.values(this.order.s.outside ?? {}), { job, offer } = view;
-    $("#outside-problem").textContent = this.problem; $("#outside-look").disabled = Boolean(this.busy); $("#outside-look").textContent = this.busy === "look" ? "Looking…" : "Read its card";
+    $("#outside-problem").textContent = this.problem; $("#outside-look").disabled = Boolean(this.busy); $("#outside-look").textContent = this.busy === "look" ? "Looking…" : "Look it up";
     const fresh = entries.map((entry) => this.order.outsideFresh(entry.id)), trial = this.page.trial?.order && !this.page.trial.without?.length && this.page.trial.version === offer.version && this.page.trial.orderRef === view.orderRef ? this.page.trial.order : null, holds = entries.map((entry) => { const partner = view.partners.find((item) => item.id === entry.id); return [partner?.hold, partner?.waiting]; }), made = JSON.stringify([entries, fresh, offer.version, view.approved, this.busy, trial, holds]);
     if (this.order.s.outsideFree?.length) this.giveBack();
     if (made === this.shown) return;
