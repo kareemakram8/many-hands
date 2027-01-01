@@ -137,7 +137,10 @@ These scores are the judgement of the same AI agent that built the corrections. 
 | The contest kit's own check, four sites | PASS, four times |
 | Real AI | **Not run** for this version |
 
-All on January 1, with a scripted AI. GitHub runs the same suites for each push, and the recovery steps also in Firefox and WebKit.
+| Hosting rehearsal | 17 of 17 parts |
+| GitHub, all 18 jobs, with Firefox, WebKit and the real Safari | Passed ([run of `6756689`](https://github.com/kareemakram8/many-hands/actions/runs/53141650184)) |
+
+All on January 1, with a scripted AI. Two things stopped on the way. Safari did not start on GitHub's Mac the first time, so that job ran again. The slow story stopped once, at a second look at a hold, while other tests kept the computer busy. The same step passed in the runs before and after, and the cause was not proven.
 
 Two kinds of old expectations were affected. One label in `recovery-page` changed with the wording: "On the page now" is "In the offer now". Where other old tests failed, the new code or the new words were corrected, and not the test. No price, split, permission or hold rule changed, and the kit's `runtime/` files were not touched.
 
