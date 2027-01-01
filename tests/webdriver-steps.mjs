@@ -1,6 +1,6 @@
 // The seven main steps in a real, installed browser, driven through the standard WebDriver
 // interface. Playwright's WebKit is close to Safari; with --browser=safari this is Safari.
-//   node build.mjs KIT && node tests/webdriver-steps.mjs KIT --browser=safari|firefox|webkitgtk
+//   node build.mjs KIT && node tests/webdriver-steps.mjs KIT --browser=safari|firefox|chrome|webkitgtk
 // It uses local addresses and a scripted AI, and reads only what a visitor sees.
 // DRIVER and BROWSER name another driver or browser program.
 import { spawn } from "node:child_process";
@@ -8,14 +8,16 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startModel } from "./mock-model.mjs";
+import { startPalmRow } from "./outside-servers.mjs";
 const kit = resolve(process.argv[2]), name = process.argv.find((item) => item.startsWith("--browser="))?.slice(10), { env } = process, port = 4455;
 const KINDS = {
   safari: { driver: ["/usr/bin/safaridriver", "--port", String(port)], wants: { browserName: "safari" } },
   firefox: { driver: ["geckodriver", "--port", String(port), "--log", "error"], wants: { "moz:firefoxOptions": { ...(env.BROWSER ? { binary: env.BROWSER } : {}), args: ["-headless", "--width=1400", "--height=1000"] } } },
+  chrome: { driver: ["chromedriver", `--port=${port}`], wants: { "goog:chromeOptions": { ...(env.BROWSER ? { binary: env.BROWSER } : {}), args: ["--headless=new", "--no-sandbox", "--window-size=1400,1000"] } } },
   webkitgtk: { driver: ["WebKitWebDriver", `--port=${port}`], wants: { "webkitgtk:browserOptions": { binary: env.BROWSER, args: ["--automation"] } } },
 };
 const kind = KINDS[name];
-if (!kind) { console.error("Choose --browser=safari, firefox or webkitgtk."); process.exit(2); }
+if (!kind) { console.error("Choose --browser=safari, firefox, chrome or webkitgtk."); process.exit(2); }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms)), children = [];
 process.on("exit", () => children.forEach((child) => child.kill()));
 const run = (program, args) => { const child = spawn(program, args, { stdio: "ignore" }); child.on("error", (error) => { console.log(`NOT RUN     ${program}: ${error.message}`); process.exit(2); }); children.push(child); };
@@ -65,7 +67,16 @@ await step("A hold in each partner's own window", async () => { await press(SAFS
 await step("A refresh keeps the order", async () => { await call("POST", `${at}/refresh`, {}); await ready(); await until(async () => (await state()).includes("only our last record"), 10000, "approved, with holds that are only last known"); });
 await step("A second look at both holds", async () => { await press(BLUE, "check"); await press(SAFSAF, "check"); await until(async () => (await state()).startsWith("All held"), 8000, "all held again"); });
 await step("A partner withdraws, and the offer changes", async () => { await press(BLUE, "owner", "Withdraw"); await until(async () => (await shows("186,518")) && (await shows("Blue Thimble left")) && (await state()) === "Not approved yet.", 10000, "the changed offer, not approved"); });
+// ---- a workshop from outside: its own Python program. 260 uniforms in 10 days need nobody else, and no AI ----
+const palm = await startPalmRow({ port: 8090 }), box = "//article[@data-outside='outside_localhost_8090']";
+if (!palm) console.log("NOT RUN     A workshop from outside: no Python 3.10 on this computer");
+else {
+  await step("A new order, and a workshop from outside that is found", async () => { await page('document.querySelector("#pieces").value = 260; document.querySelector("#days").value = 10; document.querySelector("#order-form").requestSubmit(); document.querySelector("#outside").open = true;'); await wait(400); await click("//button[@id='outside-look']"); await until(() => shows("It knows nothing about your order yet"), 15000, "its card"); });
+  await step("It is asked after a permission, and its signed answer is checked", async () => { await click(`${box}//button[normalize-space(.)='Ask for a quote']`); await click("//button[@id='outside-yes']"); await until(() => shows("60 of the 260 sets at EGP 332 each"), 15000, "its quote"); const said = await page(`return document.querySelector(".stranger").textContent.match(/Its signature(.{0,110})/)[1]`); console.log(`            ${said}`); if (!/our code checked it|cannot check that kind/.test(said)) throw new Error("no signature"); });
+  await step("It is in the offer, approved and held", async () => { await click(`${box}//button[normalize-space(.)='Take it into the offer']`); await wait(400); await click("//button[@id='approve']"); await click(`${box}//button[normalize-space(.)='Ask it to hold 60']`); await click("//button[@id='outside-yes']"); await until(async () => (await state()).startsWith("All held"), 15000, "held"); });
+  await palm.stop();
+}
 try { mkdirSync("browser-results", { recursive: true }); writeFileSync(`browser-results/${name}.png`, Buffer.from(await call("GET", `${at}/screenshot`), "base64")); } catch (error) { console.log("      no picture:", error.message); }
 await call("DELETE", at).catch(() => {});
-console.log(failed ? "\nFAILED" : "\nALL SEVEN STEPS WORK");
+console.log(failed ? "\nFAILED" : `\nALL ${palm ? "TEN" : "SEVEN"} STEPS WORK`);
 process.exit(failed ? 1 : 0);

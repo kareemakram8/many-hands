@@ -33,7 +33,7 @@ jobs:
           - { name: "A workshop from outside, in WebKit", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=webkit", install: webkit }
           - { name: "Seven steps in Firefox", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=firefox", install: firefox }
           - { name: "Seven steps in WebKit", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=webkit", install: webkit }
-          - { name: "Seven steps in the real Safari", os: macos-latest, run: "sudo safaridriver --enable; node tests/webdriver-steps.mjs $KIT --browser=safari" }
+          - { name: "Seven steps, and a workshop from outside, in the real Safari", os: macos-latest, run: "sudo safaridriver --enable; node tests/webdriver-steps.mjs $KIT --browser=safari" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

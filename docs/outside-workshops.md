@@ -97,6 +97,7 @@ In the chat it works too, and no AI is needed for it: "Ask the workshop at local
 | `contract/conformance.mjs` | Any agent that follows the contract |
 | `tests/outside-page.mjs` | The whole way in Chrome, with the real programs |
 | `tests/outside-browsers.mjs` | The short way in Firefox and WebKit |
+| `tests/webdriver-steps.mjs` | The short way in the real Safari, on GitHub |
 
 `bash tests/outside-all.sh KIT MODULES` runs all of them, except the other browsers.
 
