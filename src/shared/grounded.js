@@ -6,11 +6,11 @@
 // is shown, which is always true.
 const COMMON = new Set("that this these those with from have will would could should your yours ours they them their there here which because means about only also than then when what where each every more most much many such just still very even does make makes made take takes some into over once need needs want like please happy happily sure right like back able other others another same both while until after before again cannot minimum maximum limit limits ourselves single begins refuse being been were well good".split(" "));
 const stem = (word) => word.replace(/['\u2019]s$/, "").slice(0, 5);
-const words = (text) => (String(text).toLowerCase().match(/[a-z][a-z'\u2019-]*/g) ?? []).filter((word) => word.length > 3 && !COMMON.has(word)).map(stem);
+export const contentWords = (text) => (String(text).toLowerCase().match(/[a-z][a-z'\u2019-]*/g) ?? []).filter((word) => word.length > 3 && !COMMON.has(word)).map(stem);
 // strict: for a "why" question. A reason is exactly what a model likes to invent, so there every
 // word that matters must be ours.
 // short: a short sentence with one strange word counts too, for a question that our own rules cannot answer.
 export function ungrounded(text, sources, { strict = false, short = false } = {}) {
-  const known = new Set(words(sources.join(" ")));
-  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = words(sentence), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : strange.length > (short && !/\b(no|not|nothing|nobody|none|cannot|never)\b|n['\u2019]t\b/i.test(sentence) ? 0 : 1) && strange.length / all.length >= 0.5 && (!short || all.length > 1); }) ?? null;
+  const known = new Set(contentWords(sources.join(" ")));
+  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = contentWords(sentence), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : strange.length > (short && !/\b(no|not|nothing|nobody|none|cannot|never)\b|n['\u2019]t\b/i.test(sentence) ? 0 : 1) && strange.length / all.length >= 0.5 && (!short || all.length > 1); }) ?? null;
 }

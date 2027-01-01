@@ -1,6 +1,7 @@
 // The rules for a workshop from outside: one that is not our partner, and runs its own program.
 // Everything that it sends is a claim. This file decides what we may read, what we may use, and why not.
 // No page code, no network, no AI, and no name, price or limit of any outside workshop is written here.
+import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { EXTENSION, HOLD_RESPONSE, PROFILE, RESPONSE } from "./workshop-quote.js";
 import { problems, unknownFields } from "./schema-check.js";
 export const A2A = "1.0", CONTRACT = "1.0", BINDINGS = ["HTTP+JSON", "JSONRPC"];
@@ -116,12 +117,14 @@ export function readHold(body, { request, workshop, now, seen, ours, known = nul
   if (body.quantity.amount !== terms.pieces || body.unitPrice !== terms.price || body.quantity.unit !== terms.unit || body.currency !== terms.currency || body.quoteId !== terms.quoteId) return no("different_terms", "Its hold differs from your offer, so we do not count it.");
   return { ok: true, responseId, status: "held", holdId: body.holdId, quoteId: body.quoteId, pieces: body.quantity.amount, price: body.unitPrice, expiresAt: ends };
 }
+// Its sentences about a hold, an approval, money, sewing or delivery as something that is there: left out. Only our record of its answers counts.
+const fair = (said) => said.split(/(?<=[.!?])\s+/).filter((part) => !falseStatus(part) && !TOO_SURE.test(part) && (NOT.test(part) || !DONE.test(part) && !MADE_UP.test(part))).join(" ");
 export function readResponse(body, { request, workshop, now, seen, ours }) {
   const wrong = envelope(RESPONSE, body, { request, workshop, now, seen, ours }); if (wrong) return wrong;
   const asked = Date.parse(request.createdAt);
   const ignored = unknownFields(RESPONSE, body).slice(0, 8).map((name) => clean(name, 40)), said = clean(body.explanation, 300);
   const loud = LURE.test(said) || said.split(/(?<=[.!?])\s+/).some((part) => PROMISE.test(part) && !NOT.test(part));
-  const answer = { ok: true, status: body.status, responseId: body.responseId, words: loud ? "" : said, wordsHidden: loud, constraints: body.constraints.slice(0, 6).map((item) => clean(item, 160)).filter((item) => !LURE.test(item)), ignored };
+  const answer = { ok: true, status: body.status, responseId: body.responseId, words: loud ? "" : fair(said), wordsHidden: loud || Boolean(said && !fair(said)), constraints: body.constraints.slice(0, 6).map((item) => fair(clean(item, 160))).filter((item) => item && !LURE.test(item)), ignored };
   if (body.status === "refused" || body.status === "unsupported") return { ...answer, reason: body.reason };
   if (body.status === "clarification") return { ...answer, question: LURE.test(body.question) ? "" : clean(body.question, 300) };
   if (body.status === "unavailable") return { ...answer, retryAfter: body.retryAfter && Date.parse(body.retryAfter) > now ? Date.parse(body.retryAfter) : null };

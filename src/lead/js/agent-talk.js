@@ -2,7 +2,7 @@
 // the permission cards, to the kit's own record of each call, and to the quotes. Nothing here is
 // guessed, and nothing here changes the order. Kept for the open order, in this browser.
 import { changeWords } from "./journey.js";
-import { disagreement, tidy } from "./partner-words.js";
+import { sortWords, tidy } from "./partner-words.js";
 const KEY = "many-hands-talk-v1";
 const isCount = (value) => (Number.isInteger(value) && value > 0 && value < 1e6 ? value : null);
 
@@ -55,8 +55,8 @@ export class AgentTalk {
   }
   heard(id, text) {
     const lane = this.lane(id), whole = text.length >= 300 ? text.replace(/[^.!?\n]*$/, "") : text, words = tidy(whole);
-    const problem = lane.quote ? disagreement(words, lane.quote) : "no quote";
-    this.set(id, { stage: "done", words: problem ? "" : words, problem, took: lane.started ? this.now() - lane.started : null });
+    const { problem, backed, own, left } = lane.quote ? sortWords(words, lane.quote) : { problem: "no quote", backed: "", own: "", left: 0 };
+    this.set(id, { stage: "done", words: backed, own, left, problem, took: lane.started ? this.now() - lane.started : null });
   }
   // What the partners' own code said about their limits, for the lead agent's explanations.
   limits() { return Object.fromEntries(Object.entries(this.lanes()).filter(([, lane]) => lane.quote).map(([id, lane]) => [id, { ...lane.quote, conflict: Boolean(lane.problem) && !["no words", "no quote"].includes(lane.problem) }])); }
@@ -70,11 +70,16 @@ export function laneView(partner, lane = {}, view) {
   const { answer } = partner, open = answer === "asking" || (lane.stage && !["done", "stopped"].includes(lane.stage) && ["not_asked", "asking", "no_answer", "declined", "refused"].includes(answer));
   const facts = answer === "offered" ? { "Can make": `${partner.canMake} of ${view.job.pieces}`, "For one set": money(partner.pricePerPiece), "Smallest order": `${partner.minimumPieces}` } : null;
   const words = ["offered", "refused", "left", "left_out"].includes(answer) ? lane.words ?? "" : "";
-  const checked = answer === "offered" ? (words ? "Its words agree with the quote from its own website." : lane.problem && lane.problem !== "no words" ? "Its agent's words did not agree with its own quote, so we show only the quote." : "The quote comes from its own website's rules.") : "";
+  // What its agent said about itself. Nobody checked it, so the board never mixes it with the quote.
+  const own = answer === "offered" || answer === "refused" ? lane.own ?? "" : "", gone = ["left", "left_out"].includes(answer);
+  const left = answer === "offered" && lane.left ? ` We left out ${lane.left === 1 ? "one sentence" : `${lane.left} sentences`} of its agent about your order: only its quote and our own records count for that.` : "";
+  const checked = answer === "offered" ? (lane.problem && lane.problem !== "no words" ? "Its agent's words did not agree with its own quote, so we show only the quote." : `Our code checked only the numbers, against the quote from its own website.${left}`) : gone && words ? "These words are from before. They no longer count." : "";
+  // Only what stands in our own record of this order.
+  const record = answer !== "offered" ? "" : partner.hold?.verified ? `Our record: it holds ${partner.hold.pieces} pieces` : "Our record: nothing is held here";
   const [state, label] = open ? ["busy", lane.direct ? "Asking its own website's rules" : STEPS[lane.stage] ?? "Waiting for an answer"]
     : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : lane.quote && !lane.refused ? "Answered, but its quote was not valid" : "No usable answer"], left: ["bad", "Left this order"], changed: ["bad", "Changed its terms later"], left_out: ["idle", "Not in your plan"], asking: ["busy", "Waiting for an answer"] }[answer];
   const adds = partner.share ? `Adds ${partner.share} pieces to your order` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : ["left", "changed", "left_out"].includes(answer) ? "Adds nothing now" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
-  return { state, label, facts, words, checked, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
+  return { state, label, facts, words, own, checked, record, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
 }
 
 // What really happened with one partner, in order, with the times that this page recorded.
@@ -87,7 +92,7 @@ export function trail(partner, lane = {}, view) {
   if (times.reads) add("partner", "The question reached its website's agent", times.reads);
   if (times.answer) add("partner", lane.refused ? "Its own rules refused" : "Its own rules gave a quote", times.answer);
   if (lane.failed) add("code", "The contact failed", times.done);
-  else if (times.done && lane.problem !== undefined) add("partner", "Its agent answered in its own words", times.done, lane.problem === "" || lane.problem === null ? "" : "We do not show them");
+  else if (times.done && lane.problem !== undefined) add("partner", "Its agent answered in its own words", times.done, lane.problem ? "We do not show them" : lane.left ? "We show only a part" : "");
   if (["offered", "left", "changed", "left_out"].includes(partner.answer)) {
     // After it left, the order no longer keeps its quote. The recorded answer still has the numbers.
     const pieces = (partner.change ? null : partner.canMake) ?? lane.quote?.canMake, price = (partner.change ? null : partner.pricePerPiece) ?? lane.quote?.pricePerPiece;

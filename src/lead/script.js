@@ -445,10 +445,12 @@ class LeadPage {
       title.append(Object.assign(make("a", "", partner.name), { href: partner.page, target: "_blank", rel: "noopener" }));
       top.append(title, make("p", "lane-state", lane.label));
       item.append(top);
-      if (lane.words) item.append(make("p", "lane-who", "Its agent said"), make("blockquote", "", lane.words));
+      if (lane.words) item.append(make("p", "lane-who", "Its agent said, and the numbers match its quote"), make("blockquote", "", lane.words));
+      if (lane.own) item.append(make("p", "lane-who", "Its agent also said. Nobody checked this"), make("blockquote", "unchecked", lane.own));
       if (lane.reason) item.append(make("p", "lane-reason", lane.reason));
       if (lane.facts) { const facts = make("dl", "lane-facts"); for (const [name, value] of Object.entries(lane.facts)) { const line = make("div"); line.append(make("dt", "", name), make("dd", "", value)); facts.append(line); } item.append(make("p", "lane-who of-quote", "Its quote, from its own rules"), facts); }
       if (lane.checked) item.append(make("p", "lane-checked", `${lane.checked}${lane.took ? ` It took ${lane.took}.` : ""}`));
+      if (lane.record) item.append(make("p", "lane-record", lane.record));
       if (lane.adds) item.append(make("p", "lane-adds", lane.adds));
       return item;
     }));

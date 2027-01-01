@@ -56,3 +56,12 @@ export function falseStatus(text, { approved = false, allHeld = false, held = []
   }
   return null;
 }
+// A sentence that plainly denies one of these things: "We have not held any pieces for you", "We do not take payment".
+// The "not" must stand right before or after the thing. "You will not hear from us until they arrive" denies nothing.
+const NEAR = /\b(no|not|nobody|nothing|none|never|cannot|without)\b|n['\u2019]t\b/i;
+function nearNo(part, words) {
+  const at = part.search(words); if (at < 0) return false;
+  const before = part.slice(0, at).split(/\s+/).filter(Boolean).slice(-5).join(" "), after = part.slice(at).split(/\s+/).slice(1, 4).join(" ");
+  return NEAR.test(before) && !/\b(until|only)\b/i.test(before.split(NEAR).at(-1) ?? "") || /^(\w+ )?(is|are|was|were|has|have|does|do|can) ?(not|n['\u2019]t)\b|^cannot\b|^(is|are) no\b/i.test(after);
+}
+export const deniesIt = (sentence) => !falseStatus(sentence) && Object.values(TOPICS).some((topic) => nearNo(sentence, topic.words) || (!topic.never && topic.words.test(sentence) && /\bonly (after|when|once|if)\b/i.test(sentence)));
