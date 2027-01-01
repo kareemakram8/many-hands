@@ -1,6 +1,6 @@
 # Status
 
-The one tracker for the remaining work. Updated December 30, 2026.
+The one tracker for the remaining work. Updated January 1, 2027.
 
 **AI model:** changed on December 30 by the owner, from Claude Sonnet 5.6 to GLM-4.7-Flash, because it is free. The pass rules did not change.
 
@@ -31,3 +31,4 @@ The one tracker for the remaining work. Updated December 30, 2026.
 | UX-3 | The agents' conversation on the page: who was asked, each partner agent's own words checked against its quote, answers about this order | Published December 31. Tested with a scripted AI only | Live | A real-AI conversation (`--talk`) | B-03c on the final version |
 | UX-4 | One open part for each step, the lead agent beside the order, every step of each contact with its time, partner sites with their own structure | Merged, the owner approved. Tested with a scripted AI only | Branch `four-sites`, not published yet | A real-AI conversation (`--talk`); the owner publishes | Publish, then B-03c on this version |
 | AI-1 | Smarter agents: what-ifs, problems and weak points, one question when a wish is unclear, follow-ups, asking only missing partners, partner agents that say what would help | Merged, the owner approved. Tested with a scripted AI only | Branch `four-sites`, not published yet | A real-AI conversation (`--talk`); the owner publishes | Publish, then B-03c on this version |
+| AI-2 | One form for each message, filled by our patterns and by the AI; several limits at once; changes of mind; follow-ups about a plan; a clear no to orders that nobody can give in a chat; a small Arabic diagnostic | Built on `agents/understanding`, not merged and not published | Scripted tests and a second calculator. Earlier versions of the branch: real AI. This version: real AI **not run yet**, because the free daily amount was used up | Cloudflare's free daily amount; then the owner's review | The full real-AI test, then an independent review |
