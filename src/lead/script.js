@@ -562,7 +562,7 @@ class LeadPage {
     each.append(eachName, eachMoney);
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
-    $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: ${offer.unallocated} spare pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. Nobody holds them for you. A workshop that leaves after sewing starts may delay or stop this order.`);
+    $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: spare room for ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);

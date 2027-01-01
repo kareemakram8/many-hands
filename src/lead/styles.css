@@ -25,8 +25,8 @@ body:not([data-view="order"]) .promise { display: none; }
 .order h2 { grid-column: 1 / -1; font-size: 1.2rem; } .order button, .order > p { grid-column: 1 / -1; } .order > p { margin-top: -6px; font-size: .88rem; }
 
 /* The cloth */
-[data-view]:not([data-view="order"]) .could { display: none; } [data-view]:not([data-view="order"]) #tape { height: 92px; }
-.tape { position: relative; display: flex; height: 122px; border-radius: var(--corner); overflow: hidden; background: var(--linen); }
+[data-view]:not([data-view="order"]) .could { display: none; } [data-view]:not([data-view="order"]) #tape { height: 5.75rem; }
+.tape { position: relative; display: flex; height: 7.625rem; border-radius: var(--corner); overflow: hidden; background: var(--linen); }
 .share { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 0 16px; background: var(--shop); color: #fff; box-shadow: inset -2px 0 var(--paper); transition: width .5s ease; } .share:last-child { box-shadow: none; }
 .share strong, .gap strong { font: 750 1.9rem/1 var(--display); } .share span, .gap span { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gap { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 1; min-width: 0; padding: 0 20px; }
@@ -35,7 +35,7 @@ body:not([data-view="order"]) .promise { display: none; }
 .tape[data-held="yes"]::after { content: ""; position: absolute; inset: auto 0 12px; border-top: 3px dashed rgb(255 255 255 / .9); animation: sew 1.4s ease-out both; }
 @keyframes sew { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px 0 -4px 0); } }
 .ruler { display: flex; justify-content: space-between; padding: 6px 0 8px; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.before-label { margin: 0 0 5px; font-size: .92rem; color: var(--soft); } .before { height: 34px; margin-bottom: 6px; } .before .share { flex-direction: row; justify-content: flex-start; align-items: center; gap: 7px; background: color-mix(in srgb, var(--shop) 24%, var(--paper)); color: var(--ink); } .before .share strong { font-size: 1rem; } .before .share span { font-size: .88rem; }
+.before-label { margin: 0 0 5px; font-size: .92rem; color: var(--soft); } .before { height: 2.125rem; margin-bottom: 6px; } .before .share { flex-direction: row; justify-content: flex-start; align-items: center; gap: 7px; background: color-mix(in srgb, var(--shop) 24%, var(--paper)); color: var(--ink); } .before .share strong { font-size: 1rem; } .before .share span { font-size: .88rem; }
 
 /* What to do now: always in the same place, under the cloth. */
 .next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding: 20px 24px; background: var(--surface); border: 1.5px solid var(--line); border-left: 8px solid var(--thread); border-radius: var(--corner); }
@@ -132,7 +132,7 @@ body:not([data-view="order"]) .promise { display: none; }
   [data-view="order"] :is(.under, .ruler, #state) { display: none; } [data-view="order"] .hero { gap: 12px; } [data-view="order"] .hero-words { gap: 6px; } .hero-words h1 { font-size: 1.65rem; } .promise { font-size: .98rem; line-height: 1.45; } .next { gap: 12px; }
   body { padding-bottom: 54px; } .chat-button { position: fixed; z-index: 20; inset: auto 0 0 0; min-height: 54px; border: 0; border-top: 3px solid var(--mark); border-radius: 0; background: var(--ink); color: #fff; }
   .compare th, .compare td { font-size: .9rem; } .compare td { white-space: nowrap; } .compare .total td:last-child { font-size: 1.05rem; }
-  .order { padding: 14px 16px 10px; } .tape { height: 92px; } .share, .gap { padding-inline: 9px; } .gap { padding-inline: 15px; } .share strong, .gap strong { font-size: 1.35rem; } .share span, .gap span { font-size: .8rem; } .before { height: 28px; } .before .share span { display: none; } .could { display: none; }
+  .order { padding: 14px 16px 10px; } .tape { height: 5.75rem; } .share, .gap { padding-inline: 9px; } .gap { padding-inline: 15px; } .share strong, .gap strong { font-size: 1.35rem; } .share span, .gap span { font-size: .8rem; } .before { height: 1.75rem; } .before .share span { display: none; } .could { display: none; }
   .lane:has(blockquote) .lane-facts { display: none; } .talk { padding: 18px 14px 0; margin-inline: -6px; } .talk-sum { margin-inline: -14px; } .next { padding: 16px; } .next-words { flex-basis: 100%; } .next-buttons, .next-buttons button { width: 100%; } .next-words h2 { font-size: 1.3rem; }
   .shop { grid-template-columns: 8px minmax(0, 1fr); } .shop::before { grid-row: 1 / span 4; } .part { grid-column: 2; justify-items: start; text-align: left; max-width: none; } .row-buttons button { width: 100%; }
   .offer, .change, .offer-soon { padding: 18px 16px; } .costs .total .money { font-size: 1.65rem; } #approve { width: 100%; } .compare th, .compare td { padding-inline: 4px; }

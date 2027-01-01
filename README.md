@@ -49,6 +49,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/negotiation.mjs KIT MODULES
     node tests/modes.mjs KIT MODULES
     node tests/recovery-page.mjs KIT MODULES
+    node tests/journeys.mjs KIT MODULES
     node tests/trust-page.mjs KIT MODULES
     bash tests/outside-all.sh KIT MODULES
 
@@ -63,6 +64,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `scenarios`, `request` (in `*.test.mjs`) | 500 mixes of partner answers, and 400 other orders, against a second calculator that shares no code with the product |
 | `conversation` | Five agents, one order: follow-ups, what-ifs, changes, a partial answer, asking again, a partner that leaves, and each partner's own agent |
 | `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
+| `journeys` | Five simulated first-time users, in three screen sizes. See `docs/priority-5-ux-audit.md` |
 | `recovery-page` and `recovery` | A partner leaves, makes less, raises its price, needs more time or goes silent. Plans with exact sums, a new approval, and old holds given back |
 | `trust-page` and `trust` | Who said what, the history before and after, and every right of every site |
 | `outside-all` | A workshop from outside, as a separate program, with the official A2A tools and a hostile server |
