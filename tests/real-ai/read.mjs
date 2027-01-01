@@ -30,7 +30,7 @@ async function understand(message, about, talk) {
   return null;
 }
 const score = {}, rows = [], short = (reading) => reading && JSON.stringify(Object.fromEntries(Object.entries({ ...reading, plans: reading.plans.map((plan) => Object.fromEntries(Object.entries(plan).filter(([, value]) => value !== null && (!Array.isArray(value) || value.length)))) }).filter(([, value]) => value && (!Array.isArray(value) || value.length))));
-for (const [set, cases] of (process.argv.includes("--arabic") ? ["ARABIC"] : ["FIFTH", "FOURTH", "THIRD", "FRESH", "UNSEEN", "SEEN"]).filter((name) => every[name]).map((name) => [name, every[name]])) for (const part of ["desk", "stuck", "partners"]) for (const item of cases[part]) {
+for (const [set, cases] of (process.argv.includes("--arabic") ? ["ARABIC"] : (process.env.READ_SETS?.trim() || "FIFTH FOURTH THIRD FRESH UNSEEN SEEN").split(/\s+/)).filter((name) => every[name]).map((name) => [name, every[name]])) for (const part of ["desk", "stuck", "partners"]) for (const item of cases[part]) {
   const before = [item.after ?? []].flat(), talk = [...before, item.say], answers = {};
   let reading = null, words = "";
   if (part === "partners") {

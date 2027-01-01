@@ -388,7 +388,7 @@ if (TALK) {
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
   if (part === "unseen") try {
-    const page = await open("http://127.0.0.1:8080/"), groups = [["NEW", sets.FIFTH ?? sets.FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
+    const page = await open("http://127.0.0.1:8080/"), groups = [["NEW", sets[process.env.NEW_SET || "FIFTH"] ?? sets.FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
     for (const [set, cases] of groups) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
     if (!fatal) {

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: asked }
       - id: request
-        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no"))' >> "$GITHUB_OUTPUT"
+        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z]{1,12}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("sets="+(r.sets??[]).join(" "))' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.request.outputs.commit }}", path: code }
       - uses: actions/checkout@v4
@@ -46,6 +46,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RUNS: ${{ steps.request.outputs.runs }}
+          NEW_SET: ${{ steps.request.outputs.new }}
+          READ_SETS: ${{ steps.request.outputs.sets }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "NO SECRET: the owner has not saved the two secrets. Nothing was asked."; exit 0; fi
           git log --oneline -1
