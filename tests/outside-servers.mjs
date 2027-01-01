@@ -37,7 +37,8 @@ export async function startStranger({ port, name = "Hollow Reed Sewing", binding
     if (s.http && await s.http(request, response, cors, text)) return;
     const send = (body, status = 200) => { response.writeHead(status, { ...cors, "Content-Type": "application/json" }); response.end(typeof body === "string" ? body : JSON.stringify(body)); };
     if (request.method === "GET") return send(s.card(card()));
-    const sent = JSON.parse(text), asked = (binding === "JSONRPC" ? sent.params : sent).message.parts[0].data; count += 1;
+    let sent; try { sent = JSON.parse(text); } catch { return send({ error: { code: 400 } }, 400); }
+    const asked = (binding === "JSONRPC" ? sent.params : sent).message.parts[0].data; count += 1;
     const body = s.answer({ type: "quote_response", contractVersion: "1.0", requestId: asked.requestId, responseId: `stranger-${port}-${count}`, from: { id: origin, name }, to: asked.from, createdAt: stamp(0), status: "partial", binding: false, offer: { quantity: { amount: 60, unit: "set" }, minimum: 10, unitPrice: 320, currency: "EGP", deliverOn: day(7) }, expiresAt: stamp(30 * 60000), constraints: [], explanation: "We have room for 60 sets." }, asked);
     const result = s.wrap ? s.wrap(body) : { message: { messageId: body?.responseId ?? "x", role: "ROLE_AGENT", parts: [{ text: "Here is our answer." }, { data: body }] } };
     send(binding === "JSONRPC" ? { jsonrpc: "2.0", id: sent.id, result } : result);

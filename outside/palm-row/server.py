@@ -47,6 +47,15 @@ def moment(text):
     return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
+def whole(value):
+    """JSON knows one kind of number: 500 and 500.0 are the same. Some A2A tools send the second."""
+    if isinstance(value, dict):
+        return {key: whole(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [whole(item) for item in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 def form_problem(body, own_id, now):
     """Our own check of a quote request. Returns (code, words), or None."""
     def text(value, longest=500):
@@ -241,10 +250,10 @@ def make_handler(agent, quiet=False):
                 if EXTENSION not in [item.strip() for item in self.headers.get("A2A-Extensions", "").split(",")]:
                     raise Refused(400, "EXTENSION_SUPPORT_REQUIRED", f"This agent needs the extension {EXTENSION}.", "FAILED_PRECONDITION")
                 try:
-                    message = json.loads(raw)["message"]
+                    message = whole(json.loads(raw)["message"])
                     parts = [part["data"] for part in message["parts"] if "data" in part]
                     assert message["role"] == "ROLE_USER" and isinstance(message["messageId"], str) and len(parts) == 1
-                except (ValueError, KeyError, TypeError, AssertionError, RecursionError):
+                except (ValueError, KeyError, TypeError, AssertionError, RecursionError, OverflowError):
                     raise Refused(400, "INVALID_PARAMS", "Send one message from ROLE_USER with one data part.") from None
                 answer = agent.answer(parts[0], self.headers.get("Origin"))
                 context = message.get("contextId") if isinstance(message.get("contextId"), str) else answer["requestId"]

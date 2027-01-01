@@ -174,3 +174,10 @@ hostile("taking it in ends an earlier approval. It can never be held, and never 
   const again = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote, storage: one.storage, now }); assert.equal(again.view().partners.find((partner) => partner.outside).share, 60, "it survives a reload"); one.startOrder({ pieces: 480, days: 10 }); assert.ok(!one.view().partners.some((partner) => partner.outside) && !one.outside("outside_x"), "a new order starts without it");
 });
 hostile("a quote for one order is never used for another", async () => { const { one } = await answered((body) => body); const entry = { ...one.outside("outside_x") }; one.startOrder({ pieces: 480, days: 10 }); one.outsideSave("outside_x", entry); assert.equal(one.outsideUse("outside_x", true).code, "expired"); });
+
+// ---- the compatibility test that other developers run ----
+const conformance = async (origin) => { const { execFile } = await import("node:child_process"); return new Promise((done) => execFile(process.execPath, [new URL("../contract/conformance.mjs", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), origin], { timeout: 60000 }, (error, stdout) => done({ code: error?.code ?? 0, words: stdout }))); };
+real("the compatibility test passes for the separate program", async () => { const { code, words } = await conformance(palm.origin); assert.equal(code, 0, words); assert.match(words, /\b0 failed/); });
+hostile("the compatibility test finds what is wrong", async () => {
+  for (const [changes, part] of [[{ card: (card) => { card.capabilities.extensions = []; return card; } }, /FAIL {2}MUST {4}the card declares this contract/], [{ answer: (body) => ({ ...body, requestId: "another-one-1" }) }, /FAIL {2}MUST {4}a normal question: requestId/], [{ answer: (body) => ({ ...body, binding: true }) }, /FAIL {2}MUST {4}a normal question: it follows/], [{}, /FAIL {2}MUST {4}a question that has expired gets no offer/]]) { stranger.set(changes); const { code, words } = await conformance(stranger.origin); assert.equal(code, 1); assert.match(words, part); }
+});

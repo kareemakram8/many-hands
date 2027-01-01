@@ -4,6 +4,7 @@
 //   node build.mjs KIT && node tests/outside-page.mjs KIT MODULES [folder for screenshots]
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
 import { openStage, toOffer, wait } from "./stage.mjs";
 import { startModel } from "./mock-model.mjs";
 import { startPalmRow, startStranger } from "./outside-servers.mjs";
@@ -81,6 +82,11 @@ run(async () => {
   evil.set({ answer: (body) => ({ ...body, offer: { ...body.offer, quantity: { amount: 5000, unit: "set" }, unitPrice: 1 } }) }); await askIt(page, H, true, "Ask again"); said = await text(page, H); check("a price of EGP 1 for 5,000 pieces is refused in plain words", has(said, "We do not use its answer", "more than we asked for", "did not change") && (await everything(page)) === before && (await ladder(page, H)) === "Found, Asked, Answered", said);
   evil.set({ http: (request) => request.method === "POST" }); await askIt(page, H, true, "Ask again"); said = await text(page, H); check("an endless wait ends after eight seconds", has(said, "No answer", "within 8 seconds") && (await everything(page)) === before, said);
   await press(page, "Remove", H); check("it can be removed", !(await page.locator(".stranger").count())); await look(page, "ftp://x"); check("a wrong address gets a plain reason", has(await page.innerText("#outside-problem"), "Only web addresses"));
+  // ---- a third program: the same page, and an agent that somebody makes with the official A2A SDK (JSON-RPC) ----
+  if (process.env.A2A_PYTHON) {
+    const sdk = spawn(process.env.A2A_PYTHON, ["outside/sdk-example/agent.py", "8095"], { stdio: "ignore" }); process.on("exit", () => sdk.kill()); for (let turn = 0; turn < 80; turn += 1) { await wait(250); try { if ((await fetch("http://localhost:8095/.well-known/agent-card.json")).ok) break; } catch { /* not yet */ } }
+    const S = "outside_localhost_8095"; await look(page, "localhost:8095", S); await askIt(page, S); said = await text(page, S); check("an agent made with the official A2A SDK answers the same page", has(said, "Two Spools", "30 of the 500 sets at EGP 325") && (await ladder(page, S)) === "Found, Asked, Answered, Checked", said); await press(page, "Remove", S); sdk.kill();
+  } else console.log("SKIPPED  an agent made with the official A2A SDK: set A2A_PYTHON to a Python that has it");
   // ---- phone ----
   await page.setViewportSize({ width: 375, height: 800 }); palm = await startPalmRow({ port: 8090 }); await look(page, palm.origin, ID); await askIt(page); await shot(page, "11-phone"); check("phone: no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), await page.evaluate(() => document.documentElement.scrollWidth)); await page.close(); await palm.stop(); await evil.stop();
 });

@@ -102,6 +102,10 @@ class Site(unittest.TestCase):
         status, answer = self.send(request(own=self.url))
         self.assertEqual((status, answer["status"], answer["binding"], answer["offer"]["quantity"]["amount"]), (200, "partial", False, 60))
 
+    def test_numbers_as_other_tools_write_them(self):
+        body = request(own=self.url, quantity={"amount": 500.0, "unit": "set"})
+        self.assertEqual(self.send(body)[1]["offer"]["quantity"]["amount"], 60)
+
     def test_the_same_request_twice_and_a_changed_one(self):
         body = request(own=self.url)
         first, again = self.send(body)[1], self.send(body)[1]

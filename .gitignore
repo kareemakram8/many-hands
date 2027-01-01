@@ -28,3 +28,6 @@ releases/
 
 # Results of browser runs
 browser-results/
+
+# Python
+__pycache__/

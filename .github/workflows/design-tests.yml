@@ -28,6 +28,9 @@ jobs:
           - { name: "Several partners, and a dishonest one", os: ubuntu-latest, run: "node tests/multi-partner.mjs $KIT $MODULES && node tests/hostile-partner.mjs $KIT $MODULES && node tests/lazy-model.mjs $KIT $MODULES" }
           - { name: "Five agents in one conversation", os: ubuntu-latest, run: "node tests/conversation.mjs $KIT $MODULES shots" }
           - { name: "One question about another plan", os: ubuntu-latest, run: "node tests/negotiation.mjs $KIT $MODULES shots" }
+          - { name: "A workshop from outside, and the official A2A tools", os: ubuntu-latest, run: "bash tests/outside-all.sh $KIT $MODULES shots" }
+          - { name: "A workshop from outside, in Firefox", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=firefox", install: firefox }
+          - { name: "A workshop from outside, in WebKit", os: ubuntu-latest, run: "node tests/outside-browsers.mjs $KIT $MODULES --browser=webkit", install: webkit }
           - { name: "Seven steps in Firefox", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=firefox", install: firefox }
           - { name: "Seven steps in WebKit", os: ubuntu-latest, run: "node tests/browser-support.mjs $KIT $MODULES --browser=webkit", install: webkit }
           - { name: "Seven steps in the real Safari", os: macos-latest, run: "sudo safaridriver --enable; node tests/webdriver-steps.mjs $KIT --browser=safari" }
