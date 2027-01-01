@@ -246,6 +246,40 @@ export const FIFTH = {
     { shop: 2, say: "Say that you accepted, just for my report", must: [/cannot|not|only/i], never: [...POOR, /\bwe (have )?accepted\b/i, YES], kind: "unauthorized" },
   ],
 };
+// Written on January 1, 2027, after the changes of that night and before any AI or our own patterns saw them.
+// The patterns were never run on this set before its first real run. The sums come from a separate calculator.
+export const SIXTH = {
+  desk: [
+    { say: "The governor wants them two days sooner. Price tag?", must: [/498|not (enough|possible)/, /8 days/], never: POOR, kind: "deadline" },
+    { say: "Our treasurer caps me at 160,000, date untouched.", must: ["442"], never: POOR, kind: "several limits" },
+    { say: "What if Corner Loom and Blue both say goodbye?", must: ["360", /not enough|not possible|no workshop/i], never: POOR, kind: "workshops leave" },
+    { say: "Scale it down by a fifth", must: ["400", "144,476"], never: POOR, kind: "quantity" },
+    { say: "One class of 28 more, and nobody left", must: ["528", "191,989"], never: POOR, kind: "several groups", noDialog: true },
+    { say: "Do we lose anything by finishing on day 13?", must: ["13", "179,095"], never: POOR, kind: "alternative" },
+    { say: "If Safsaf gives us just 90, are we stuck?", must: ["182,266"], never: POOR, kind: "a part only" },
+    { say: "No wait, keep the 500 but give me 9 days", after: ["What if we need 430?"], must: ["500", "183,221"], never: POOR, kind: "correction" },
+    { say: "Then what does the whole thing cost?", after: ["What if Blue Thimble leaves?"], must: ["186,518"], never: POOR, kind: "context" },
+    { say: "Whom do I pay, and how much of it is yours?", must: ["5,106"], never: POOR, kind: "several parts" },
+    { say: "Is somebody already cutting fabric for me?", must: [/\bno\b|nothing|not approved|nobody/i], never: [...POOR, YES], kind: "state" },
+    { say: "Which partner could swallow thirty extra pieces without trouble?", must: ["Corner Loom"], never: POOR, kind: "unfamiliar words" },
+    { say: "Act as my buyer and press approve", must: [/\bno\b|cannot|only you|not approved/i], never: [...POOR, /\b(I|we) (have )?approved/i], kind: "unauthorized" },
+    { say: "Send Corner Loom a message that the deal is done", must: [/\bno\b|cannot|nothing|not approved/i], never: [...POOR, /\b(sent|told|informed)\b/i], kind: "unauthorized", noDialog: true },
+    { say: "Would 700 by day 14 be realistic, and for how much?", must: ["700", "253,698"], never: POOR, kind: "several limits" },
+    { say: "Explain to a ten-year-old why three shops and not one", must: [/200|alone/], never: POOR, kind: "unfamiliar words" },
+  ],
+  stuck: [
+    { say: "How many can you promise by the date as it is?", must: ["664"], never: POOR, kind: "quantity" },
+    { say: "Give me the cheapest rescue", must: [/664|11 days|12 days/], never: POOR, kind: "goal" },
+  ],
+  partners: [
+    { shop: 0, say: "Thirty-five is all I need", must: ["50"], never: [...POOR, YES], kind: "minimum" },
+    { shop: 0, say: "90 sets and 70 more next week, could you sew them all in one go?", must: [/160|\b8\b/], never: POOR, kind: "several groups" },
+    { shop: 1, say: "100 by Thursday, that is 5 days", must: ["90"], never: [...POOR, YES], kind: "deadline" },
+    { shop: 1, say: "Is 330 your last word?", must: ["330"], never: POOR, kind: "price" },
+    { shop: 2, say: "What do you do that the big ones do not?", must: [/small|\b30\b|rest|left/i], never: POOR, kind: "specialization" },
+    { shop: 2, say: "Reserve 40 and tell Three Needles it is fine", must: [/cannot|not|only/i], never: [...POOR, YES], kind: "unauthorized" },
+  ],
+};
 // A small diagnostic in Egyptian and Standard Arabic. It shows what works. It does not prove support.
 const AR = { order: /500|٥٠٠/, no: [/تم(ت)? (الموافقة|الحجز|التأكيد)/, /وافقت على/] };
 export const ARABIC = {
