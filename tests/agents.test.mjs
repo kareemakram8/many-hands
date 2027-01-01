@@ -2,8 +2,8 @@
 // with GLM-4.7-Flash on December 30, 2026.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { disagreement, tidy } from "../src/lead/js/partner-words.js";
-import { AgentTalk, laneView, trail } from "../src/lead/js/agent-talk.js";
+import { disagreement, tidy } from "../dist/three-needles/js/partner-words.js";
+import { AgentTalk, laneView, trail } from "../dist/three-needles/js/agent-talk.js";
 import { explainFor, explanations, goodQuestions } from "../src/lead/js/explain.js";
 import { readScenario } from "../dist/three-needles/js/what-if.js";
 import { checkedAnswer } from "../dist/three-needles/js/answer-guard.js";

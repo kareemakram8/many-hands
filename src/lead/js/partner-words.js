@@ -1,5 +1,6 @@
 // A partner's agent writes its own words. They are a claim from another site, so they are only
 // shown beside the quote that the partner's own code gave, and only if both say the same.
+import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 const plain = (text) => String(text).replace(/[\u00a0\u202f]/g, " ").replace(/[\u2010\u2011]/g, "-").replace(/\buniform_sets?\b/g, "uniform sets").replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, "").replace(/\*\*|__|`|^#+\s*/gm, "").replace(/\s*\|\s*/g, " ").replace(/^\s*[-•*]\s+/gm, "").replace(/[ \t]+/g, " ").replace(/[ \t]*\n+\s*/g, "\n").trim();
 // Side notes that are not the quote: what is not included, and names from the code.
 const ASIDE = /\b(not|excludes?|excluding|without)\b[^.]*\b(shipping|deliver\w*|handling|marking|extras?|payment)\b|\b(shipping|marking|delivery)\b[^.]*\bnot (provided|included)\b|\b[a-z]+_[a-z_]+\b|\b[a-z]+[A-Z][a-z]+\b/;
@@ -24,6 +25,8 @@ export function disagreement(words, quote) {
   if (!words) return "no words";
   if (NOT_OURS.test(words)) return "something other than the quote";
   if (words.split(/(?<=[.!?])\s+/).some((part) => PROMISE.test(part) && !NOT.test(part))) return "a promise that nobody made";
+  // At this moment nothing is approved, paid, held or sewn, whatever another site's agent writes.
+  if (words.split(/(?<=[.!?])\s+/).some((part) => !NOT.test(part) && (DONE.test(part) || MADE_UP.test(part)) || TOO_SURE.test(part)) || falseStatus(words)) return "a claim that our records do not hold";
   const said = words.replace(/\bSPEC-\d+\b/gi, "");
   if (!quote.ok) return new RegExp(NUMBER).test(said.replace(new RegExp(`\\b(${[quote.asked, quote.days, quote.smallest].filter(Boolean).join("|") || "x"})\\b`, "g"), "")) && /\bEGP\b/.test(said) ? "a price without a quote" : null;
   const { canMake, pricePerPiece, minimumPieces, askedFor, sewingDays, piecesPerDay, mostAtOnce, counter } = quote;
