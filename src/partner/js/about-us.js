@@ -59,7 +59,7 @@ export function orderRead(question, reading, before = {}) {
   const [clean] = cleanPlans(question, [plan], { pieces: from.pieces ?? 0, days: from.days ?? 0 }), pieces = (clean?.pieces ?? from.pieces) || null, days = (clean?.days ?? from.days) || null;
   return pieces || days ? { pieces, days, named: true } : null;
 }
-function answersRead(question, holds, before, reading) {
+export function answersRead(question, holds, before, reading) {
   const order = orderRead(question, reading, before), facts = aboutUs(holds), topics = reading.topics.map((name) => topic(name, holds, order ?? before)).filter(Boolean);
   if (reading.wants === "hold") return [`No, we cannot set pieces aside from this chat. ${facts.holds}`, ...(order ? [feasible(order)] : [])];
   if (reading.wants === "lower_price") return [`${facts.price} It is the same for any number of pieces. Our own rules set it, and nobody can change it in this chat.`];

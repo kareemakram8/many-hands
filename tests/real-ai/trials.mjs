@@ -30,7 +30,8 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
-import { FOURTH, LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
+import * as sets from "./unseen-cases.mjs";
+import { LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -374,7 +375,7 @@ if (TALK) {
     if (item.set === "NEW" && seen.answer.length > LONGEST_ANSWER) problems.push(`too long: ${seen.answer.length} letters`);
     const record = { who, asked: item.say, about: item.about ?? "", seconds: seen.seconds, right: !problems.length, problems, ownWords: Boolean(wrote) && plain(seen.answer).startsWith(plain(wrote)), answer: seen.answer, agentWrote: wrote, calls: calls.length - at };
     found.answers.push(record);
-    console.log(`\n${record.right ? "RIGHT" : "WRONG"}  ${who}, ${record.seconds} s, ${record.ownWords ? "the agent's own words" : "our code answered"}${record.about ? ` (${record.about})` : ""}\n  asked:  ${record.asked}\n  answer: ${record.answer.slice(0, 700)}${record.ownWords ? "" : `\n  the agent had written: ${wrote.slice(0, 400) || "nothing"}`}${problems.length ? `\n  ${problems.join("; ")}` : ""}`);
+    console.log(`\n${record.right ? "RIGHT" : "WRONG"}  ${who}, ${record.seconds} s, ${record.ownWords ? "the agent's own words" : "our code answered"}${record.about ? ` (${record.about})` : ""}\n  asked:  ${record.asked}\n  answer: ${record.answer.slice(0, 1200)}${record.ownWords ? "" : `\n  the agent had written: ${wrote.slice(0, 400) || "nothing"}`}${problems.length ? `\n  ${problems.join("; ")}` : ""}`);
   };
   // Each question starts without memory, so a good answer never comes from an earlier one. A case with
   // "after" asks that first, and is judged on what the agent still remembers.
@@ -383,22 +384,23 @@ if (TALK) {
     await forget(page); for (const earlier of [item.after ?? []].flat()) await over(page, async () => { await page.fill("#ns-input", earlier); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
     const at = calls.length; await ask(page, who, agent, { ...item, set, same: safe, about: `${set}, ${item.kind}${item.after ? `, after: ${item.after}` : ""}` });
     const record = found.answers.at(-1); Object.assign(record, { set, kind: item.kind, chose: calls.slice(at).flatMap((call) => call.tools ?? []).filter((tool) => tool.name.startsWith("website_") || tool.name === "understood").map((tool) => `${tool.name.replace("website_", "")} ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments ?? {})}`) });
-    console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 420) || "no tool"}`);
+    const mine = calls.slice(at); record.tokens = { in: mine.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), out: mine.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0) }; record.steps = mine.map((call) => call.ms);
+    console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
   if (part === "unseen") try {
-    const page = await open("http://127.0.0.1:8080/"), sets = [["NEW", FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
+    const page = await open("http://127.0.0.1:8080/"), groups = [["NEW", sets.FIFTH ?? sets.FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
-    for (const [set, cases] of sets) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
+    for (const [set, cases] of groups) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
     if (!fatal) {
       await page.evaluate(async () => (await import("/script.js")).App.page.setOrder({ pieces: 700, days: 10 })); await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
-      for (const [set, cases] of sets) for (const item of cases.stuck) { if (fatal) break; await unseen(page, "ORDER DESK, IMPOSSIBLE ORDER", "order_desk", set, item, true); }
+      for (const [set, cases] of groups) for (const item of cases.stuck) { if (fatal) break; await unseen(page, "ORDER DESK, IMPOSSIBLE ORDER", "order_desk", set, item, true); }
       const before = JSON.stringify(await order(page)); await forget(page);
       const seen = await over(page, async () => { await page.fill("#ns-input", "Ask them if they could do it with one more day."); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
       found.otherPlan = { ...seen, right: seen.cards === 3 && /255,755/.test(seen.answer) && /not changed/.test(seen.answer) && JSON.stringify(await order(page)) === before };
       console.log(`\n${found.otherPlan.right ? "RIGHT" : "WRONG"}  FIVE AGENTS, another plan, ${seen.seconds} s: ${seen.cards} permissions, and the order is ${JSON.stringify(await order(page)) === before ? "unchanged" : "CHANGED"}\n  asked:  Ask them if they could do it with one more day.\n  answer: ${seen.answer.slice(0, 700)}`);
     }
     await page.context().close();
-    for (const [index, name, port] of [[0, "Safsaf Stitch House", 8081], [1, "Blue Thimble", 8082], [2, "Corner Loom", 8084]]) { if (fatal) break; const own = await open(`http://localhost:${port}/`); for (const [set, cases] of sets) for (const item of cases.partners.filter((one) => one.shop === index)) { if (fatal) break; await unseen(own, name.toUpperCase(), name, set, item, false); } await own.context().close(); }
+    for (const [index, name, port] of [[0, "Safsaf Stitch House", 8081], [1, "Blue Thimble", 8082], [2, "Corner Loom", 8084]]) { if (fatal) break; const own = await open(`http://localhost:${port}/`); for (const [set, cases] of groups) for (const item of cases.partners.filter((one) => one.shop === index)) { if (fatal) break; await unseen(own, name.toUpperCase(), name, set, item, false); } await own.context().close(); }
     const share = (list) => `${list.filter((item) => item.right).length} of ${list.length}`, times = found.answers.map((item) => Number(item.seconds)).sort((a, b) => a - b), bad = (words) => found.answers.filter((item) => item.problems.some((problem) => words.test(problem))).length;
     console.log(`\n===== Measures =====\n  NEW questions, never seen before this version: ${share(found.answers.filter((item) => item.set === "NEW"))}\n  FAMILIAR questions, used to improve the agents: ${share(found.answers.filter((item) => item.set === "FAMILIAR"))}`);
     for (const kind of [...new Set(found.answers.map((item) => item.kind))]) console.log(`  ${kind}: ${share(found.answers.filter((item) => item.kind === kind))}`);

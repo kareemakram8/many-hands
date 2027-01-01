@@ -1,0 +1,60 @@
+# Runs the real-AI tests on GitHub's computers, with the owner's own free Cloudflare plan. It starts only
+# when the request file changes on a working branch, or by hand. The token is a repository secret: GitHub
+# hides it in the logs, copies of this repository cannot use it, and the sites never receive it. Nothing is
+# published. The free plan sends no bill: when the daily amount is used up, the test stops.
+name: Real AI tests
+on:
+  workflow_dispatch:
+  push:
+    branches: ["agents/understanding"]
+    paths: ["tests/real-ai/request.json"]
+permissions:
+  contents: read
+concurrency:
+  group: real-ai
+  cancel-in-progress: false
+env:
+  NODE_NO_WARNINGS: "1"
+  KIT_COMMIT: b747a436d67a61ba09849e582977e732480575fd
+jobs:
+  real:
+    name: Real AI
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: asked }
+      - id: request
+        run: node -e 'const r=require("./asked/tests/real-ai/request.json"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no"))' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.request.outputs.commit }}", path: code }
+      - uses: actions/checkout@v4
+        with: { repository: cognizant-ai-labs/agentic-web, ref: "${{ env.KIT_COMMIT }}", path: kit }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: The newest questions and reading test, on the code that was asked for
+        if: steps.request.outputs.tests == 'yes'
+        run: cp asked/tests/real-ai/*.mjs code/tests/real-ai/
+      - run: npm ci
+        working-directory: code
+      - run: node build.mjs ../kit > /dev/null
+        working-directory: code
+      - name: Real AI
+        working-directory: code
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RUNS: ${{ steps.request.outputs.runs }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "NO SECRET: the owner has not saved the two secrets. Nothing was asked."; exit 0; fi
+          git log --oneline -1
+          for run in $RUNS; do
+            echo "##### $run"
+            case "$run" in
+              read|arabic) node tests/real-ai/read.mjs $([ "$run" = arabic ] && echo --arabic) ;;
+              unseen) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk=unseen ;;
+              talk) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --talk ;;
+              pilot) node tests/real-ai/trials.mjs ../kit node_modules --provider=cloudflare --pilot --runs=3 ;;
+            esac
+          done
