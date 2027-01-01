@@ -19,11 +19,13 @@ import { inWords, otherWays, plansFor } from "./js/recovery.js";
 import { about, excluded, GRADE, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
-const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 let outsideOf = () => null; // an outside workshop of this order, also when it is not in the offer
 const shopOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id) ?? outsideOf(id)), nameOf = (id) => shopOf(id)?.short ?? shopOf(id)?.name ?? "An outside workshop";
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
 const WHO = { agent: "Our agent", you: "You", partner: "Partner", code: "Our code" };
+// Who wrote an answer in the chat, and what it is about.
+const HOW = { code: "Written by our code, from this page", agent: "In our agent's words, checked by our code", plan: "A what-if, worked out by our code. Nothing changed", partners: "Our partners answered, and our code added it up. Nothing changed", outside: "Written by our code. No AI took part" };
 const ANSWERS = { not_asked: "Not asked yet", asking: "Asking…", declined: "You chose not to contact them", no_answer: "No answer. We plan without them", left: "Left this order", changed: "Changed its terms. Not in the offer", left_out: "Not in your plan. Its quote is still there" };
 
 class LeadPage {
@@ -80,6 +82,8 @@ class LeadPage {
     this.lookAgain = watchAssistant(() => goodQuestions(this.getState()), () => {
       this.needsKey = needsKey();
       this.working = isWorking();
+      const said = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1);
+      if (this.answerNote && !this.working && said?.textContent.trim()) { said.dataset.note = this.answerNote; this.answerNote = ""; const talk = $("#ns-msgs"); if (talk.scrollHeight - talk.scrollTop - talk.clientHeight < 90) talk.scrollTop = talk.scrollHeight; }
       // A partner whose hidden page did not answer can still be asked in its own window. The kit asks.
       this.windowFor = [...document.querySelectorAll("#ns-msgs .ns-action-window")].find((card) => card.querySelector("button"))?.textContent ?? "";
       this.waitingFor = [...document.querySelectorAll("#ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title b, #ns-msgs .ns-consent:has(.ns-consent-actions) .ns-consent-title strong")].map((item) => item.textContent);
@@ -164,7 +168,8 @@ class LeadPage {
   }
   turnStarts(question) { this.mind.starts(question); this.proposal = null; this.happened = ""; }
   // After the turn the page remembers what the talk was about, for "Can they make more?" and "And in 12 days?"
-  turnEnds(question, answer, outside = false) { if (outside) { if (this.trial?.order) this.mind.plan = this.trial; return this.render(); } const plan = this.mind.ends(answer), { offer, orderRef } = this.getState(); this.trial = plan ? { ...plan, version: offer.version, orderRef } : null; this.render(); }
+  // how: where the words of the answer came from. The chat shows it under the answer.
+  turnEnds(question, answer, outside = false, how = "") { this.answerNote = HOW[outside ? "outside" : how] ?? ""; if (outside) { if (this.trial?.order) this.mind.plan = this.trial; return this.render(); } const plan = this.mind.ends(answer), { offer, orderRef } = this.getState(); this.trial = plan ? { ...plan, version: offer.version, orderRef } : null; this.render(); }
   // An order change in the chat ends in one of three ways, and the buyer reads which.
   whatHappened() {
     // Too few days never reach our dialog: the tool itself refuses them. The buyer still reads why.
@@ -378,7 +383,7 @@ class LeadPage {
     $("#trail").hidden = !lists.length;
     $("#trail-steps").replaceChildren(...lists.map(({ partner, steps }) => {
       const box = make("div"), list = make("ol");
-      list.append(...steps.map((step) => { const item = make("li"); item.dataset.who = step.who; item.append(make("b", "", WHO[step.who]), make("time", "", step.at ? new Date(step.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""), make("span", "", step.detail ? `${step.name}: ${step.detail}` : step.name)); return item; }));
+      list.append(...steps.map((step) => { const item = make("li"); item.dataset.who = step.who; item.append(make("b", "", WHO[step.who]), make("time", "", step.at ? new Date(step.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""), make("span", "", step.detail ? `${step.name}: ${step.detail}` : step.name)); return item; }));
       box.append(make("h3", "", partner.name), list);
       return box;
     }));
@@ -421,8 +426,9 @@ class LeadPage {
     target.tabIndex = -1; target.focus({ preventScroll: true }); target.scrollIntoView({ block: "start" });
   }
   renderNext(step, open) {
-    // The hold buttons are beside each workshop, and the offer holds its own button. Do not repeat them.
-    if (open === "holds") step = { ...step, actions: step.actions.filter((action) => action.kind === "owner") };
+    // The other buttons stay beside each workshop, and the offer holds its own button. Do not repeat them.
+    // The list may be below the screen, so one button leads to it.
+    if (open === "holds") step = { ...step, actions: [...(step.id === "hold" && step.actions.some((action) => action.main) ? [{ kind: "list", label: "Go to the workshops", main: true }] : []), ...step.actions.filter((action) => ["owner", "recovery"].includes(action.kind))] };
     else if (step.id === "hold") step = { ...step, actions: [{ kind: "holds", label: "See who must hold", main: true }] };
     if (open === "offer") step = { ...step, actions: step.actions.filter((action) => action.kind !== "offer") };
     $("#next").dataset.step = step.id;
@@ -438,6 +444,7 @@ class LeadPage {
       button.addEventListener("click", () => {
         if (kind === "chat") return this.docked ? $("#agent-app").focus() : this.dock(true);
         if (kind === "holds") return this.openPart("holds");
+        if (kind === "list") { $("#work-title").focus({ preventScroll: true }); return $("#work-title").scrollIntoView({ block: "start" }); }
         if (kind === "recovery") { $("#recovery-title").focus({ preventScroll: true }); return $("#recovery").scrollIntoView({ block: "start" }); }
         if (kind === "outside") return this.openOutside();
         if (kind !== "offer") return this.partnerWindow(id, kind);
@@ -599,7 +606,7 @@ class LeadPage {
       const line = make("tr");
       const by = make("td", "", who(item.by));
       by.append(make("small", "", site(item.by)));
-      line.append(make("td", "", new Date(item.at).toLocaleTimeString()), make("td", "", eventName(item.event)), by, make("td", "", item.version ? String(item.version) : "None"), result, make("td", "", proofOf(item.event)));
+      line.append(make("td", "", new Date(item.at).toLocaleTimeString("en-GB")), make("td", "", eventName(item.event)), by, make("td", "", item.version ? String(item.version) : "None"), result, make("td", "", proofOf(item.event)));
       [...line.children].forEach((cell, index) => { cell.dataset.label = ["Time", "Event", "Who", "Offer", "Result", "How sure"][index]; });
       return line;
     }));

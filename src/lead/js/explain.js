@@ -202,9 +202,11 @@ export const mentioned = (text, view) => view.partners.map((partner) => ({ id: p
 // Questions that make sense now, for the buttons beside the chat.
 export function goodQuestions(view) {
   const used = view.partners.filter((partner) => partner.share), standby = view.partners.find((partner) => partner.answer === "offered" && !partner.share), last = used.at(-1), bigger = Math.round((view.job.pieces * 1.2) / 10) * 10;
+  const hurt = !view.approved && view.partners.some((partner) => ["left", "changed", "left_out"].includes(partner.answer) || partner.change);
+  if (hurt && view.offer.missing) return ["What are my options now?", "Why is this not possible?", `What if we had ${view.job.days + 5} days?`];
   if (view.offer.missing || !used.length) return view.partners.some((partner) => partner.answer === "offered") ? ["Who has not answered?", `What if we had ${view.job.days + 5} days?`, "What should I do now?"] : ["Why do you need partner workshops?", "Are my uniforms reserved now?", "What happens if a partner says no?"];
   if (view.allHeld) return ["What is the weak point of this plan?", `What happens if ${last.name} leaves?`, "Is anything in the way?"];
   if (view.approved) return ["Whose hold is confirmed?", "What should I do now?", `What happens if ${last.name} leaves?`];
-  if (view.offer.replaces) return ["Why did the price change?", "Do I have to approve again?", "What is the weak point of this plan?"];
+  if (view.offer.replaces) return [hurt ? "What are my options now?" : "What is the weak point of this plan?", "Why did the price change?", "Do I have to approve again?"];
   return [`What if we need ${bigger} uniforms?`, standby ? `Why is ${standby.name} not in the offer?` : "How did you split the order?", `What happens if ${used[0].name} leaves?`];
 }

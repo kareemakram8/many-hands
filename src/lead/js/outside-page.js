@@ -9,7 +9,7 @@ const $ = (selector) => document.querySelector(selector);
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
 export const MOST_WORKSHOPS = 10, MOST_QUESTIONS = 10; // enough for any order, and it stops a page that runs wild
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
-const day = (text) => new Date(`${text}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" }), clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const day = (text) => new Date(`${text}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" }), clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const when = (at) => `${clock(at)} on ${new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`;
 
 const heldWords = (entry, partner) => { const hold = partner?.hold; return !entry.canHold ? "It offers no holds" : hold?.verified ? `Checked at ${clock(hold.checkedAt)}` : !hold ? "Not yet" : { held: "Check it again", unknown: "We do not know", ended: "It ended", different: "Other terms" }[hold.status] ?? "No"; };

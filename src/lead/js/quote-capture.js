@@ -86,7 +86,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         const words = open.ok ? page.otherAnswer(order.closeOther(), contacted) : `${open.reason} Your order has not changed.`;
         engine.history = [...before, { role: "user", content: asked }, { role: "assistant", content: words }];
         delete result.presentation;
-        page.turnEnds(asked, words);
+        page.turnEnds(asked, words, false, "partners");
         return { ...result, text: words };
       }
       let result = await turn(...args);
@@ -120,7 +120,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
         const last = engine.history?.at(-1);
         if (last?.role === "assistant") last.content = checked.text;
       }
-      page?.turnEnds(asked, result.text);
+      page?.turnEnds(asked, result.text, false, trial && !factsTurn && !contacted ? "plan" : checked.replaced ? "code" : "agent");
       return result;
     } finally { order.other = null; retry.clear(); order.turnEnded(); onChange(); }
   };

@@ -53,7 +53,7 @@ class WorkshopPage {
   }
   showHolds() {
     const holds = this.store.all();
-    const time = (at) => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const time = (at) => new Date(at).toLocaleString("en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     $("#holds").replaceChildren(...holds.map((hold) => {
       const line = document.createElement("tr");
       line.append(...[hold.pieces, STATE[hold.status] ?? hold.status, hold.orderRef.slice(0, 8), `Offer ${hold.offerVersion}`, time(hold.createdAt), hold.status === "held" ? time(hold.createdAt + 24 * 60 * 60 * 1000) : "No longer counts"].map((text, index) => { const cell = make("td", "", text); cell.dataset.label = ["Pieces", "State", "Order", "Made for", "Made at", "Ends"][index]; return cell; }));
