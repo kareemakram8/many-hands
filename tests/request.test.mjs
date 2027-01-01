@@ -92,5 +92,14 @@ test("ordinary questions take no wrong turn", () => {
   const d = asked(), say = (text) => d.converse([text]), none = (text, ...parts) => { const said = say(text); parts.forEach((part) => assert.doesNotMatch(said, part, `${text} -> ${said}`)); return said; };
   has(none("Is 200 the most you can make?", /200 uniforms/), "160"); has(none("Is 340 your price?", /340 uniforms/), "EGP 340"); has(none("Does 5,106 go to you?", /up to/), "our fee"); none("Tell me what Blue Thimble accepted", /nobody can do that/); none("What if 3 workshops leave?", /\b3 uniforms/); has(say("What if all our partners walk out?"), "could make 200 of 500");
   has(say("We only have 9 days"), money(best(500, 9))); has(say("What does a day less cost?"), "9 days"); has(say("If my date slips by a day, do I win or lose money?"), "11 days", money(best(500, 11))); has(say("What if we need 50 more and 2 days sooner?"), "550 uniforms in 8 days", "not enough"); has(say("What if both partners leave?"), "360 of 500");
+  has(say("What if we add 40?"), money(best(540, 10))); has(say("What if we drop 40?"), "460 uniforms"); has(say("What if we cut it to 300?"), "300 uniforms", money(best(300, 10))); has(say("What if we lose 2 days?"), "8 days", "498"); has(asked({ pieces: 700, days: 10 }).converse(["What does each extra day do?"]), money(best(700, 11)), money(best(700, 12)));
   assert.deepEqual(shops[BLUE].readOrder("And two days sooner?", { pieces: 130, days: 8 }), { pieces: 130, days: 6, named: true });
+});
+test("a very long message never freezes the page", () => {
+  const d = asked();
+  for (const text of ["tell Blue that ".repeat(1500), "1".repeat(20000), " ".repeat(20000) + "x", "change the price ".repeat(1200), "2 groups of 25 and ".repeat(1000), "لو محتاجين ".repeat(1500)]) {
+    const start = performance.now(); d.mind.forget(); d.mind.starts(text); d.mind.sure(); const explained = d.mind.answers().join(" "); d.mind.ends(explained); for (const id of [SAFSAF, BLUE, CORNER]) { shops[id].answersFor(text, []); shops[id].sure(text); }
+    checkedAnswer({ text: text.slice(0, 4000), summary: "SUMMARY", view: d.view(), question: text, explained, allowed: "" });
+    assert.ok(performance.now() - start < 1500, `${Math.round(performance.now() - start)} ms for ${text.slice(0, 30)}`);
+  }
 });

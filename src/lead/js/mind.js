@@ -9,7 +9,7 @@ import { wayOut, whatIf } from "./what-if.js";
 import { fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
 import { digits } from "./garments.js";
-import { isArabic } from "./words.js";
+import { isArabic, short } from "./words.js";
 const REMEMBER = 3; // messages without a plan, after which the last plan is forgotten
 const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore (that|it)|start (again|over)|(my|the) (real|actual|current|original|first) order|(go|going|back|return) (back )?to (my|the|what i) (order|really ordered)|what i (really |actually )?ordered)\b/i;
 
@@ -20,7 +20,7 @@ export class Mind {
   constructor({ view, rules, lead, feeRate, spec, partners }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners }); this.forget(); }
   forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
   // For an Arabic message our patterns work on its simple English words. The model reads the original.
-  starts(question, reading = null) { Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null }); }
+  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null }); }
 
   // ---- what the first step needs ----
   about() {

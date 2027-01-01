@@ -145,7 +145,9 @@ function readOne(question, view, { last }) {
   // "Could Safsaf make 180?" is about one workshop's part, and not about another order.
   if (named.length && !without.length) return null;
   const added = (unit) => new RegExp(`\\b\\d+ (more|extra|new|additional)${unit}\\b`, "i").test(words);
-  const pieces = counts.length ? (added("( uniforms?| pieces| sets)?(?! days?)") ? view.job.pieces + counts[0] : FEWER.test(words) ? Math.max(1, view.job.pieces - counts[0]) : counts[0]) : null;
+  // "What if we drop 40?" and "if we add 40": a change, and not the new number. "Cut it to 400" is the number.
+  const plain = counts.length === 1 && !/\b(to|at|only) \d/i.test(words), off = plain && counts[0] < view.job.pieces && new RegExp(`\\b(drop|lose|cut|remove|skip|subtract|take (off|away|out))\\b (?:\\w+ )?${counts[0]}\\b`, "i").test(words), on = plain && new RegExp(`\\badd(ed|ing)?\\b (?:\\w+ )?${counts[0]}\\b`, "i").test(words);
+  const pieces = off ? view.job.pieces - counts[0] : on ? view.job.pieces + counts[0] : counts.length ? (added("( uniforms?| pieces| sets)?(?! days?)") ? view.job.pieces + counts[0] : FEWER.test(words) ? Math.max(1, view.job.pieces - counts[0]) : counts[0]) : null;
   const scenario = { pieces, days: days ? (added(" days?") ? view.job.days + days : days) : null, without };
   return scenario.pieces || scenario.days || without.length ? scenario : null;
 }

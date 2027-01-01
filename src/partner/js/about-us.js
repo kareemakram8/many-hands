@@ -3,7 +3,7 @@
 // "Could you make 180?" is a question here, and never a promise: nothing is quoted or held.
 import { DATA } from "./workshop-data.js";
 import { digits, money } from "./garments.js";
-import { amountsIn, isArabic } from "./words.js";
+import { amountsIn, isArabic, short } from "./words.js";
 import { capacity } from "./workshop.js";
 import { cleanPlans, saidIn } from "./understand.js";
 import { aboutUs } from "./quote-words.js";
@@ -13,7 +13,8 @@ export const LONGEST = Math.ceil(DATA.freePieces / DATA.perDay);
 
 const REST = /\b\d{2,5} (?:\w+ )?(?:out )?of (?:the )?\d{2,5}\b[^]*\b(rest|left|remain\w*|missing)\b|\b(rest|left|remain\w*|missing)\b[^]*\b\d{2,5} (?:out )?of (?:the )?\d{2,5}\b/i;
 // Pieces and days in the visitor's words. before: what the talk was about, for "And in 12 days?"
-export function readOrder(question, before = {}) {
+export function readOrder(message, before = {}) {
+  const question = short(message);
   // Money is not a number of pieces: "sell it for EGP 100".
   const words = digits(question).replace(/\bEGP\s*\d+|\b\d+\s*(EGP|pounds|percent|minutes?|hours?)\b|\d+\s*%|\b\d+ (?:pieces |sets |uniforms )?(?:a|per|each) (?:sewing )?day\b|\d+\s*[+*\/=]\s*\d+/gi, " "), days = Number(words.match(/\b(\d+)[- ]?(?:more |extra )?(?:sewing )?days?\b/i)?.[1]) || null;
   // "Could you take 30 more?" and "And double that?" go on from the order that we just spoke about.
@@ -79,12 +80,13 @@ export function answersRead(question, holds, before, reading) {
   return [...new Set(topics)].slice(0, 3);
 }
 // A short question with a clear number for us needs no AI call to read it.
-export function sure(message, before = {}) {
+export function sure(whole, before = {}) {
+  const message = short(whole);
   const words = digits(message), order = readOrder(message, before), numbers = (words.match(/\d+/g) ?? []).map(Number);
   return !isArabic(message) && order.named && /^\s*(can|could|would|are you able|is it possible)\b[^]*\b(make|do|sew|take|finish|manage)\b[^]*\?\s*$/i.test(words) && !/[,;]|\b(and|but|or|keep|hold|aside|price|cost)\b/i.test(words) && words.split(/\s+/).length <= 14 && numbers.every((value) => value === order.pieces || value === order.days);
 }
 export function answersFor(message, holds, before = {}, about = [], reading = null) {
-  const question = isArabic(message) ? digits(message) : message; // our patterns read English words
+  const question = isArabic(message) ? digits(short(message)) : short(message); // our patterns read English words
   // Our patterns first, as on the lead's page. The model's reading answers what they do not know.
   const understood = reading ? answersRead(question, holds, before, reading) : [];
   // A wish to keep pieces is never answered with a yes to the number.

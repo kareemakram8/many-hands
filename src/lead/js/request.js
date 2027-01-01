@@ -18,7 +18,7 @@ const numbersIn = (text) => (digits(text).match(/\d+/g) ?? []).map(Number);
 
 export function fromWords(question, view, { workshop, plan }) {
   const words = digits(question), several = readCompare(question, view);
-  if (EACH_DAY.test(words) && /\b(money|cost\w*|save\w*|price|cheap\w*|worth|buy\w*|get)\b/i.test(words)) return { goal: "day_by_day" };
+  if (EACH_DAY.test(words) && /\b(does|do|money|cost\w*|save\w*|price|cheap\w*|worth|buy\w*|get)\b/i.test(words)) return { goal: "day_by_day" };
   if (SOONER.test(words) && SAME_MONEY.test(words)) return { goal: "sooner_same_money" };
   if (SOONER.test(words) && LESS.test(words)) return { goal: "less_of_both" };
   if (LESS.test(words) && SAME_DAY.test(words)) return { goal: "cheapest_same_day" };

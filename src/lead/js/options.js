@@ -111,6 +111,7 @@ export function readGoal(question, view) {
   if (/\b(rank|list|show|give)\b[^?]*\b(choices|options|possibilities|alternatives)\b|\bwhat are my (choices|options)\b/i.test(words)) return { goal: "my_choices" };
   if (/\b(earliest|soonest|fastest|quickest|sooner|faster|quicker|how (soon|quickly|fast)|as soon as)\b/i.test(words)) return { goal: "earliest_date", pieces };
   if (/\b(simpler|enough|manage)\b[^?]*\b(partners?|workshops?)\b|\b(partners?|workshops?)\b[^?]*\b(simpler|enough)\b|\b((one|1|single|fewer|fewest|less) (partners?|workshops?)|(fewer|fewest) (people|companies|shops))\b/i.test(words)) return { goal: "fewest_workshops", days };
+  if (/\b(cheapest|lowest) (way|plan|option|total) (to|for|of)\b/i.test(words) && !days) return { goal: "lower_cost", pieces };
   if (/\b(cheaper|save|saving|saves|cost less|lower (the )?(cost|price|total))\b/i.test(words) && /\b(wait\w*|later|longer|more (time|days)|patien\w*|no hurry)\b/i.test(words) && !days) return { goal: "lower_cost", pieces };
   if (/\bhow many\b.*\b(can|could)\b/i.test(words) && (days || /\bby then\b|\bin (that|this) time\b/i.test(words)) && !count) return { goal: "most_pieces", days };
   return null;

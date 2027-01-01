@@ -25,10 +25,13 @@ function fromArabic(text) {
   for (const [arabic, english] of LEXICON) words = words.replace(new RegExp(`(?<![\\u0621-\\u064A])(?:و|ف)?(?:ال|لل|بال|ب|ل)?${arabic}(?![\\u0621-\\u064A])`, "g"), ` ${english} `);
   return words.replace(/\badd 1 more days/g, "1 more days").replace(/what happens what if leaves (workshops? )?/g, "what if leaves ").replace(/\bi meant (.*)$/i, "i meant $1").replace(/[\u0621-\u064A]+/g, " ").replace(/\s+/g, " ").trim();
 }
+// Our patterns read at most this much of one message. A very long text made the page wait for a minute.
+export const MOST_READ = 800;
+export const short = (text) => String(text).replace(/\s{2,}/g, " ").slice(0, MOST_READ);
 // The message as simple English words with digits. English messages only change their number words.
 export const plain = (text) => wordNumbers(isArabic(text) ? fromArabic(String(text)) : plainArabic(String(text)))
   // "a day less", "2 days sooner", "slips by a day": a number of days, more or fewer.
-  .replace(/\b(a|an|one|\d{1,3}) days? (?:less|fewer|earlier|sooner)\b/gi, (_, count) => `${Number(count) || 1} fewer days`).replace(/\b(a|an|one|\d{1,3}) days? (?:more|later|longer|extra)\b|\b(?:slips?|slides?|moves?|late|later|delay\w*) by (a|one|\d{1,3}) days?\b/gi, (_, count, other) => `${Number(count ?? other) || 1} more days`)
+  .replace(/\b(?:lose|lost|losing|drop|cut) (a|one|\d{1,3}) days?\b/gi, (_, count) => `have ${Number(count) || 1} fewer days`).replace(/\b(a|an|one|\d{1,3}) days? (?:less|fewer|earlier|sooner)\b/gi, (_, count) => `${Number(count) || 1} fewer days`).replace(/\b(a|an|one|\d{1,3}) days? (?:more|later|longer|extra)\b|\b(?:slips?|slides?|moves?|late|later|delay\w*) by (a|one|\d{1,3}) days?\b/gi, (_, count, other) => `${Number(count ?? other) || 1} more days`)
   .replace(/\b(\d{1,3})(?:st|nd|rd|th) day\b/gi, "$1 days").replace(/\b(?:the )?day (?:number )?(\d{1,3})(?:st|nd|rd|th)?\b/gi, "$1 days");
 
 // ---- people who came and left ----
