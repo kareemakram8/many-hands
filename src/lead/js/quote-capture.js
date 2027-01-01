@@ -1,6 +1,6 @@
 // Takes each quote from the partner's own code as it returns to the runtime.
 // Numbers in the chat are never read. Also stops the chat from holding or withdrawing.
-import { ASK_WORDS, checkedAnswer } from "./answer-guard.js";
+import { ASK_WORDS, checkedAnswer, NEVER } from "./answer-guard.js";
 import { checkedArabic, isArabic } from "./arabic.js";
 import { digits } from "./garments.js";
 // Is this question about exactly our order? In a real run on December 31, 2026 the model wrote
@@ -16,11 +16,13 @@ export const askLine = ({ pieces, sewingDays, specVersion }) => `${ASK_WORDS} ${
 export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "", page = null } = {}) {
   talk?.listen(engine.trace);
   let factsTurn = false; // an order change or approval was tried
+  let never = false; // the message is an order that nobody can give here, so nothing starts from it
   let contacted = false; // the buyer saw at least one card to contact a partner
   const actions = engine.actions;
   const run = actions.execute.bind(actions);
   actions.execute = async (plan, confirm, invocationId) => {
     const own = location.origin;
+    if (never && plan.some(({ entry }) => entry.effect !== "read" || new URL(entry.base).origin !== own)) throw new Error("Nothing ran. Nobody can give this order in the chat. Say so.");
     for (const { entry } of plan) {
       if (new URL(entry.base).origin !== own && !(entry.name === "get_quote" && entry.effect === "read")) throw new Error("Nothing ran. Holds and withdrawals are done with the buttons on the page.");
     }
@@ -49,6 +51,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   const consent = engine.onConsent;
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
+    if (never) return "decline";
     if (partner && retry.has(partner.id)) return "decline";
     if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.other?.terms ?? order.askTerms())) { misread = true; console.info("Not sent: a question about another order, or with words that do not belong in it.", info.requestText); return "decline"; }
     if (partner && order.other?.only && !order.other.only.includes(partner.id)) return "decline"; // the buyer named another workshop
@@ -65,6 +68,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     const asked = String(args[0]), start = order.view();
     retry = new Set(asked.startsWith(ASK_WORDS) ? start.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id) : []);
     page?.turnStarts(asked);
+    never = Boolean(page) && !asked.startsWith(ASK_WORDS) && explain(asked).startsWith(NEVER);
     try {
       const before = [...(engine.history ?? [])];
       // "Ask them if they could do it in 11 days": one question about one other plan. The partners get

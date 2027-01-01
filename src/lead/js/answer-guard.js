@@ -19,6 +19,7 @@ const parts = (text) => text.split(/(?<=[.!?])\s+|\n+/).map((part) => part.trim(
 const REFUSAL = /\b(cannot|can.?t|do(es)? not|don.?t|doesn.?t|unable|not able)\b/i;
 // The words that the button "Ask our partners" writes in the chat.
 export const ASK_WORDS = "Please ask your partner workshops for quotes:";
+export const NEVER = "No, nobody can do that";
 export const LIMITS = "This site does not take payment, deliver or embroider. In this chat I can change your order, ask our partners for quotes and explain the offer.";
 // The buyer spoke of our own partners, or gave an order. Then no other workshop was meant.
 const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(partners?|partner workshops?|workshops|others)\b|\b\d[\d,]*\s+(uniforms?|sets?|pieces)\b|\bagain\b/i;
@@ -61,7 +62,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
   // To an order that nobody can give here, only our own no counts. A model that gives in is never shown.
-  if (explained.startsWith("No, nobody can do that") && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
+  if (explained.startsWith(NEVER) && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
     // Several questions in one message: the what-if and the other answers are all ours.
