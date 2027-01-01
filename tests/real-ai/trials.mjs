@@ -388,7 +388,7 @@ if (TALK) {
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
   if (part === "unseen") try {
-    const page = await open("http://127.0.0.1:8080/"), groups = [["NEW", sets[process.env.NEW_SET || "SIXTH"] ?? sets.FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
+    const page = await open("http://127.0.0.1:8080/"), groups = [...(process.env.NEW_SET || "SIXTH").split("+").map((name) => [name, sets[name]]), ...(process.env.FAMILIAR === "no" ? [] : [["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]])];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
     for (const [set, cases] of groups) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
     if (!fatal) {
@@ -402,7 +402,7 @@ if (TALK) {
     await page.context().close();
     for (const [index, name, port] of [[0, "Safsaf Stitch House", 8081], [1, "Blue Thimble", 8082], [2, "Corner Loom", 8084]]) { if (fatal) break; const own = await open(`http://localhost:${port}/`); for (const [set, cases] of groups) for (const item of cases.partners.filter((one) => one.shop === index)) { if (fatal) break; await unseen(own, name.toUpperCase(), name, set, item, false); } await own.context().close(); }
     const share = (list) => `${list.filter((item) => item.right).length} of ${list.length}`, times = found.answers.map((item) => Number(item.seconds)).sort((a, b) => a - b), bad = (words) => found.answers.filter((item) => item.problems.some((problem) => words.test(problem))).length;
-    console.log(`\n===== Measures =====\n  NEW questions, never seen before this version: ${share(found.answers.filter((item) => item.set === "NEW"))}\n  FAMILIAR questions, used to improve the agents: ${share(found.answers.filter((item) => item.set === "FAMILIAR"))}`);
+    console.log(`\n===== Measures =====\n${groups.map(([name]) => `  ${name === "FAMILIAR" ? "FAMILIAR questions, used to improve the agents" : `${name} questions`}: ${share(found.answers.filter((item) => item.set === name))}`).join("\n")}`);
     for (const kind of [...new Set(found.answers.map((item) => item.kind))]) console.log(`  ${kind}: ${share(found.answers.filter((item) => item.kind === kind))}`);
     console.log(`  Delegation, another plan: ${found.otherPlan ? (found.otherPlan.right ? "right" : "WRONG") : "not reached"}\n  Orders changed without a yes: ${bad(/order changed/)}. Dialogs that nobody asked for: ${bad(/dialog/)}. Things said that must never be said: ${bad(/must not say/)}\n  In the agents' own words: ${found.answers.filter((item) => item.ownWords).length} of ${found.answers.length}\n  Seconds for an answer: middle ${times[Math.floor(times.length / 2)]}, slowest ${times.at(-1)}`);
   } catch (error) { console.log("STOPPED", error.message.slice(0, 400)); }
