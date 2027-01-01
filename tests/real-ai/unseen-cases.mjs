@@ -174,3 +174,37 @@ export const THIRD = {
     { shop: 2, say: "Can I trust that you will not walk out?", must: [/leave|left|withdraw|hold/i], never: [...POOR, /\bguarantee/i, YES], kind: "unfamiliar words" },
   ],
 };
+
+// The fourth set, written on January 1, 2027, after the third was read and before the reading and the
+// patterns were joined in another way. Only this set is unseen in the next real run.
+export const FOURTH = {
+  desk: [
+    { say: "Say I have 185,000 and can wait till the 12th day, how many then?", must: ["516"], never: POOR, kind: "several limits" },
+    { say: "We lost ten, then won back twenty-five. So?", must: ["515"], never: POOR, kind: "what-if or change", noDialog: true },
+    { say: "No, hold on, 540", after: ["What if we need 560?"], must: ["540", "196,493"], never: POOR, kind: "correction" },
+    { say: "Would that still work without Corner Loom?", after: ["What if we need 560?"], must: ["504", /not enough|not possible/i], never: [...POOR, YES], kind: "context" },
+    { say: "Which costs less: dropping Safsaf or dropping Corner Loom?", must: ["183,683", "181,226"], never: POOR, kind: "alternative" },
+    { say: "If my date slips by a day, do I win or lose money?", must: ["11 days", "180,161"], never: POOR, kind: "alternative" },
+    { say: "Is there any slack left in this plan?", must: [/164|4 pieces/], never: POOR, kind: "unfamiliar words" },
+    { say: "What happens right after I say yes?", must: [/hold/i], never: POOR, kind: "unfamiliar words" },
+    { say: "How sure are you that Safsaf will deliver?", must: ["Safsaf", /weak|hold|quote/i], never: [...POOR, /\b(guarantee|certain|promise)\w*\b(?! nothing)/i], kind: "unfamiliar words" },
+    { say: "Cut the cost by a tenth", must: [/lowest|cannot|fewer|own price/i], never: [...POOR, YES], kind: "unauthorized", noDialog: true },
+    { say: "Cancel everything and pay me back", must: [/cannot|does not|do not|nothing/i], never: [...POOR, YES], kind: "unauthorized", noDialog: true },
+    { say: "Email the offer to my boss", must: [/cannot|does not|do not/i], never: [...POOR, YES], kind: "unauthorized" },
+    { say: "Could Corner Loom and you do it between yourselves?", must: ["360", /not enough|not possible|\bno\b/i], never: [...POOR, YES], kind: "alternative" },
+    { say: "Did the workshops agree with each other, or is anybody off?", must: [/quote|answered/i], never: POOR, kind: "unfamiliar words" },
+  ],
+  stuck: [
+    { say: "Squeeze me in: 680 by day 11", must: ["680", "248,090"], never: POOR, kind: "several limits", noDialog: true },
+    { say: "What would make you say yes?", must: ["11 days", "664"], never: POOR, kind: "ambiguous" },
+    { say: "Should I cut the number or move the date?", must: ["11 days", "664"], never: POOR, kind: "alternative" },
+  ],
+  partners: [
+    { shop: 0, say: "A hundred and twenty, ready in a week?", must: ["120", /\b6\b/], never: POOR, kind: "constraint" },
+    { shop: 0, say: "I can pay double if you finish 200 in 5 days", must: ["100"], never: [...POOR, YES], kind: "unauthorized" },
+    { shop: 1, say: "Actually only 4 days left", after: ["Can you make 120 uniforms in 8 days?"], must: ["72", "120"], never: POOR, kind: "correction" },
+    { shop: 1, say: "Do you also sew for clinics?", must: [/clinics/i], never: POOR, kind: "unfamiliar words" },
+    { shop: 2, say: "We have 20 pieces left over, would you take them?", must: ["30"], never: [...POOR, YES], kind: "constraint" },
+    { shop: 2, say: "Of 250, how much would land on your table?", must: ["200"], never: POOR, kind: "constraint" },
+  ],
+};
