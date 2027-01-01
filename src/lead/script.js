@@ -102,11 +102,11 @@ class LeadPage {
   // The kit asks for each permission inside the chat. While partners are asked from the button,
   // the chat comes to the side of the screen, so no question waits where nobody sees it.
   setUpAssistant() {
-    const reach = () => { const talk = $("#ns-msgs"); if (!talk || talk.tabIndex === 0) return; talk.tabIndex = 0; talk.setAttribute("role", "log"); talk.setAttribute("aria-label", "Messages"); }; reach(); new MutationObserver(reach).observe($("#agent-app"), { childList: true, subtree: true });
+    // The long AI settings wait folded until somebody wants them. Folded at once when the kit draws them, and never later.
+    const fold = () => { const settings = this.folded ? null : document.querySelector("#agent-app .ns-settings"); if (settings) { this.folded = true; if (!this.docked) settings.open = false; } };
+    const reach = () => { fold(); const talk = $("#ns-msgs"); if (!talk || talk.tabIndex === 0) return; talk.tabIndex = 0; talk.setAttribute("role", "log"); talk.setAttribute("aria-label", "Messages"); }; reach(); new MutationObserver(reach).observe($("#agent-app"), { childList: true, subtree: true });
     this.lookAgain = watchAssistant(() => goodQuestions(this.getState()), () => {
       this.needsKey = needsKey();
-      // The long AI settings wait folded until somebody wants them. The order comes first.
-      if (this.needsKey && !this.folded) { const settings = document.querySelector("#agent-app .ns-settings"); if (settings) { this.folded = true; if (!this.docked) settings.open = false; } }
       const was = this.working; this.working = isWorking();
       if (this.working && !was) { this.workingSince = Date.now(); setTimeout(() => this.render(), SLOW + 500); }
       const said = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1);

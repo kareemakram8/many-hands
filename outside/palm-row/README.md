@@ -50,7 +50,7 @@ It signs every answer with Ed25519 (`signing.py`, checked with the values of RFC
 
 ## Put it on the web for free
 
-These steps are for the free plan of [PythonAnywhere](https://www.pythonanywhere.com/), which needs no bank card. We tested `wsgi.py` on a computer, and **not yet at that host**.
+These steps are for the free plan of [PythonAnywhere](https://www.pythonanywhere.com/), which needs no bank card. Its web app ends after one month, unless you renew it on the **Web** page. We tested `wsgi.py` on a computer, and **not yet at that host**.
 
 1. Make a free account. Your address will be `https://YOURNAME.pythonanywhere.com`.
 2. **Files**: make the folder `palm-row`, and upload `agent.py`, `rules.py`, `signing.py`, `wsgi.py` and `shop.json`.
@@ -64,7 +64,7 @@ These steps are for the free plan of [PythonAnywhere](https://www.pythonanywhere
        from wsgi import application
 
 6. Turn on **Force HTTPS**, and press **Reload**.
-7. Test it: `node contract/conformance.mjs https://YOURNAME.pythonanywhere.com`
+7. Test it: `node contract/conformance.mjs https://YOURNAME.pythonanywhere.com`. The full list of checks is in [publishing](../../docs/publishing.md).
 8. Write the address in `sites.config.json`, in `lead.outside[0].live`, and publish Three Needles again.
 
 ## Test it

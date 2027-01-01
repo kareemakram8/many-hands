@@ -9,7 +9,7 @@ January 1, 2027. Branch `agents/experience-audit`, made from `agents/integration
 - All five tasks could be finished before the audit, if the visitor had an AI key. Without one, nobody could get past the first button.
 - 20 problems were found. 17 are corrected, one is made smaller, and two are open.
 - The same journeys were walked again on a desktop, a tablet and a phone. Every task was finished, and the order was compared with the exact numbers each time.
-- **Recommendation: ready for a test with real people who have a working AI key. Not ready for judges until the AI service for judges is online.**
+- **Recommendation: ready for a test with real people.** For judges, the AI service should also be online, because only then they see the agents talk. See "Closure" at the end.
 
 ## How it was done
 
@@ -155,3 +155,54 @@ Two kinds of old expectations were affected. One label in `recovery-page` change
 ## Recommendation
 
 Ready for human testing, if the tester gets a working AI key or the judges' service. Ask each person for three things: get 500 uniforms held, let Blue Thimble make fewer pieces and go on, and say in their own words what "approved" and "held" mean.
+
+## Closure, January 1, 2027, later the same day
+
+The audit above describes the version `6756689`. This part describes what came after it. Three things must not be mixed:
+
+| What | State |
+| --- | --- |
+| **Built** | Yes |
+| **Tested by programs**, with a scripted AI | Yes, in Chrome, Firefox, WebKit and Safari on GitHub |
+| **Tested by people**, with a real AI, a screen reader or a real phone | **No** |
+
+**Priority 5 is finished only when the third row is done.**
+
+### The open findings
+
+| Finding | Now | Who does the rest |
+| --- | --- | --- |
+| 1. Judges need an AI key | The service is prepared: settings, secrets, states, checks and undo are in [publishing](publishing.md). **Not deployed.** | The owner |
+| 2. Palm Row is not online | Steps, five checks and undo are in [publishing](publishing.md#1-palm-row-at-pythonanywhere). New: a free web app there ends after one month. **Not deployed.** | The owner |
+| 3. Links to documents | Each link leads to a file that exists, and `tests/links.test.mjs` keeps it so. They open for visitors after the merge into `four-sites` | The merge |
+| 4. Waiting for a real AI | Known: 6 to 25 seconds in nine of ten counted orders on December 30, on an older version. **Not measured for this version**: the free amount of January 1 was used up. A scripted AI with 8 seconds for each answer needed 41 seconds, and the page stayed clear | Claude after 2:00 am on January 2, or the owner with the [commands](priority-5-human-test.md#how-long-a-real-ai-takes) |
+| 5. No real person | A 15-minute test, word for word, is ready: [human test](priority-5-human-test.md) | The owner |
+
+### What changed on the page
+
+| Area | Change | Why it helps a new visitor |
+| --- | --- | --- |
+| Ordering without AI | **Ask without AI**: after the buyer's yes for each workshop, our code puts the same question to the same public action of each partner's site. The same rules accept or refuse the answers. The page says "No AI took part" | Nobody is stopped by a missing key, a failing AI or a used-up free amount |
+| First impression | The long AI settings wait folded, until somebody wants them | The order is the first thing to see, and not a form for keys |
+| Waiting | "This often takes 10 to 30 seconds", and after 40 seconds "the AI is slow now". Before, it promised "a few seconds" | The time is honest |
+| After a failing AI | The panel names both ways on | No dead end |
+| Outside workshop | A question in the offer: "Could a workshop from outside do better?" | It can be found where it matters, and not only at the end of the page |
+| Keyboard | Offer, approval and both holds can be done without a mouse | Tested by a program in Chrome |
+
+The way without AI is new behaviour. The agents are still the main way, and the button appears only when there is no key or when the agents could not finish. It gives no right to anybody: it can only ask for a quote.
+
+### Scores after this
+
+Again the judgement of the builder, and not a measurement. First impression 8 (was 7.5). Ordering 8.5 (was 7). Outside workshop 8 (was 7.5). Judge's whole experience 7.5 (was 7): a judge can now finish everything, and still sees no agents talk until the AI service is online. The others stay as they are. **No score should go higher before a person has used it.**
+
+### Tests of this part
+
+`node --test "tests/*.test.mjs"` for the rules and links, and with `KIT MODULES` behind each: `tests/without-ai.mjs` (18 checks), `tests/journeys.mjs` (88 checks in three sizes), `tests/experience.mjs`, `tests/modes.mjs`, `tests/byok.mjs`, `tests/story.mjs`, `tests/recovery-page.mjs`, `tests/trust-page.mjs`, `tests/outside-page.mjs`. GitHub runs all of them for each push.
+
+Two checks failed on the way. The AI settings folded a moment too late, so that they could close under a fast hand: corrected on the page. One check measured folded settings that nobody can see: it opens them first now.
+
+### What only the owner can do
+
+1. Try this version, and do one [human test](priority-5-human-test.md).
+2. Do the [accessibility tests](accessibility-tests.md): screen reader, keyboard, zoom. Phone, tablet and voice control on a phone need the published sites.
+3. Decide about [publishing](publishing.md).
