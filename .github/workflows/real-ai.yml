@@ -6,7 +6,7 @@ name: Real AI tests
 on:
   workflow_dispatch:
   push:
-    branches: ["agents/understanding"]
+    branches: ["agents/understanding", "agents/integration"]
     paths: ["tests/real-ai/request.json"]
 permissions:
   contents: read

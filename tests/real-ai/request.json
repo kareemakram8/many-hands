@@ -1,1 +1,1 @@
-{"commit": "be5cc61d6bb4f292445c20105b7f37e647e92710", "runs": ["unseen", "read"], "newTests": true, "newSet": "FOURTH", "sets": ["FOURTH", "UNSEEN", "SEEN"], "why": "The baseline: the exact starting version of the overnight work, with the 66 familiar and the 23 new questions"}
+{"commit": "da018ee2b7b50e196a67c4b39f3372b798ddefbb", "runs": ["pilot"], "newTests": false, "why": "One uncounted practice order on the combined version: is there any free amount left today?"}
