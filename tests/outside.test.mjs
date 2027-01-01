@@ -173,6 +173,10 @@ hostile("taking it in ends an earlier approval. It can never be held, and never 
   for (const kind of ["hold", "check"]) assert.equal(one.beginRequest("outside_x", kind).code, "no_holds"); assert.equal(one.allHeld(), false); assert.equal(one.acceptQuote({ origin: stranger.origin, name: "get_quote", args: one.askTerms(), status: "succeeded", ticket: one.ticket(), result: { ok: true } }).code, "wrong_origin");
   const again = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote, storage: one.storage, now }); assert.equal(again.view().partners.find((partner) => partner.outside).share, 60, "it survives a reload"); one.startOrder({ pieces: 480, days: 10 }); assert.ok(!one.view().partners.some((partner) => partner.outside) && !one.outside("outside_x"), "a new order starts without it");
 });
+hostile("what-ifs: it counts for this order only, and it may leave like any other", async () => {
+  const { whatIf } = await import("../dist/three-needles/js/what-if.js"), { one } = await answered((body) => body); one.outsideUse("outside_x", true); const limits = Object.fromEntries(PARTNERS.map(({ id }) => { const args = one.askTerms(), result = shops[id].explained(shops[id].quote(args), args); return [id, result]; })), rules = { lead: LEAD, partners: one.partners.map(({ outside, ...partner }) => partner), config: CONFIG, ownQuote, limits }, view = one.view(), start = everything(one);
+  assert.match(whatIf(view, rules, { pieces: 600 }).words, /We have no quote from Hollow Reed Sewing, so it is not counted/); assert.equal(whatIf(view, rules, { without: ["outside_x"] }).possible, true); assert.match(whatIf(view, rules, { without: [PARTNERS[1].id] }).words, /Hollow Reed Sewing would make 60/); assert.equal(everything(one), start);
+});
 hostile("a quote for one order is never used for another", async () => { const { one } = await answered((body) => body); const entry = { ...one.outside("outside_x") }; one.startOrder({ pieces: 480, days: 10 }); one.outsideSave("outside_x", entry); assert.equal(one.outsideUse("outside_x", true).code, "expired"); });
 
 // ---- the compatibility test that other developers run ----

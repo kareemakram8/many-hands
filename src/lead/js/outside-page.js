@@ -15,7 +15,7 @@ const upper = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 export function steps(entry, view) {
   const partner = view.partners.find((item) => item.id === entry.id), inOffer = Boolean(partner?.share), asked = entry.questions > 0, answered = ["checked", "proposal", "said_no", "not_valid"].includes(entry.stage), valid = ["checked", "proposal", "said_no"].includes(entry.stage);
   const all = [["Found", true, "Its card is readable"], ["Asked", asked, asked ? "After your yes" : "Not yet"], ["Answered", answered, entry.stage === "asking" ? "Waiting" : answered ? "An answer came" : entry.stage === "no_answer" ? "No answer" : "Not yet"],
-    ["Checked", valid, valid ? "By our code" : entry.stage === "not_valid" ? "It failed" : "Not yet"], ["In the offer", inOffer, inOffer ? `${partner.share} pieces` : "No"], ["Approved by you", inOffer && view.approved, inOffer && view.approved ? "The whole offer" : "No"], ["Held", false, "Not possible here"]];
+    ["Checked", valid, valid ? "The numbers fit" : entry.stage === "not_valid" ? "It failed" : "Not yet"], ["In the offer", inOffer, inOffer ? `${partner.share} pieces` : "No"], ["Approved by you", inOffer && view.approved, inOffer && view.approved ? "The whole offer" : "No"], ["Held", false, "Not possible here"]];
   return all.map(([name, done, detail]) => ({ name, done, detail }));
 }
 // What its quote does to this order, in words that a buyer can check. effect: from LeadOrder.outsideEffect.
@@ -102,6 +102,9 @@ export class OutsidePage {
     const fresh = entries.map((entry) => this.order.outsideFresh(entry.id)), made = JSON.stringify([entries, fresh, offer.version, view.approved, this.busy]);
     if (made === this.shown) return;
     this.shown = made;
+    // One short sentence for a screen reader, and not the whole list again.
+    const news = entries.map((entry) => `${entry.name}: ${{ found: "found", asking: "asked, waiting", checked: "its quote is checked", proposal: "it proposes other terms", said_no: "it gave no quote", not_valid: "its answer is not used", no_answer: "no answer" }[entry.stage]}${entry.used ? ", in the offer" : ""}`).join(". ");
+    if ($("#outside-news").textContent !== news) $("#outside-news").textContent = news;
     const focus = document.activeElement?.closest?.("[data-outside]")?.dataset.outside, label = document.activeElement?.textContent;
     $("#outside-list").replaceChildren(...entries.map((entry, index) => this.card(entry, fresh[index], view, job)));
     if (focus) { const card = document.querySelector(`[data-outside="${focus}"]`); ([...card?.querySelectorAll("button, summary") ?? []].find((item) => item.textContent === label) ?? card?.querySelector("h3"))?.focus(); }
@@ -115,7 +118,7 @@ export class OutsidePage {
     card.append(this.result(entry, fresh, view, job));
     const buttons = make("div", "row-buttons"), add = (words, act, main = false) => { const button = make("button", main ? "main-button" : "quiet", words); button.type = "button"; button.disabled = Boolean(this.busy); button.addEventListener("click", act); buttons.append(button); };
     const left = MOST_QUESTIONS - entry.questions, useful = entry.stage === "checked" && fresh && !entry.used && effectWords(this.order.outsideEffect(entry.id), entry.id, entry.name, job.pieces).takes > 0;
-    if (useful) add("Take it into the offer", () => this.use(entry.id, true), true);
+    if (useful) add("Take it into the offer", () => this.use(entry.id, true), !entry.answer.wordsHidden);
     if (entry.used) add("Take it out of the offer", () => this.use(entry.id, false));
     if (!entry.used && entry.stage !== "asking" && left > 0) add(entry.questions ? "Ask again" : "Ask for a quote", () => this.ask(entry.id), !entry.questions);
     if (!entry.used && entry.stage !== "asking") add("Remove", () => { this.order.outsideGone(entry.id); this.say(""); $("#outside-address").focus(); });
@@ -149,7 +152,7 @@ export class OutsidePage {
     if (quote) {
       const all = quote.canMake === entry.asked.pieces, effect = this.order.outsideEffect(entry.id), { words, takes } = effectWords(effect, entry.id, entry.name, job.pieces), share = view.partners.find((partner) => partner.id === entry.id)?.share ?? 0;
       say(`It offers ${all ? `all ${quote.canMake} sets` : `${quote.canMake} of the ${entry.asked.pieces} sets`} at ${money(quote.pricePerPiece)} each, with us by ${day(quote.deliverOn)}. Its smallest order is ${quote.minimumPieces}.`, "stranger-main");
-      if (!fresh) { box.dataset.tone = "bad"; say(`This quote ended at ${clock(quote.expiresAt)}.${entry.used ? " You cannot approve the offer with it. Take it out of the offer, and ask again if you want." : " Ask again for a new one."}`); }
+      if (!fresh) { box.dataset.tone = "bad"; say(`This quote ended at ${clock(quote.expiresAt)}.${entry.used && view.approved && share ? " You approved the offer while it still counted, but nothing was ever reserved. Agree on the pieces with the workshop itself." : entry.used ? " You cannot approve the offer with it. Take it out of the offer, and ask again if you want." : " Ask again for a new one."}`); }
       else if (entry.used) say(share ? `In the offer with ${share} pieces. It is a quote and not a reservation: ${entry.name} has set nothing aside.` : "On standby: the offer does not need it now.");
       else { say(words); if (takes) box.append(this.compare(effect)); say("It is not in your offer. You decide. If you take it in, you approve the whole new offer yourself."); }
       if (fresh) say(`The quote counts until ${clock(quote.expiresAt)}.`, "quietly");
