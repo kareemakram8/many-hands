@@ -106,9 +106,10 @@ export class Mind {
 
   // "How risky is that?", "Who would make the extra ones?", "Let's do that": about the plan that we just
   // spoke about, and not about the order. Every number comes from the same rules.
+  // "This plan" is the offer on the page, as in our own button "What is the weak point of this plan?"
   aboutPlan(view) {
     const words = digits(this.question), { plan } = this;
-    if (!plan?.order || this.age || !REFERS.test(words) || /\b(now|my order|the order|this offer|real)\b/i.test(words)) return null;
+    if (!plan?.order || this.age || !REFERS.test(words) || /\b(now|my order|(the|this|our) (order|offer|plan)|real)\b/i.test(words)) return null;
     const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`, name = plan.scenario, label = "It is only a what-if. Your order has not changed.", nameOf = (id) => (id === this.lead.id ? "we" : this.nameOf(id)), changes = { ...plan.order, without: plan.without ?? [], caps: plan.caps ?? {} };
     if (/\b(two|both|which( one)?|better|worse|cheaper)\b/i.test(words) && /\b(two|both|of (them|those|these)|or the (first|other))\b/i.test(words)) {
       const [one, two] = this.plans.slice(-2); if (!two || one.total === null || two.total === null) return null;
