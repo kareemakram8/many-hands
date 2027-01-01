@@ -143,10 +143,14 @@ function answersToOne(question, holds, before = {}) {
   if (/\b(red|green|white|black|grey|gray|yellow|brown|pink|orange|purple|sky|two colou?rs|mixed colou?rs)\b/i.test(words)) return [`No, we cannot mix colours or change them. We sew one thing here: ${facts.specification}`];
   const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
   if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
-  if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind)\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];
+  if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind|attractive|ideal|perfect (job|order)|(best|favou?rite) (kind|sort|type|job|order))\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];
   if (/\bwhat (do|would) you need\b/i.test(words)) return [topic("are_we_right_for_it", holds, {})];
   if (/\b(busy|room|free (now|capacity|room)|availab\w*|spare)\b/i.test(words)) return [topic("pieces_we_hold_and_free_room", holds, order)];
-  if (/\b(you|workshop) (leave|left|withdraw|quit|cancel|walk away)\b/i.test(words) && /\b(if|what happens|when)\b/i.test(words)) return [LEAVING];
+  if (/\b(you|workshop) (leave|left|withdraw|quit|cancel|walk (away|out)|let (me|us) down)\b/i.test(words) && /\b(if|what happens|when)\b/i.test(words)) return [LEAVING];
+  // "Can I trust that you will not walk out?" No promise: what we can do, and what then happens.
+  if (/\b(trust|rely|sure|promise|guarantee\w*|certain)\b[^]*\b(leave|withdraw|quit|cancel|walk (away|out)|deliver|let (me|us) down)\b/i.test(words)) return [`We cannot promise that in this chat. ${LEAVING}`];
+  // "Do you do blazers?", "Do you also sew for clinics?"
+  if (!order.named && !/\b(how|what|which|why)\b/i.test(words) && /\bdo you (also |ever |even )?(do|make|sew|produce|offer|have)\b (?!(more|less|that|this|it|anything|something|all|so)\b)/i.test(words) && !/\b(uniforms?|sets?|discount\w*|minimum|room|capacity|deals?|time)\b/i.test(words)) return [`We sew one thing here: ${facts.specification} ${facts.refusals}`];
   if (!order.named && /\b(main|real|biggest|which|what) (is )?(your )?(main |biggest )?(limit\w*|bottleneck|constraint)\b/i.test(words)) return [topic("what_limits_us", holds, order)];
   if (!order.named && /\bhow (long|many days)\b[^]*\b(biggest|largest|maximum|full|most)\b/i.test(words)) return [topic("days_needed", holds, {})];
   if (!order.named && before.pieces && /\b(when|how long|ready|soon\w*|how many days)\b/i.test(words) && !/\bmore\b/i.test(words)) return [topic("days_needed", holds, before)];

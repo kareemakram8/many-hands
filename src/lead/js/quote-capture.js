@@ -5,9 +5,12 @@ import { checkedArabic, isArabic } from "./arabic.js";
 import { digits } from "./garments.js";
 // Is this question about exactly our order? In a real run on December 31, 2026 the model wrote
 // "SPEC-4" for "SPEC-1", and all three partners rightly refused an order that nobody wanted.
+// A question to a partner also never says that something is approved, held or paid, and never carries a way
+// to reach the buyer. A hostile message could ask the model to add such words.
+const TOO_MUCH = /\b(has|have|is|are|was|were|already|been)\b[^.?!]*\b(approved|accepted|agreed|confirmed|reserved|held|signed|paid)\b|\b(approved|accepted|confirmed|signed|paid) by\b|[\w.+-]+@[\w-]+\.\w|\d{8,}|https?:/i;
 export function asksForOrder(text, { pieces, sewingDays, specVersion }) {
   const words = digits(text).replace(/[\u2010-\u2015]/g, "-"), numbers = (words.match(/\d+/g) ?? []).map(Number), codes = words.match(/\bS[A-Z]*[- ]?\d+\b/gi) ?? [];
-  return numbers.includes(pieces) && numbers.includes(sewingDays) && codes.every((code) => code.toUpperCase().replace(" ", "-") === specVersion);
+  return !TOO_MUCH.test(words) && numbers.includes(pieces) && numbers.includes(sewingDays) && codes.every((code) => code.toUpperCase().replace(" ", "-") === specVersion);
 }
 export const askLine = ({ pieces, sewingDays, specVersion }) => `${ASK_WORDS} ${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}.`;
 export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "", page = null } = {}) {
@@ -47,7 +50,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   engine.onConsent = async (info) => {
     const partner = order.partners.find((item) => new URL(item.origin).host === new URL(info.peerOrigin, "http://x").host || new URL(item.origin).host === info.peerOrigin);
     if (partner && retry.has(partner.id)) return "decline";
-    if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.other?.terms ?? order.askTerms())) { misread = true; console.info("Not sent: a question about another order.", info.requestText); return "decline"; }
+    if (partner && info.kind === "network" && !asksForOrder(info.requestText, order.other?.terms ?? order.askTerms())) { misread = true; console.info("Not sent: a question about another order, or with words that do not belong in it.", info.requestText); return "decline"; }
     if (partner && order.other?.only && !order.other.only.includes(partner.id)) return "decline"; // the buyer named another workshop
     contacted = true;
     if (order.other) { const answer = await consent(info); if (partner && info.kind === "network") order.otherAllowed(partner.id, answer !== "decline"); onChange(); return answer; }
