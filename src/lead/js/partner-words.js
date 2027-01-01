@@ -50,7 +50,7 @@ function otherNumbers(words, quote) {
 }
 
 // The words that a quote can stand for. A sentence with any other word says more than the quote.
-const QUOTE_WORDS = new Set(contentWords("make sewing sewn pieces uniform uniforms sets order orders price prices each cost costs egyptian pounds total sum minimum smallest least maximum most limit limits capacity days workshop workshops partner rest part offer quote quotes need needs time requested request asked full whole spec specification rules pace daily unit units single start starts amount quantity number possible refuse reached reach small large"));
+const QUOTE_WORDS = new Set(contentWords("make give gives sews sewing sewn pieces uniform uniforms sets order orders price prices each cost costs egyptian pounds total sum minimum smallest least maximum most limit limits capacity days workshop workshops partner rest part offer quote quotes need needs time requested request asked full whole spec specification rules pace daily unit units single start starts amount quantity number possible refuse reached reach small large"));
 const ABOUT_QUOTE = /\d|\b(all|rest|most|part|more days|limit|minimum|smallest|too (small|large|few|many)|price|refuse)\b/i;
 // The buyer, this order, another company, or a moment. Without evidence, such a sentence is a claim about the order.
 const ABOUT_ORDER = /\b(you|your|yours|everything|everybody|this order|the order|them|these|those|it|half|first|next|three needles|other (workshops?|partners?|schools?)|safsaf|blue thimble|corner loom)\b/i;

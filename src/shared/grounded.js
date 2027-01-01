@@ -10,7 +10,9 @@ export const contentWords = (text) => (String(text).toLowerCase().match(/[a-z][a
 // strict: for a "why" question. A reason is exactly what a model likes to invent, so there every
 // word that matters must be ours.
 // short: a short sentence with one strange word counts too, for a question that our own rules cannot answer.
-export function ungrounded(text, sources, { strict = false, short = false } = {}) {
+// names: who is spoken of. A name is in every sentence about a partner, true or false, so it is no evidence for it.
+export function ungrounded(text, sources, { strict = false, short = false, names = [] } = {}) {
+  const named = new Set(contentWords(names.join(" ")));
   const known = new Set(contentWords(sources.join(" ")));
-  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = contentWords(sentence), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : strange.length > (short && !/\b(no|not|nothing|nobody|none|cannot|never)\b|n['\u2019]t\b/i.test(sentence) ? 0 : 1) && strange.length / all.length >= 0.5 && (!short || all.length > 1); }) ?? null;
+  return String(text).split(/(?<=[.!?])\s+|\n+/).find((sentence) => { const all = contentWords(sentence).filter((word) => !named.has(word)), strange = all.filter((word) => !known.has(word)); return strict ? strange.length > 0 : strange.length > (short && !/\b(no|not|nothing|nobody|none|cannot|never)\b|n['\u2019]t\b/i.test(sentence) ? 0 : 1) && strange.length / all.length >= 0.5; }) ?? null;
 }

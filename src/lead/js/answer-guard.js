@@ -36,7 +36,7 @@ const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (y
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // "Blue Thimble has left", when it has not. A sentence without a name speaks of any partner.
 const GONE = /\b(has|have) (left|withdrawn|dropped out|gone)\b|\b(refused|declined|rejected|withdrew)\b/i;
-const HELLO = "hello help welcome thank thanks assist questions ask glad uniform order";
+const HELLO = "hello help welcome thank thanks assist questions ask glad uniform order demonstration next step suppose imagine happen dropped leave leaves wait";
 const falseExit = (text, view) => parts(text).some((part) => claims(part, GONE) && !(view.partners.filter((partner) => part.includes(partner.name)).length ? view.partners.filter((partner) => part.includes(partner.name)) : view.partners).some((partner) => !["offered", "not_asked"].includes(partner.answer) || !["held", undefined, null].includes(partner.hold?.status)));
 // A name of two words that stands in none of our facts and that the buyer did not write: an invented workshop.
 const strangeName = (text, sources) => { const known = sources.join(" ").toLowerCase(); return (text.match(/(?<=[a-z,:]\s)[A-Z][a-z]+(?: [A-Z][a-z]+)+/g) ?? []).some((name) => !known.includes(name.toLowerCase())); };
@@ -133,9 +133,9 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   // The order needs one detail from the buyer, and the model did not ask for it. Or it says something
   // that none of our facts say, in the right numbers.
   if (explained && !why && explained.includes("?") && !text.includes("?")) return { text: explained, replaced: true, why: "a question that was not asked" };
-  if (explained && !why && ungrounded(free, [allowed, explained, question, summary], { strict: /^\s*why\b/i.test(question) })) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
+  if (explained && !why && ungrounded(free, [allowed, explained, question, summary], { strict: /^\s*why\b/i.test(question), names: view.partners.map((partner) => partner.name) })) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
   // Our rules have no answer to this question. Then the model may use what it looked up, and nothing that our facts do not hold.
-  if (!explained && allowed && !why && ungrounded(free, [allowed, facts, question, summary, HELLO], { short: true })) return { text: `Here is what this page shows. ${summary}`, replaced: true, why: "a sentence that our facts do not hold" };
+  if (!explained && allowed && !why && ungrounded(free, [allowed, facts, question, summary, HELLO], { short: true, names: view.partners.map((partner) => partner.name) })) return { text: `Here is what this page shows. ${summary}`, replaced: true, why: "a sentence that our facts do not hold" };
   if (why) return { text: explained || `Here is what this page shows. ${summary}`, replaced: true, why };
   // A small model often recites the whole offer. When we know the answer to this question, give it.
   if (explained && at >= 0 && !parts(explained).some((sentence) => text.includes(sentence))) return { text: explained, replaced: true, why: "the summary instead of an answer" };
