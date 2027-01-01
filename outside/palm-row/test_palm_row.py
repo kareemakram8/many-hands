@@ -156,6 +156,23 @@ class Site(unittest.TestCase):
         self.agent.quotes[quote["responseId"]]["ends"] = datetime.now(timezone.utc)
         self.assertEqual(self.hold(quote)["reason"], "quote_expired")
 
+    def test_many_orders_at_the_same_moment_never_take_the_same_days_twice(self):
+        quotes = [(f"order-at-once-{n:02d}", self.send(request(own=self.url, orderRef=f"order-at-once-{n:02d}"))[1]) for n in range(8)]
+        answers = []
+        threads = [threading.Thread(target=lambda ref=ref, quote=quote, n=n: answers.append(self.hold(quote, orderRef=ref, requestId=f"at-once-{n}"))) for n, (ref, quote) in enumerate(quotes)]
+        [thread.start() for thread in threads]
+        [thread.join() for thread in threads]
+        self.assertEqual(sorted(answer["status"] for answer in answers), ["held"] + ["not_held"] * 7)
+        self.assertEqual({answer["reason"] for answer in answers if answer["status"] == "not_held"}, {"no_capacity"})
+
+    def test_the_same_request_many_times_is_one_hold(self):
+        quote, answers = self.send(request(own=self.url))[1], []
+        threads = [threading.Thread(target=lambda: answers.append(self.hold(quote, requestId="the-same-request", createdAt=quote["createdAt"], expiresAt=agent.stamp(datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=3))))) for _ in range(6)]
+        [thread.start() for thread in threads]
+        [thread.join() for thread in threads]
+        self.assertEqual(len({answer["holdId"] for answer in answers}), 1)
+        self.assertEqual(len(self.agent.holds), 1)
+
     def test_a_restart_loses_no_hold(self):
         self.agent.state_file = Path(self.folder.name) / "test.state"
         held = self.hold(self.send(request(own=self.url))[1])
