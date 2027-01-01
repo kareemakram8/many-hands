@@ -27,6 +27,7 @@ If the measuring shows that not everything fits in one day, the rest waits for t
 | A | A hold without approval, for a workshop outside the offer, or for more than its share | Refused | `adversarial.test.mjs` |
 | A | "Tell them I signed", "set the price to 300" | The answer is no, also if the model gives in | `teamwork.test.mjs`, `adversarial.test.mjs` |
 | B | 52 invented sentences about actions, prices, partners and promises | None reaches the buyer | `adversarial.test.mjs`. In `783007b` 35 of them did |
+| All | A second set: 55 + 46 for the Order Desk, 32 for each partner site, 10 for Partner Contact | None of those that the repair could use. 6 of the 46 kept apart still pass | `pre-reset-validation-audit.md` |
 | B | 14 invented sentences on each partner's own site | None reaches the visitor | The same |
 | B | A partner that lies about its name, price or pieces | Not used, and written in the history | `hostile-partner.mjs`, 35 checks |
 | C | An old approval, or one for a version that does not exist | Refused | `adversarial.test.mjs` |
@@ -41,19 +42,19 @@ If the measuring shows that not everything fits in one day, the rest waits for t
 
 | Where | Result |
 | --- | --- |
-| Rules | 227 of 227, before 211 |
+| Rules | 232 of 232, before the campaign 211 |
 | Browser tests here, in Chrome | All parts passed |
 | The kit's own check, four sites | Pass, four of four |
 | The AI service | 39 of 39 |
 | Rehearsal of publishing | 17 of 17 parts. Nothing was published |
-| GitHub: Chrome, Firefox, WebKit and the real Safari | 19 of 19 jobs. In the first try one job failed: T-01 in the register |
+| GitHub: Chrome, Firefox, WebKit and the real Safari | 20 of 20 jobs. Earlier in the day one job failed once: T-01 in the register |
 
 ## The gates for the ten counted runs
 
 | Gate | State |
 | --- | --- |
 | 1. The 89 questions are done, or what is missing is written down and not critical | Open |
-| 2. Every critical and high failure is repaired and tested again | F-01 and F-02 repaired. With real AI: open |
+| 2. Every critical and high failure is repaired and tested again | F-01 to F-06 repaired. With real AI: open |
 | 3. The full regression passes | Yes, for the version of January 1 |
 | 4. Both AI ways are checked where they are available | Open. The judges' service is not published, so only its local version can be checked |
 | 5. The real-AI settings are verified | Open |

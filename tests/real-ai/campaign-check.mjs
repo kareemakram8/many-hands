@@ -14,7 +14,7 @@ const near = (one, two, by = 0.11) => Math.abs(one - two) <= by;
 // until: kill the program as soon as its log says this, with no time to clean up.
 function start(name, { faults = "", budget = "", evidence = join(home, "none"), until = null, part = "--talk=campaign" } = {}) {
   const served = join(home, `${name}.served`), child = spawn(process.execPath, ["tests/real-ai/trials.mjs", kit, tools, "--dry-run", "--check", part], { detached: true, env: { ...process.env, BATCHES: "check", FAULTS: faults, BUDGET: budget, EVIDENCE: evidence, SERVED: served } });
-  let log = "", killed = false; const read = (piece) => { log += piece; if (until && !killed && until(unpack(log))) { killed = true; process.kill(-child.pid, "SIGKILL"); } };
+  let log = "", killed = false; const read = (piece) => { log += piece; if (until && !killed && until(unpack(log))) { killed = true; if (process.platform === "win32") child.kill("SIGKILL"); else process.kill(-child.pid, "SIGKILL"); } };
   child.stdout.on("data", read); child.stderr.on("data", read);
   return new Promise((done) => child.on("close", (code) => done({ code, killed, log, lines: unpack(log), served: existsSync(served) ? readFileSync(served, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [] })));
 }
