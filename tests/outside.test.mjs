@@ -8,11 +8,11 @@ import { LeadOrder } from "../dist/three-needles/js/lead-order.js";
 import { CONFIG, LEAD, PARTNERS } from "../dist/three-needles/js/partners.js";
 import { quote as ownQuote } from "../dist/three-needles/js/workshop.js";
 import { ask, discover } from "../dist/three-needles/js/outside-client.js";
-import { clean, dayAfter, quoteRequest, readAddress, readResponse } from "../dist/three-needles/js/outside-rules.js";
-import { PROFILE, RESPONSE } from "../dist/three-needles/js/workshop-quote.js";
+import { clean, dayAfter, holdRequest, quoteRequest, readAddress, readHold, readResponse } from "../dist/three-needles/js/outside-rules.js";
+import { HOLD_RESPONSE, PROFILE, RESPONSE } from "../dist/three-needles/js/workshop-quote.js";
 import { problems } from "../contract/schema-check.mjs";
 import { shops } from "./network.mjs";
-import { startPalmRow, startStranger } from "./outside-servers.mjs";
+import { canHold, publicKey, signed, startPalmRow, startStranger } from "./outside-servers.mjs";
 const HERE = "http://127.0.0.1:8080", ours = [{ name: LEAD.name, origin: HERE }, ...PARTNERS.map(({ name, origin }) => ({ name, origin }))], rules = { ours, known: [], category: "school_uniform_set", unit: "set", currency: "EGP" }, fast = { wait: 700, pause: 20 };
 const shelf = () => { const map = new Map(); return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) }; };
 let clock = 0; const now = () => Date.now() + clock;
@@ -24,9 +24,17 @@ async function bring(one, origin, id = "outside_x", more = {}) {
   const card = await discover(origin, rules, fast); if (!card.ok) return { step: "card", ...card };
   const request = more.request ?? requestFor(one, card.found), reply = await ask(card.found, request, { ...fast, ...more.options }); if (!reply.ok) return { step: "ask", ...reply };
   const read = readResponse(reply.body, { request, workshop: card.found, now: now(), seen: more.seen, ours }); if (!read.ok) return { step: "read", ...read };
-  one.outsideSave(id, { ...card.found, stage: read.quote ? "checked" : read.proposal ? "proposal" : "said_no", questions: 1, quote: read.quote ? { ...read.quote, orderRef: one.ticket() } : null, proposal: read.proposal ?? null });
-  return { step: "done", found: card.found, request, body: reply.body, ...read };
+  one.outsideSave(id, { ...card.found, stage: read.quote ? "checked" : read.proposal ? "proposal" : "said_no", questions: 1, quote: read.quote ? { ...read.quote, orderRef: one.ticket() } : null, proposal: read.proposal ?? null, answer: { responseId: read.responseId }, asked: { deliverBy: request.deliverBy } });
+  return { step: "done", signed: reply.signed, found: card.found, request, body: reply.body, ...read };
 }
+// Ask it to hold, check or release, as the page does it after the buyer's yes.
+async function holding(one, kind, id = "outside_x", edit = {}) {
+  const entry = one.outside(id), share = one.shareOf(id), start = kind === "release" ? { ok: true } : one.beginRequest(id, kind); if (!start.ok) return start;
+  const request = holdRequest({ me: { id: HERE, name: LEAD.name }, workshop: entry, action: kind, orderRef: "order-12345678", now: Date.now(), id: crypto.randomUUID(), pieces: share?.pieces, price: share?.pricePerPiece, currency: "EGP", unit: "set", deliverBy: entry.asked.deliverBy, quoteId: entry.answer.responseId, holdId: one.s.holds[id]?.holdId, ...edit });
+  const saved = one.s.holds[id], reply = await ask(entry, request, fast), read = reply.ok ? readHold(reply.body, { request, workshop: entry, now: now(), ours, known: saved?.terms && { pieces: saved.pieces, price: saved.terms.pricePerPiece, unit: "set", currency: "EGP", quoteId: saved.quoteId } }) : reply;
+  if (kind === "release") return read; const done = one.acceptOutside(id, start.request, read); one.abandon(id, start.request); return done;
+}
+const ready = async (one, origin) => { askPartners(one); const got = await bring(one, origin); one.outsideUse("outside_x", true); one.approve(one.s.offer.version); return got; };
 const everything = (one) => JSON.stringify({ job: one.s.job, offer: one.s.offer, approved: one.s.approved, holds: one.s.holds, partners: one.s.partners });
 let palm, stranger; before(async () => { palm = await startPalmRow({ port: 8190 }); stranger = await startStranger({ port: 8191 }); }); after(async () => { await palm?.stop(); await stranger.stop(); });
 const real = (name, work) => test(`[real] ${name}`, async (t) => { if (!palm) return t.skip("no Python on this computer"); palm.change((shop) => Object.assign(shop, JSON.parse(readFileSync(new URL("../outside/palm-row/shop.json", import.meta.url))))); await work(t); });
@@ -38,6 +46,8 @@ test("every example of the contract follows its schema, and a broken one does no
   assert.deepEqual(problems(request, get("examples/request.json")), []); assert.deepEqual(problems(PROFILE, get("examples/agent-card.json").capabilities.extensions[0].params), []);
   const answers = readdirSync(new URL("examples/", folder)).filter((name) => name.startsWith("response-")); assert.equal(answers.length, 8); for (const name of answers) assert.deepEqual(problems(RESPONSE, get(`examples/${name}`)), [], name);
   for (const [name, gone] of [["response-partial", "offer"], ["response-partial", "expiresAt"], ["response-counteroffer", "changes"], ["response-refused", "reason"], ["response-clarification", "question"], ["response-error", "error"], ["response-accepted", "requestId"]]) { const body = get(`examples/${name}.json`); delete body[gone]; assert.ok(problems(RESPONSE, body).length, `${name} without ${gone}`); }
+  const ask = get("schemas/hold-request.schema.json"); for (const name of ["hold-request", "hold-check"]) assert.deepEqual(problems(ask, get(`examples/${name}.json`)), [], name); for (const name of ["hold-response-held", "hold-response-not-held"]) assert.deepEqual(problems(HOLD_RESPONSE, get(`examples/${name}.json`)), [], name);
+  for (const gone of ["holdId", "quoteId", "quantity", "unitPrice", "currency", "expiresAt"]) { const body = get("examples/hold-response-held.json"); delete body[gone]; assert.ok(problems(HOLD_RESPONSE, body).length, gone); }
   assert.ok(problems(RESPONSE, { ...get("examples/response-partial.json"), binding: true }).length); assert.throws(() => problems({ type: "object", oneOf: [] }, {}), /does not know/);
 });
 test("our own request follows the schema, and holds nothing about the buyer", () => {
@@ -95,6 +105,65 @@ real("F: when the program stops, the order goes on without it", async () => {
 test("no line of our site's code names the outside workshop, its prices or its limits", () => {
   const files = ["js/outside-rules.js", "js/outside-client.js", "js/outside-page.js", "js/lead-order.js", "js/planner.js", "js/partners.js", "js/workshop-quote.js", "script.js", "index.html"].map((name) => readFileSync(new URL(`../dist/three-needles/${name}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(files, /palm.?row|\b332\b/i); assert.match(files, /OUTSIDE = \["http:\/\/localhost:8090"\]/);
+});
+
+// ---- holds ----
+real("it holds its own pieces after the approval, and only a second look at its record counts", async () => {
+  const one = order(); askPartners(one); await bring(one, palm.origin); one.outsideUse("outside_x", true); assert.equal(one.beginRequest("outside_x", "hold").code, "not_approved"); one.approve(one.s.offer.version);
+  const first = await holding(one, "hold"); assert.ok(first.ok, first.reason); assert.ok(!one.isVerified("outside_x"), "a yes alone is no proof"); assert.ok((await holding(one, "check")).ok); assert.ok(one.isVerified("outside_x")); assert.equal(one.allHeld(), false, "our partners hold nothing yet");
+  const { hold } = one.view().partners.find((partner) => partner.outside); assert.deepEqual([hold.status, hold.pieces, hold.verified], ["held", 60, true]);
+  // Its days are taken now, so it has less for somebody else. Given back, it has them again.
+  const two = order(), card = await discover(palm.origin, rules, fast), other = async () => (await ask(card.found, { ...requestFor(two, card.found), orderRef: "order-87654321" }, fast)).body.status; assert.equal(await other(), "counteroffer");
+  const { holdId } = one.s.holds.outside_x; one.outsideUse("outside_x", false); assert.deepEqual(one.s.outsideFree.map((item) => item.holdId), [holdId]); assert.equal((await holding(one, "release", "outside_x", { holdId })).status, "released"); assert.equal(await other(), "partial");
+});
+real("its room is gone, its quote is unknown, its program is off: no hold, and never a false one", async () => {
+  const one = order(); await ready(one, palm.origin); assert.match((await holding(one, "hold", "outside_x", { quoteId: "palm-row-none" })).reason, /does not know this quote/); assert.equal(one.s.holds.outside_x.status, "not_held");
+  assert.match((await holding(one, "hold", "outside_x", { price: 1 })).reason, /not its terms/); palm.change((shop) => { shop.holds.offered = false; }); assert.match((await holding(one, "hold")).reason, /holds no pieces/); palm.change((shop) => { shop.holds.offered = true; }); assert.ok((await holding(one, "hold")).ok && (await holding(one, "check")).ok);
+  const two = await startPalmRow({ port: 8192 }), three = order(); await ready(three, two.origin); await two.stop(); assert.equal((await holding(three, "hold")).code, "offline"); assert.equal(three.s.holds.outside_x.status, "unknown"); assert.ok(!three.isVerified("outside_x"));
+});
+real("its answers are signed with the key on its card, and the browser's own code checks it", async () => { const got = await bring(order(), palm.origin); assert.equal(got.signed, "yes"); assert.equal(got.found.key.length, 43); });
+hostile("a hold answer that differs in anything is no hold", async () => {
+  const wrong = { "more pieces": [(body) => { body.quantity = { amount: 61, unit: "set" }; }, "different_terms"], "another price": [(body) => { body.unitPrice = 400; }, "different_terms"], "another quote": [(body) => { body.quoteId = "other-quote-1"; }, "different_terms"], "another currency": [(body) => { body.currency = "USD"; }, "different_terms"], "already over": [(body) => { body.expiresAt = stranger.stamp(-1000); }, "expired"], "a hold for a year": [(body) => { body.expiresAt = stranger.stamp(365 * 864e5); }, "wrong_time"],
+    "no name for the hold": [(body) => { delete body.holdId; }, "bad_response"], "a promise": [(body) => { body.binding = true; }, "bad_response"], "another sender": [(body) => { body.from = { id: PARTNERS[0].origin, name: "X" }; }, "wrong_identity"], "another question": [(body) => { body.requestId = crypto.randomUUID(); }, "wrong_request"], "let go": [(body) => { body.status = "released"; }, "wrong_status"], "made yesterday": [(body) => { body.createdAt = stranger.stamp(-864e5); }, "wrong_time"] };
+  for (const [name, [edit, code]] of Object.entries(wrong)) { const one = order(); stranger.set({ card: canHold, hold: (body) => { edit(body); return body; } }); await ready(one, stranger.origin); const said = await holding(one, "hold"); assert.equal(said.code, code, name); assert.ok(!one.isVerified("outside_x") && one.s.holds.outside_x.status === "unknown", name); }
+  // A good hold first, and then its record shows something else, or another hold.
+  for (const [edit, code] of [[(body) => { body.quantity.amount = 10; }, "different_terms"], [(body) => { body.holdId = "another-hold-1"; }, "wrong_hold"], [(body) => { body.type = "quote_response"; }, "bad_response"]]) { const one = order(); stranger.set({ card: canHold, hold: (body, asked) => { if (asked.action === "check") { body.quantity = { ...body.quantity }; edit(body); } return body; } }); await ready(one, stranger.origin); assert.ok((await holding(one, "hold")).ok); assert.equal((await holding(one, "check")).code, code); assert.ok(!one.isVerified("outside_x") && !one.allHeld()); }
+});
+hostile("an outside hold touches nobody else's pieces, ends by itself, and a new offer needs a new look", async () => {
+  const one = order(); stranger.set({ card: canHold, hold: (body) => ({ ...body, workshop: "blue_thimble", holds: { blue_thimble: "held" } }) }); await ready(one, stranger.origin); const { version } = one.s.offer; await holding(one, "hold"); await holding(one, "check"); assert.deepEqual(Object.keys(one.s.holds), ["outside_x"]); assert.ok(one.isVerified("outside_x"));
+  clock = 61 * 60000; try { assert.ok(!one.isVerified("outside_x")); assert.equal(one.view().partners.find((partner) => partner.outside).hold.status, "ended"); assert.equal(one.beginRequest("outside_x", "hold").code, "outside_expired"); } finally { clock = 0; }
+  one.partnerLeft("safsaf_stitch_house"); assert.ok(one.s.offer.version > version && !one.s.approved && !one.isVerified("outside_x"));
+});
+hostile("a partner's window can never answer for it, and it can never answer for a partner", async () => {
+  const one = order(); stranger.set({ card: canHold }); await ready(one, stranger.origin); const start = one.beginRequest("blue_thimble", "hold"), read = { ok: true, status: "held", holdId: "hold-1", quoteId: "q", pieces: 144, price: 330, expiresAt: Date.now() + 1e6 };
+  assert.equal(one.acceptOutside("outside_x", start.request, read).code, "duplicate"); assert.equal(one.acceptAnswer("blue_thimble", start.request, stranger.origin, {}).code, "wrong_origin"); assert.equal(one.beginRequest("outside_x", "owner").code, "no_holds"); assert.ok(!one.isVerified("blue_thimble"));
+});
+hostile("a hold that no order needs is given back: taken out, a new order, or no share any more", async () => {
+  const held = async () => { const one = order(); stranger.set({ card: canHold }); await ready(one, stranger.origin); await holding(one, "hold"); await holding(one, "check"); return one; };
+  const out = await held(); out.outsideUse("outside_x", false); assert.equal(out.s.outsideFree.length, 1); assert.equal(out.s.holds.outside_x, undefined);
+  const next = await held(); next.startOrder({ pieces: 480, days: 10 }); assert.equal(next.s.outsideFree.length, 1); assert.deepEqual(next.s.holds, {});
+});
+hostile("asked again while in the offer: the same terms only move the end, and other terms take it out", async () => {
+  const one = order(); stranger.set({ card: canHold }); await ready(one, stranger.origin); const { version } = one.s.offer; await bring(one, stranger.origin); assert.ok(one.outsideRenew("outside_x")); assert.ok(one.s.offer.version === version && one.s.approved === version);
+  stranger.set({ card: canHold, answer: (body) => ({ ...body, offer: { ...body.offer, unitPrice: 321 } }) }); await bring(one, stranger.origin); assert.equal(one.outsideRenew("outside_x"), false); assert.ok(!one.outside("outside_x").used && !one.s.approved);
+});
+
+// ---- signatures ----
+hostile("a card with a key: only an answer with the right signature is read, and only the signed text", async () => {
+  const card = (one) => { one.capabilities.extensions[0].params.signingKey = { kty: "OKP", crv: "Ed25519", x: publicKey.x }; return one; }, see = async (more) => { stranger.set({ card, ...more }); return bring(order(), stranger.origin); };
+  const good = await see({ sign: (body) => signed(body) }); assert.deepEqual([good.step, good.signed], ["done", "yes"]);
+  const cut = (body) => { const [head, , mark] = signed(body).split("."); return `${head}.${Buffer.from(JSON.stringify({ ...body, offer: { ...body.offer, unitPrice: 1 } })).toString("base64url")}.${mark}`; };
+  for (const [name, sign] of Object.entries({ none: null, "another key": (body) => signed(body, { key: "other" }), "a changed price": cut, "no algorithm": (body) => signed(body, { header: { alg: "none" } }), "an unknown demand": (body) => signed(body, { header: { alg: "EdDSA", crit: ["x"] } }), "not a signature": () => "a.b.c", "no text": () => 7, "no last part": (body) => signed(body).replace(/[^.]+$/, "") })) assert.equal((await see({ sign })).code, "bad_signature", name);
+  const beside = await see({ sign: (body) => signed(body), wrap: (body) => ({ message: { metadata: { [`${good.request ? PROFILE.$id.split("/schemas/")[0] : ""}/jws`]: signed(body) }, parts: [{ data: { ...body, offer: { ...body.offer, unitPrice: 1 } } }] } }) }); assert.equal(beside.quote.pricePerPiece, 320, "the copy beside it is not read");
+  stranger.set({}); assert.equal((await bring(order(), stranger.origin)).signed, null);
+});
+
+// ---- a chat message: is it about a workshop from outside? ----
+test("the chat reads an address only where there is one, and leaves our partners' questions to the agents", async () => {
+  globalThis.document ??= { querySelector: () => null }; const { whereIn, wantsStranger } = await import("../dist/three-needles/js/outside-page.js");
+  for (const [words, where] of [["Ask the workshop at palm.example.com for a quote", "palm.example.com"], ["https://palm.example.com/x.", "https://palm.example.com/x"], ["Try localhost:8090, please", "localhost:8090"], ["palm.example.com", "palm.example.com"], ["We need 500 in ten days.Can you do it?", null], ["Write to ali@school.example", null], ["EGP 1.500 is too much", null]]) assert.equal(whereIn(words), where, words);
+  for (const words of ["Can you find another workshop?", "Is there an outside workshop that could help?", "Ask a workshop from outside", "Do you know other workshops?", "Could an independent supplier make them?"]) assert.ok(wantsStranger(words), words);
+  for (const words of ["Can the other workshops make more?", "Could another workshop take over their pieces?", "What if one leaves and another workshop must help?", "Which workshop is the cheapest?", "Is another day possible?", "What do the other partners say?"]) assert.ok(!wantsStranger(words), words);
 });
 
 // ---- cards ----
@@ -168,10 +237,10 @@ hostile("nothing secret leaves the page: no cookie, no key, no buyer", async () 
 hostile("an outside quote ends: no approval with it, and the offer is whole again without it", async () => {
   const { one } = await answered((body) => body); one.outsideUse("outside_x", true); const { version } = one.s.offer; clock = 31 * 60000; try { assert.equal(one.approve(version).code, "outside_expired"); assert.ok(one.outsideUse("outside_x", false).ok); assert.equal(one.s.offer.total, 181226); assert.ok(one.approve(one.s.offer.version).ok); } finally { clock = 0; }
 });
-hostile("taking it in ends an earlier approval. It can never be held, and never counts as held", async () => {
+hostile("taking it in ends an earlier approval. Without holds on its card it can never count as held", async () => {
   const { one } = await answered((body) => body); one.approve(one.s.offer.version); assert.ok(one.view().approved); one.outsideUse("outside_x", true); assert.ok(!one.view().approved && one.s.offer.replaces); one.approve(one.s.offer.version);
   for (const kind of ["hold", "check"]) assert.equal(one.beginRequest("outside_x", kind).code, "no_holds"); assert.equal(one.allHeld(), false); assert.equal(one.acceptQuote({ origin: stranger.origin, name: "get_quote", args: one.askTerms(), status: "succeeded", ticket: one.ticket(), result: { ok: true } }).code, "wrong_origin");
-  const again = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote, storage: one.storage, now }); assert.equal(again.view().partners.find((partner) => partner.outside).share, 60, "it survives a reload"); one.startOrder({ pieces: 480, days: 10 }); assert.ok(!one.view().partners.some((partner) => partner.outside) && !one.outside("outside_x"), "a new order starts without it");
+  const again = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote, storage: one.storage, now }); assert.equal(again.view().partners.find((partner) => partner.outside).share, 60, "it survives a reload"); one.startOrder({ pieces: 480, days: 10 }); const kept = one.outside("outside_x"); assert.ok(!one.view().partners.some((partner) => partner.outside) && kept.stage === "found" && !kept.quote && !kept.used, "a new order keeps the workshop, and none of its answers");
 });
 hostile("what-ifs: it counts for this order only, and it may leave like any other", async () => {
   const { whatIf } = await import("../dist/three-needles/js/what-if.js"), { one } = await answered((body) => body); one.outsideUse("outside_x", true); const limits = Object.fromEntries(PARTNERS.map(({ id }) => { const args = one.askTerms(), result = shops[id].explained(shops[id].quote(args), args); return [id, result]; })), rules = { lead: LEAD, partners: one.partners.map(({ outside, ...partner }) => partner), config: CONFIG, ownQuote, limits }, view = one.view(), start = everything(one);

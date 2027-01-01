@@ -14,9 +14,9 @@ flowchart LR
     client --> rules[outside-rules.js<br>checks every field]
     rules --> order[lead-order.js<br>planning and approval]
   end
-  client -- "1. agent card<br>2. quote request" --> palm
+  client -- "1. agent card<br>2. quote request<br>3. hold, check, release" --> palm
   subgraph out [Another origin, another program]
-    palm[Palm Row Uniforms<br>Python] --> own[(its own calendar,<br>costs and rules)]
+    palm[Palm Row Uniforms<br>Python] --> own[(its own calendar, costs,<br>rules and holds)]
   end
   three -. "the existing way, unchanged" .- partners[Three partners<br>with their own sites and agents]
 ```
@@ -29,7 +29,7 @@ flowchart LR
 | Checked | Our code checks who, when, which question, and every number | Three Needles |
 | In the offer | The planner counts it like any other quote | The buyer presses the button |
 | Approved | The whole offer, as always | The buyer |
-| Held | Not possible. The contract has no holds, and the page never says "held" | Nobody |
+| Held | The buyer allows one request. The workshop keeps its own pieces for a time. Then we read its record with a second request, and only that counts | The buyer asks, the workshop decides |
 
 ## Why A2A
 
@@ -54,7 +54,8 @@ The fixed list and the partners' way did not change.
 
 It sends data, and nothing else. These rules are in code, and each has a test:
 
-- It cannot approve, change the order, or hold anything.
+- It cannot approve or change the order.
+- It can hold only its own pieces: after the approval, after a request that the buyer allowed, at the quoted price, and for the approved number.
 - It cannot change our fee, or another workshop's price, share or hold.
 - It cannot use the name or the address of a workshop that we know.
 - A checked quote changes nothing until the buyer takes it in. That makes a new offer and ends an earlier approval.
@@ -67,8 +68,10 @@ It sends data, and nothing else. These rules are in code, and each has a test:
 | --- | --- | --- |
 | Somebody pretends to be another workshop | The identity is the web address. Card, endpoint and answer must be at the same origin | We do not know who owns an address |
 | A card sends us to an inner network | There is no server of ours: the buyer's browser asks. A published page accepts only `https` and public names, and follows no redirect | A hostile name server can point a public name at an inner address. Browsers limit this; we cannot |
-| A slow, broken or endless answer | 8 seconds, 64 KB, one more try at most, three questions for each order | |
-| An old or stolen answer | `requestId`, `responseId`, sender, receiver and time must fit | Nothing is signed |
+| A slow, broken or endless answer | 8 seconds, 64 KB, one more try at most, ten questions for each order | |
+| An old or stolen answer | `requestId`, `responseId`, sender, receiver and time must fit. A workshop with a key on its card must sign, and the signature covers all of these | A workshop may work without a key. Then only `https` protects its answers |
+| Another person takes over an address | The browser remembers the key of each address, and the buyer is told when it changed | It knows nothing about an address that it sees for the first time |
+| A false "held" | The answer must name our request, our quote, our number and our price. A second request reads the record. It counts for 10 minutes, and never after its own end | Whether pieces are really set aside |
 | False numbers | Limits, units, currency, dates, and its own card | Whether it really has the room. A quote is its word |
 | Code in names or words | Shown as plain text only | |
 | Secrets | There are none: no key, no cookie, no login. The buyer's name is never asked | The outside workshop sees the visitor's network address, like every website |
@@ -79,7 +82,9 @@ It sends data, and nothing else. These rules are in code, and each has a test:
     node start.mjs KIT
     python3 outside/palm-row/server.py
 
-Open http://127.0.0.1:8080/ and then **Ask a workshop from outside**. With all three partners asked, 500 uniforms cost EGP 181,226. Palm Row offers 60 at EGP 332, and the total becomes EGP 180,092. With 700 uniforms in 10 days, our partners leave 36 pieces without a workshop, and Palm Row closes that gap.
+Open http://127.0.0.1:8080/ and then **Ask a workshop from outside**. With all three partners asked, 500 uniforms cost EGP 181,226. Palm Row offers 60 at EGP 332, and the total becomes EGP 180,092. Approve it, and ask each workshop to hold. With 700 uniforms in 10 days, our partners leave 36 pieces without a workshop, and Palm Row closes that gap.
+
+In the chat it works too, and no AI is needed for it: "Ask the workshop at localhost:8090 for a quote", or "Ask Palm Row about 700 uniforms in 12 days". The same permission question comes first. Holds, approvals and changes of the offer stay buttons.
 
 ## Tests
 
@@ -95,11 +100,14 @@ Open http://127.0.0.1:8080/ and then **Ask a workshop from outside**. With all t
 
 `bash tests/outside-all.sh KIT MODULES` runs all of them, except the other browsers.
 
-## Limits
+## What no program can do
+
+- **Prove who owns a web address.** A certificate proves the address, and a signature proves the key. Neither proves a person or a company.
+- **Prove that a workshop tells the truth.** Its room, its price and its hold are its own word. A real buyer needs a contract.
+
+## What is still open
 
 - Palm Row is invented, and the same team wrote it. It proves that the contract works between separate programs. It does not prove that another company uses it.
-- It is not published. It needs a place that can run Python, or any other server, over `https`.
-- A hold at an outside workshop is not part of version 1.
-- For another number or date, the workshop must be asked again. What-ifs do not count it.
-- Our AI agents explain an outside workshop that is in the offer. They cannot find or ask one: only the buyer's buttons can.
-- Prices must be whole Egyptian pounds.
+- It is not published. `outside/palm-row/README.md` has the steps for a free host. They were not tried there yet.
+- Every price on this site is in whole Egyptian pounds, so a quote must be too.
+- Everybody can ask ten questions for each order, and keep ten outside workshops in the list. That protects the workshops from a page that runs wild.

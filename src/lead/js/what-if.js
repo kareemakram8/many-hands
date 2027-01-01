@@ -22,14 +22,16 @@ function estimate(partner, limits, job, terms) {
   return { canMake, minimumPieces: partner.minimumPieces, pricePerPiece: partner.pricePerPiece };
 }
 
-export function run(view, { lead, partners, config, ownQuote, limits }, { pieces, days, without }) {
-  const trial = new LeadOrder({ lead, partners, config, ownQuote, storage: memory() });
+export function run(view, { lead, partners, config, ownQuote, limits, extra = [] }, { pieces, days, without }) {
+  const all = [...partners, ...extra.filter((item) => !partners.some((partner) => partner.id === item.id)).map(({ id, name, origin }) => ({ id, name, short: name, origin }))], trial = new LeadOrder({ lead, partners: all, config, ownQuote, storage: memory() });
   const started = trial.startOrder({ pieces, days });
   if (!started.ok) return { ok: false, reason: started.reason };
   const terms = trial.askTerms(), unknown = [], tooSmall = [], leaving = [];
-  for (const partner of view.partners) {
+  // extra: answers of outside workshops about exactly this other order. They were asked for it, so nothing is estimated.
+  const told = extra.filter((item) => item.pieces === terms.pieces && item.sewingDays === terms.sewingDays), guests = told.filter((item) => !view.partners.some((partner) => partner.id === item.id)).map((item) => ({ ...item, answer: "offered", share: 0 }));
+  for (const partner of [...view.partners, ...guests]) {
     if (partner.answer !== "offered") { if (partner.answer !== "left") unknown.push(partner.name); continue; }
-    const offer = estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
+    const offer = told.find((item) => item.id === partner.id) ? (({ canMake, minimumPieces, pricePerPiece }) => ({ canMake, minimumPieces, pricePerPiece }))(told.find((item) => item.id === partner.id)) : estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
     if (!offer) { unknown.push(partner.name); continue; }
     if (offer.canMake < offer.minimumPieces) { tooSmall.push(partner.name); if (without.includes(partner.id)) leaving.push(partner.id); continue; }
     if (without.includes(partner.id) && !partner.share) continue;
@@ -45,7 +47,7 @@ export function run(view, { lead, partners, config, ownQuote, limits }, { pieces
 // changes: { pieces, days, without: [partner ids] }. Everything that is left out stays as it is.
 export function whatIf(view, setup, changes) {
   const { job, offer } = view, pieces = changes.pieces ?? job.pieces, days = changes.days ?? job.days, without = changes.without ?? [];
-  const nameOf = (id) => (id === setup.lead.id ? "we" : view.partners.find((partner) => partner.id === id).name);
+  const nameOf = (id) => (id === setup.lead.id ? "we" : (view.partners.find((partner) => partner.id === id) ?? setup.extra.find((item) => item.id === id)).name);
   const gone = list(without.map(nameOf)), scenario = `${pieces} uniforms in ${days} days${without.length ? `, without ${gone}` : ""}`;
   const done = run(view, setup, { pieces, days, without });
   if (!done.ok) return { hypothetical: true, scenario, possible: false, words: `${scenario}: not possible. ${done.reason} ${LABEL}`, label: LABEL };

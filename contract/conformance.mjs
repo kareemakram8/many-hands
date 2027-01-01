@@ -2,11 +2,14 @@
 // Does an agent follow the workshop-quote contract? Run your agent, then:
 //   node contract/conformance.mjs https://your-workshop.example [--product=product.json]
 // It needs Node.js 22 or newer and nothing else. It sends about a dozen quote requests and no order.
+// If your card offers holds, it also holds a few pieces for a moment and gives them back. If your card has a key, it checks every signature.
 // MUST: the contract demands it. SHOULD: a good idea, and no failure. It cannot test whether your numbers are true.
 import { readFileSync } from "node:fs";
+import { createPublicKey, verify } from "node:crypto";
 import { problems } from "./schema-check.mjs";
-const here = new URL("./workshop-quote/v1/", import.meta.url), load = (path) => JSON.parse(readFileSync(new URL(path, here))), schema = { profile: load("schemas/profile.schema.json"), request: load("schemas/request.schema.json"), response: load("schemas/response.schema.json") };
+const here = new URL("./workshop-quote/v1/", import.meta.url), load = (path) => JSON.parse(readFileSync(new URL(path, here))), schema = { profile: load("schemas/profile.schema.json"), request: load("schemas/request.schema.json"), response: load("schemas/response.schema.json"), hold: load("schemas/hold-response.schema.json") };
 const EXTENSION = schema.request.$id.replace(/\/schemas\/.*$/, ""), given = process.argv.slice(2).find((item) => !item.startsWith("--")), own = process.argv.find((item) => item.startsWith("--product="))?.slice(10);
+const signatures = { good: 0, bad: [] };
 if (!given) { console.error("Usage: node contract/conformance.mjs https://your-workshop.example [--product=product.json]"); process.exit(2); }
 const origin = new URL(given).origin, ME = { id: "https://conformance-test.example", name: "Conformance test" };
 let passed = 0, failed = 0, advice = 0;
@@ -41,7 +44,13 @@ async function send(request, { headers = {}, raw } = {}) {
   const params = { ...(way.tenant === undefined ? {} : { tenant: way.tenant }), message: { messageId: request?.requestId ?? "m-12345678", role: "ROLE_USER", parts: [{ data: request, mediaType: "application/json" }], extensions: [EXTENSION] }, configuration: { acceptedOutputModes: ["application/json"] } };
   const reply = await call(target, { method: "POST", headers: { "Content-Type": rpc ? "application/json" : "application/a2a+json", "A2A-Version": "1.0", "A2A-Extensions": EXTENSION, ...headers }, body: raw ?? JSON.stringify(rpc ? { jsonrpc: "2.0", id: params.message.messageId, method: "SendMessage", params } : params) });
   const result = rpc ? reply.json?.result : reply.json, task = result?.task, parts = result?.message?.parts ?? [...(task?.artifacts ?? []).flatMap((item) => item.parts ?? []), ...(task?.status?.message?.parts ?? [])];
-  return { ...reply, failed: Boolean(reply.json?.error) || reply.status >= 400, answers: parts.map((part) => part.data).filter((data) => data?.type === "quote_response") };
+  const answers = parts.map((part) => part.data).filter((data) => ["quote_response", "hold_response"].includes(data?.type)), jws = (result?.message ?? task)?.metadata?.[`${EXTENSION}/jws`];
+  if (profile.signingKey && answers.length) {
+    const [head, body, mark] = String(jws).split("."), read = (part) => { try { return JSON.parse(Buffer.from(part, "base64url")); } catch { return null; } }; let ok = false;
+    try { ok = ["EdDSA", "Ed25519"].includes(read(head)?.alg) && verify(null, Buffer.from(`${head}.${body}`), createPublicKey({ key: profile.signingKey, format: "jwk" }), Buffer.from(mark, "base64url")) && read(body)?.requestId === request?.requestId; } catch { /* no signature */ }
+    if (ok) signatures.good += 1; else signatures.bad.push(jws ? "a wrong signature" : "no signature");
+  }
+  return { ...reply, failed: Boolean(reply.json?.error) || reply.status >= 400, answers: answers.filter((data) => data.type === (request?.type === "hold_request" ? "hold_response" : "quote_response")) };
 }
 function judge(name, request, reply) {
   if (!must(`${name}: exactly one structured answer`, reply.answers.length === 1, reply.error ?? reply.json?.error ?? `answer ${reply.status} with ${reply.answers.length} quote_response parts`)) return null;
@@ -68,5 +77,27 @@ for (const [name, changes] of [["a question that has expired", { createdAt: stam
 const broken = question(); delete broken.quantity; const half = await send(broken); must("a question without a quantity gets no offer, and no crash", half.status > 0 && noOffer(half) && half.status !== 500, what(half));
 const noise = await send(null, { raw: "{ this is not JSON" }); must("text that is no JSON gets an error", noise.status > 0 && noise.failed, what(noise));
 const old = await send(question(), { headers: { "A2A-Version": "0.3" } }); should("another A2A version gets an A2A error", old.failed, "A2A asks for VersionNotSupportedError.");
+
+// ---- 3. holds, when the card offers them ----
+const HOLDS = ["request_hold", "check_hold", "release_hold"], offered = HOLDS.filter((name) => profile.operations.includes(name));
+if (offered.length) {
+  must("request_hold, check_hold and release_hold come together", offered.length === 3, offered);
+  const asked = question({ orderRef: `order-${crypto.randomUUID()}` }), { answers: [quote] } = await send(asked), base = (action, more) => ({ type: "hold_request", contractVersion: "1.0", action, requestId: crypto.randomUUID(), from: ME, to: { id: origin, name: card.name }, createdAt: stamp(0), expiresAt: stamp(120000), orderRef: asked.orderRef, authorization: { scope: "hold_only", approvedBy: "buyer" }, ...more });
+  if (!quote?.offer || quote.status === "counteroffer") console.log("              (No quote for a normal question, so holds were not tested. Give your own product with --product=product.json)");
+  else {
+    const { offer } = quote, terms = { quoteId: quote.responseId, quantity: offer.quantity, unitPrice: offer.unitPrice, currency: offer.currency, deliverBy: asked.deliverBy }, hold = async (action, more) => { const body = base(action, more); return [(await send(body)).answers[0], body]; };
+    const [taken, sent] = await hold("hold", terms), bad = taken ? problems(schema.hold, taken) : ["there is no hold_response"];
+    if (must("a hold: it follows hold-response.schema.json", !bad.length, bad.join("\n              ")) && must("a hold on its own quote is held, on exactly the terms that were asked", taken.status === "held" && taken.requestId === sent.requestId && taken.quoteId === terms.quoteId && taken.quantity.amount === offer.quantity.amount && taken.unitPrice === offer.unitPrice && taken.currency === offer.currency && Date.parse(taken.expiresAt) > Date.now(), taken)) {
+      const { holdId } = taken, [seen] = await hold("check", { holdId }); must("check_hold shows the same hold", seen?.status === "held" && seen.holdId === holdId && seen.quantity.amount === offer.quantity.amount, seen);
+      const [strange] = await hold("check", { holdId, orderRef: `order-${crypto.randomUUID()}` }); must("another order cannot see this hold", strange?.status !== "held", strange);
+      const [twice] = await hold("hold", terms); must("a second hold for the same order does not take the pieces twice", twice?.status === "held", twice);
+      const [old] = await hold("check", { holdId }); must("one order has one hold", twice.holdId === holdId || old?.status !== "held", old);
+      const [gone] = await hold("release", { holdId: twice.holdId }); must("release_hold lets it go", gone?.status === "released", gone); const [after] = await hold("check", { holdId: twice.holdId }); must("after that it holds nothing", after?.status === "not_held", after);
+    }
+    for (const [name, more] of [["a hold on a quote that it never gave", { ...terms, quoteId: "quote-of-nobody" }], ["a hold at another price", { ...terms, unitPrice: 1 }], ["a hold on more than it offered", { ...terms, quantity: { ...offer.quantity, amount: offer.quantity.amount + 1 } }], ["a hold that wants to be an order", { ...terms, authorization: { scope: "place_order", approvedBy: "buyer" } }]]) { const [body] = await hold("hold", more); must(`${name} is not held`, body?.status !== "held", body); }
+  }
+} else console.log("              (Its card offers no holds, so they were not tested. They are optional.)");
+
 const last = question(), alive = await send(last); must("after all this it still answers", alive.answers.length === 1, what(alive));
+if (profile.signingKey) must(`every answer is signed with the key on the card (${signatures.good} answers)`, signatures.good > 0 && !signatures.bad.length, [...new Set(signatures.bad)].join(", "));
 finish();

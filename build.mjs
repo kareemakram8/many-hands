@@ -194,7 +194,7 @@ const example = only ? { pieces: 300, days: 10 } : { pieces: 500, days: 10 };
 const ownPieces = Math.min(lead.perDay * (example.days - config.reserveDays), lead.freePieces, example.pieces);
 // The open contract for workshops from outside. The page checks with the same schema files that other developers read.
 const contract = join(here, "contract/workshop-quote/v1/schemas"), ruleOf = (name) => JSON.parse(read(join(contract, `${name}.schema.json`)));
-writeFileSync(join(out, "js/workshop-quote.js"), `// Written by build.mjs from contract/workshop-quote/v1.\nexport const EXTENSION = ${JSON.stringify(ruleOf("response").$id.replace(/\/schemas\/.*$/, ""))};\nexport const PROFILE = ${JSON.stringify(ruleOf("profile"))};\nexport const RESPONSE = ${JSON.stringify(ruleOf("response"))};\n`);
+writeFileSync(join(out, "js/workshop-quote.js"), `// Written by build.mjs from contract/workshop-quote/v1.\nexport const EXTENSION = ${JSON.stringify(ruleOf("response").$id.replace(/\/schemas\/.*$/, ""))};\nexport const PROFILE = ${JSON.stringify(ruleOf("profile"))};\nexport const RESPONSE = ${JSON.stringify(ruleOf("response"))};\nexport const HOLD_RESPONSE = ${JSON.stringify(ruleOf("hold-response"))};\n`);
 cpSync(join(here, "contract/schema-check.mjs"), join(out, "js/schema-check.js"));
 // Addresses only, as a first idea in the form. Nothing else about an outside workshop is known to this site.
 const outside = (config.lead.outside ?? []).map((item) => (live ? item.live : item.local)).filter(Boolean);

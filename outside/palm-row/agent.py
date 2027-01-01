@@ -23,6 +23,7 @@ import signing
 EXTENSION = "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1"
 CARD_PATH, SEND_PATH = "/.well-known/agent-card.json", "/a2a/message:send"
 LARGEST, A_MINUTE = 32_768, 60  # bytes of one request; requests of one address in a minute
+MOST_HOLDS = 1000
 ORIGIN = re.compile(r"^https?://[a-z0-9.-]+(:\d{1,5})?$")
 NAME = re.compile(r"^[A-Za-z0-9._:-]{8,100}$")
 
@@ -101,13 +102,15 @@ def form_problem(body, own_id, now):
 
 
 class Agent:
-    def __init__(self, shop_file, public_url, today=None, key_file=None):
+    def __init__(self, shop_file, public_url, today=None, key_file=None, state_file=None):
         self.shop_file, self.id, self.fixed_day = Path(shop_file), public_url.rstrip("/"), today
         self.key = signing.load(key_file or self.shop_file.with_name("palm-row.key"))
         if not ORIGIN.match(self.id):
             raise SystemExit("--public-url must be an origin, such as https://palm-row.example")
         self.given, self.lock, self.count = OrderedDict(), threading.RLock(), 0
-        self.quotes, self.holds, self.seen = OrderedDict(), {}, {}  # our own records, in memory
+        self.quotes, self.holds, self.seen = OrderedDict(), {}, {}  # our own records
+        self.state_file = Path(state_file) if state_file else None
+        self.load()
         self.run = uuid.uuid4().hex[:8]
         self.shop()
 
@@ -170,20 +173,38 @@ class Agent:
                 reply.update(self.quote(shop, body, now, reply["responseId"]))
             if kind == "quote_response":
                 reply.setdefault("constraints", [])
+            self.keep()
             if not earlier:
                 self.given[body["requestId"]] = (seal, reply)
                 while len(self.given) > 500:
                     self.given.popitem(last=False)
             return reply
 
-    def held(self, now, but=None):
+    # ---- our records on disk, so that a restart loses no hold. Only with a state file ----
+    def load(self):
+        try:
+            kept = json.loads(self.state_file.read_text()) if self.state_file else {}
+            day = date.fromisoformat
+            self.quotes = OrderedDict((name, {"order": tuple(item["order"]), "offer": {**item["offer"], "deliverOn": day(item["offer"]["deliverOn"])}, "ends": datetime.fromisoformat(item["ends"])}) for name, item in kept.get("quotes", {}).items())
+            self.holds = {name: {**item, "order": tuple(item["order"]), "ends": datetime.fromisoformat(item["ends"])} for name, item in kept.get("holds", {}).items()}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.quotes, self.holds = OrderedDict(), {}  # no file yet, or an unreadable one
+
+    def keep(self):
+        if self.state_file:
+            new = self.state_file.with_suffix(".new")
+            new.write_text(json.dumps({"quotes": self.quotes, "holds": self.holds}, default=lambda value: value.isoformat()))
+            new.replace(self.state_file)
+
+    def held(self, shop, now, but=None):
         """Sets that we keep for other orders now. A hold ends by itself."""
         self.holds = {name: hold for name, hold in self.holds.items() if hold["ends"] > now}
-        return sum(hold["sets"] for name, hold in self.holds.items() if name != but)
+        # On a public demo every visitor plays alone, so one visitor's hold takes no room from the next.
+        return sum(hold["sets"] for name, hold in self.holds.items() if name != but) if shop["holds"]["sharedRoom"] else 0
 
     def quote(self, shop, body, now, response_id):
         mine = next((name for name, hold in self.holds.items() if hold["order"] == (body["from"]["id"], body["orderRef"])), None)
-        result = rules.decide(shop, body, self.today(), self.held(now, mine))
+        result = rules.decide(shop, body, self.today(), self.held(shop, now, mine))
         reply = {key: result[key] for key in ("status", "explanation", "reason", "question", "changes") if key in result}
         if "retryInMinutes" in result:
             reply["retryAfter"] = stamp(now + timedelta(minutes=result["retryInMinutes"]))
@@ -198,7 +219,8 @@ class Agent:
 
     def hold(self, shop, body, now):
         """Keep our own pieces for one order, say if we still do, or let them go."""
-        order, used = (body["from"]["id"], body["orderRef"]), self.held(now)
+        order = (body["from"]["id"], body["orderRef"])
+        self.held(shop, now)  # drop what has ended
         if body["action"] == "hold":
             quote = self.quotes.get(body["quoteId"])
             if not quote or quote["order"] != order:
@@ -206,7 +228,9 @@ class Agent:
             if quote["ends"] <= now:
                 return {"status": "not_held", "reason": "quote_expired", "explanation": "That quote has ended. Ask for a new one."}
             old = next((name for name, hold in self.holds.items() if hold["order"] == order), None)
-            refusal = rules.may_hold(shop, quote, body, self.today(), self.held(now, old))
+            refusal = rules.may_hold(shop, quote, body, self.today(), self.held(shop, now, old))
+            if not refusal and len(self.holds) >= MOST_HOLDS:
+                refusal = "other", "We keep too many holds at the moment."
             if refusal:
                 return {"status": "not_held", "reason": refusal[0], "explanation": refusal[1]}
             self.holds.pop(old, None)  # one order has one hold: a new one takes the place of the old one

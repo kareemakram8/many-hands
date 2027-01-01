@@ -34,10 +34,26 @@ export async function discover(origin, rules, options = {}) {
   return readCard(reply.json, origin, rules);
 }
 
+// ---- signed answers ----
+// A workshop may put a public key on its card. Then every answer must carry a signature (a JWS, with Ed25519), and we
+// read the signed text itself and not the copy beside it. This proves: the same key as on the card. Not: who owns it.
+const bytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (letter) => letter.charCodeAt(0));
+export async function openSigned(jws, key) {
+  const wrong = no("bad_signature", "Its answer is not signed with the key on its card, so we do not use it.");
+  if (typeof jws !== "string" || jws.length > LIMITS.answer || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(jws)) return wrong;
+  const [head, body, mark] = jws.split(".");
+  try {
+    const read = (part) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes(part))), header = read(head);
+    if (!["EdDSA", "Ed25519"].includes(header.alg) || header.crit !== undefined) return wrong;
+    let known; try { known = await crypto.subtle.importKey("raw", bytes(key), { name: "Ed25519" }, false, ["verify"]); } catch { return { ok: true, body: read(body), signed: "unchecked" }; } // an old browser without this kind of key
+    return await crypto.subtle.verify({ name: "Ed25519" }, known, bytes(mark), new TextEncoder().encode(`${head}.${body}`)) ? { ok: true, body: read(body), signed: "yes" } : wrong;
+  } catch { return wrong; }
+}
+
 // Finds the one structured answer, in a message or in a finished task. Words outside it are not read.
-function dataOf(result) {
+function dataOf(result, type) {
   const task = result?.task, parts = result?.message?.parts ?? [...(Array.isArray(task?.artifacts) ? task.artifacts.flatMap((item) => item?.parts ?? []) : []), ...(task?.status?.message?.parts ?? [])];
-  const found = (Array.isArray(parts) ? parts : []).slice(0, 50).map((part) => part?.data).filter((data) => data?.type === "quote_response");
+  const found = (Array.isArray(parts) ? parts : []).slice(0, 50).map((part) => part?.data).filter((data) => data?.type === type);
   return found.length === 1 ? found[0] : null;
 }
 const KNOWN = { VERSION_NOT_SUPPORTED: "It does not speak our version of A2A.", EXTENSION_SUPPORT_REQUIRED: "It needs another contract than ours.", CONTENT_TYPE_NOT_SUPPORTED: "It does not read our kind of message." };
@@ -49,6 +65,8 @@ export async function ask(workshop, request, options = {}) {
   const error = reply.json?.error, why = (error?.details ?? error?.data ?? []);
   if (error || reply.status !== 200) { const code = (Array.isArray(why) ? why : []).map((item) => item?.reason).find((reason) => Object.hasOwn(KNOWN, reason)) ?? { "-32009": "VERSION_NOT_SUPPORTED", "-32008": "EXTENSION_SUPPORT_REQUIRED", "-32005": "CONTENT_TYPE_NOT_SUPPORTED" }[error?.code]; return no(code ? "not_compatible" : reply.status === 429 ? "busy" : "failed", KNOWN[code] ?? (reply.status === 429 ? "It gets too many questions now. Ask again in a minute." : `Its program reported an error (answer ${reply.status}).`)); }
   if (rpc && reply.json?.id !== request.requestId) return no("wrong_request", "Its answer belongs to another question.");
-  const body = dataOf(rpc ? reply.json?.result : reply.json);
-  return body ? { ok: true, body } : no("bad_response", "Its answer holds no structured quote, so we do not use it.");
+  const result = rpc ? reply.json?.result : reply.json, type = request.type === "hold_request" ? "hold_response" : "quote_response";
+  if (workshop.key) { const open = await openSigned((result?.message ?? result?.task)?.metadata?.[`${EXTENSION}/jws`], workshop.key); return !open.ok || open.body?.type === type ? open : no("bad_response", "Its signed answer is about something else."); }
+  const body = dataOf(result, type);
+  return body ? { ok: true, body, signed: null } : no("bad_response", "Its answer holds nothing that we can check, so we do not use it.");
 }

@@ -51,10 +51,11 @@ def main():
     options.add_argument("--public-url", help="the origin that others use, such as https://palm-row.example")
     options.add_argument("--shop", default=str(Path(__file__).with_name("shop.json")))
     options.add_argument("--key", help="the file with the secret signing key. Made at the first start, beside the shop file")
+    options.add_argument("--state", help="a file that keeps quotes and holds over a restart. Without it they are forgotten")
     options.add_argument("--today", type=date.fromisoformat, help="play another day, for tests")
     options.add_argument("--quiet", action="store_true")
     args = options.parse_args()
-    agent = Agent(args.shop, args.public_url or f"http://localhost:{args.port}", args.today, args.key)
+    agent = Agent(args.shop, args.public_url or f"http://localhost:{args.port}", args.today, args.key, args.state)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(agent, args.quiet))
     print(f"{agent.shop()['name']}: {agent.id}/   agent card: {agent.id}{CARD_PATH}   Stop with Ctrl+C.", flush=True)
     try:

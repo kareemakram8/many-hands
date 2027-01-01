@@ -6,7 +6,7 @@ import { askPartner } from "./js/partner-link.js";
 import { ASK_WORDS } from "./js/answer-guard.js";
 import { askLine } from "./js/quote-capture.js";
 import { journey, changes, eventName } from "./js/journey.js";
-import { canAsk, comparison, headline, nextStep, openView, stillAnswering, VIEW_OF } from "./js/next-step.js";
+import { canAsk, comparison, headline, holdKind, holdLabel, nextStep, noHolds, openView, stillAnswering, VIEW_OF } from "./js/next-step.js";
 import { isWorking, needsKey, sayInChat, setUpFolds, watchAssistant } from "./js/assistant-ui.js";
 import { DATA } from "./js/workshop-data.js";
 import { AgentTalk, laneView, trail } from "./js/agent-talk.js";
@@ -64,7 +64,7 @@ class LeadPage {
     $("#reset-order").textContent = `${CONFIG.example.pieces} uniforms in ${CONFIG.example.days} days`;
     $("#reset").addEventListener("click", () => dialog.showModal());
     $("#reset-no").addEventListener("click", () => dialog.close());
-    $("#reset-yes").addEventListener("click", () => { dialog.close(); this.setOrder(CONFIG.example); $("#title").focus(); scrollTo({ top: 0 }); });
+    $("#reset-yes").addEventListener("click", () => { dialog.close(); this.setOrder(CONFIG.example); this.outside.forget(); $("#title").focus(); scrollTo({ top: 0 }); });
   }
   // The kit asks for each permission inside the chat. While partners are asked from the button,
   // the chat comes to the side of the screen, so no question waits where nobody sees it.
@@ -108,8 +108,8 @@ class LeadPage {
 
   // ---- what the agents hear of one question, and what-ifs ----
   // The rules of a real order, with the limits that each partner's own code gave us.
-  // A workshop from outside counts with its quote for this order only. For another order it would have to answer again.
-  rules() { return { lead: LEAD, partners: this.order.partners.map(({ id, name, short, origin }) => ({ id, name, short, origin })), config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
+  // A workshop from outside counts with its answer to exactly this question: its quote for this order, and its words about a what-if.
+  rules() { return { extra: this.outside?.extra() ?? [], lead: LEAD, partners: this.order.partners.map(({ id, name, short, origin }) => ({ id, name, short, origin })), config: CONFIG, ownQuote: quote, limits: this.talk.limits() }; }
   // Read in code from the buyer's own words, so a wrong number in the model's call changes nothing.
   // The last what-if stays in mind for one more question: "And in 12 days?"
   planIn(question) {
@@ -145,6 +145,8 @@ class LeadPage {
     this.tried = findOptions(this.getState(), this.rules(), { goal: args.goal, pieces, days, budget: args.budget ?? null });
     return this.tried;
   }
+  // ---- a workshop from outside, in the chat ----
+  async outsideAnswer(question) { return question.startsWith(ASK_WORDS) ? null : await this.outside?.chat(question) ?? null; }
   // ---- one question to the partners about another plan ----
   otherPlan(question) {
     if (question.startsWith(ASK_WORDS) || !/\b(ask|check with|negotiate with|talk to|speak (to|with)|confirm with)\b[^.?!]*\b(them|they|partners?|workshops?|everyone|everybody|all|safsaf|blue thimble|corner loom)\b/i.test(question)) return null;
@@ -178,11 +180,11 @@ class LeadPage {
   }
   turnStarts(question) { this.question = question; this.picked = []; this.read = null; this.tried = null; this.proposal = null; this.happened = ""; }
   // After the turn the page remembers which workshop the talk was about, for "Can they make more?"
-  turnEnds(question, answer) {
+  turnEnds(question, answer, outside = false) {
     const view = this.getState(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0];
     this.last = mentioned(question, view) ?? first?.id ?? this.last ?? null;
-    const trial = this.tried?.confirmed ? this.tried : this.trialOf(question);
-    this.trial = trial ? { ...trial, version: view.offer.version, orderRef: view.orderRef } : null;
+    const trial = this.tried?.confirmed ? this.tried : outside ? null : this.trialOf(question);
+    if (!outside) this.trial = trial ? { ...trial, version: view.offer.version, orderRef: view.orderRef } : null;
     this.question = this.tried = this.read = null;
     this.render();
   }
@@ -279,6 +281,7 @@ class LeadPage {
     this.render();
   }
   async partnerWindow(id, kind) {
+    if (this.order.partner(id)?.outside) return this.outside.hold(id, kind);
     const job = askPartner(this.order, id, kind);
     this.message = "";
     this.render();
@@ -548,7 +551,7 @@ class LeadPage {
       return line;
     }));
     const used = view.partners.filter((partner) => partner.share > 0);
-    $("#state").textContent = offer.missing ? `${offer.missing} pieces still need a workshop.` : view.allHeld ? "All held at the last checks. You approved this offer, and each partner site showed us a matching demo hold in the last 10 minutes. We do not watch the holds, so one can still change after its check."
+    $("#state").textContent = offer.missing ? `${offer.missing} pieces still need a workshop.` : view.allHeld ? `All held at the last checks. You approved this offer, and each ${used.some((partner) => partner.outside) ? "workshop" : "partner site"} showed us a matching demo hold in the last 10 minutes. We do not watch the holds, so one can still change after its check.`
       : !view.approved ? "Not approved yet." : !used.length ? "Offer approved. We make every piece ourselves, so no partner hold is needed."
       : used.some((partner) => partner.hold?.status === "held" && !partner.hold.verified) ? "Offer approved, but some holds are only our last record. Check them with the workshop." : "Offer approved, but not every workshop holds its pieces yet. Open each workshop to hold them.";
     $("#state").dataset.state = view.allHeld ? "all-held" : "open";
@@ -579,9 +582,9 @@ class LeadPage {
     if (this.waitingFor?.includes(partner.name)) row.dataset.answer = "permission";
     const hold = partner.hold;
     const seen = hold?.checkedAt ? `last checked at ${clock(hold.checkedAt)}` : "not checked yet";
-    const label = partner.outside ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their window${hold?.checkedAt ? `, ${seen}` : ""}`
-      : !hold ? "" : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
-      : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}` }[hold.status];
+    const label = noHolds(partner) ? (partner.share ? "Quoted, not reserved" : "Standby. Nothing assigned") : !partner.share && partner.answer !== "left" ? (partner.answer === "offered" ? "Standby. Nothing assigned" : "") : partner.waiting ? `Waiting for their ${partner.outside ? "answer" : "window"}${hold?.checkedAt ? `, ${seen}` : ""}`
+      : !hold ? (partner.outside ? "Quoted, not reserved" : "") : hold.status === "held" ? (hold.verified ? `Held when checked at ${clock(hold.checkedAt)}` : hold.earlier ? `Held for your earlier offer, same terms, ${seen}. Check it again for this one` : `Last known: held, ${seen}. Check it again`)
+      : { unknown: "Unknown: we got no answer", not_held: hold.reason ?? "Not held", not_found: `No hold for this order when checked at ${clock(hold.at)}`, different: `They hold ${hold.pieces}, not ${partner.share}, ${seen}`, ended: `Its hold ended at ${clock(hold.expiresAt)}`, withdrawn: `Withdrew, checked at ${clock(hold.at)}` }[hold.status];
     const status = make("div", "part");
     status.dataset.tone = partner.waiting ? "warn" : !hold || !partner.share ? "" : hold.verified ? "good" : hold.status === "held" ? "warn" : "bad";
     status.append(make("strong", "", partner.share ? `${partner.share} pieces` : ""), make("span", "status", label));
@@ -591,7 +594,8 @@ class LeadPage {
     if (partner.answer === "offered") row.append(this.bar(partner.id, partner.share, partner.canMake, view.job.pieces));
     const buttons = make("div", "row-buttons");
     const add = (kind, name) => { const button = make("button", "quiet", name); button.type = "button"; button.dataset.kind = kind; button.disabled = partner.waiting; button.addEventListener("click", () => this.partnerWindow(partner.id, kind)); buttons.append(button); };
-    if (partner.outside) who.append(make("span", "outside-mark", "Outside workshop. This page cannot hold its pieces"));
+    if (partner.outside) who.append(make("span", "outside-mark", noHolds(partner) ? "Outside workshop. It offers no holds" : hold?.verified ? `Outside workshop. Its hold ends at ${clock(hold.expiresAt)}, ${new Date(hold.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : "Outside workshop"));
+    if (partner.share && view.approved && partner.outside && !noHolds(partner) && !hold?.verified) add(holdKind(partner), holdLabel(partner));
     if (partner.share && view.approved && !partner.outside) {
       if (hold?.status === "unknown" || (hold?.status === "held" && !hold.verified)) add("check", `Check with ${partner.name}`);
       if (hold?.status !== "held" && hold?.status !== "unknown") add("hold", `Open ${partner.name} to hold ${partner.share}`);

@@ -1,11 +1,12 @@
 // The rules for a workshop from outside: one that is not our partner, and runs its own program.
 // Everything that it sends is a claim. This file decides what we may read, what we may use, and why not.
 // No page code, no network, no AI, and no name, price or limit of any outside workshop is written here.
-import { EXTENSION, PROFILE, RESPONSE } from "./workshop-quote.js";
+import { EXTENSION, HOLD_RESPONSE, PROFILE, RESPONSE } from "./workshop-quote.js";
 import { problems, unknownFields } from "./schema-check.js";
 export const A2A = "1.0", CONTRACT = "1.0", BINDINGS = ["HTTP+JSON", "JSONRPC"];
 const MINUTE = 60 * 1000, CLOCKS = 5 * MINUTE; // two computers' clocks may differ by this much
 export const ASK_LASTS = 2 * MINUTE, LONGEST_OFFER = 30 * 24 * 60 * MINUTE;
+const HOLDS = ["request_hold", "check_hold", "release_hold"];
 const no = (code, reason) => ({ ok: false, code, reason });
 const local = (host) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 const isText = (value, most) => typeof value === "string" && value.trim().length > 0 && value.length <= most;
@@ -60,13 +61,18 @@ export function readCard(card, origin, { ours, known = [], category, unit, curre
   if (product.maximum < product.minimum) return no("bad_profile", "Its largest order is smaller than its smallest.");
   if (!profile.currencies.includes(currency)) return no("wrong_currency", `It does not quote in ${currency}.`);
   // Self-declared, all of it. Shown as its own words, and used only to refuse an answer that breaks them.
-  return { ok: true, found: { origin, name, organization: clean(card.provider?.organization ?? "", 100), description: clean(card.description, 240), demo: profile.demo, contact: clean(profile.contact ?? "", 120), minimum: product.minimum, maximum: product.maximum, constraints: profile.constraints.slice(0, 6).map((item) => clean(item, 160)), quoteValidMinutes: profile.quoteValidMinutes, endpoint: { url: url.href.replace(/\/$/, ""), binding: way.protocolBinding, ...(way.tenant === undefined ? {} : { tenant: way.tenant }) } } };
+  return { ok: true, found: { origin, name, organization: clean(card.provider?.organization ?? "", 100), description: clean(card.description, 240), demo: profile.demo, contact: clean(profile.contact ?? "", 120), minimum: product.minimum, maximum: product.maximum, constraints: profile.constraints.slice(0, 6).map((item) => clean(item, 160)), quoteValidMinutes: profile.quoteValidMinutes, canHold: HOLDS.every((name) => profile.operations.includes(name)), key: profile.signingKey?.x ?? null, endpoint: { url: url.href.replace(/\/$/, ""), binding: way.protocolBinding, ...(way.tenant === undefined ? {} : { tenant: way.tenant }) } } };
 }
 
 // ---- what we ask ----
 const stamp = (at) => new Date(at).toISOString().replace(/\.\d+Z$/, "Z");
 export const dayOf = (at) => { const day = new Date(at); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
 export const dayAfter = (at, days) => { const day = new Date(at); return dayOf(new Date(day.getFullYear(), day.getMonth(), day.getDate() + days, 12)); };
+// action: hold, check or release. quote: what it offered for this order. hold: its own name for a hold that we know.
+export function holdRequest({ me, workshop, action, orderRef, now, id, pieces, price, currency, unit, deliverBy, quoteId, holdId }) {
+  return { type: "hold_request", contractVersion: CONTRACT, action, requestId: id, from: me, to: { id: workshop.origin, name: workshop.name }, createdAt: stamp(now), expiresAt: stamp(now + ASK_LASTS), orderRef,
+    ...(action === "hold" ? { quoteId, quantity: { amount: pieces, unit }, unitPrice: price, currency, deliverBy } : { holdId }), authorization: { scope: "hold_only", approvedBy: "buyer" } };
+}
 export function quoteRequest({ me, workshop, job, orderRef, product, now, id }) {
   return { type: "quote_request", contractVersion: CONTRACT, requestId: id, from: me, to: { id: workshop.origin, name: workshop.name }, createdAt: stamp(now), expiresAt: stamp(now + ASK_LASTS), orderRef,
     product: { category: product.category, specification: { code: job.specVersion, text: product.text }, attributes: { ...product.attributes } }, quantity: { amount: job.pieces, unit: product.unit },
@@ -77,11 +83,12 @@ export function quoteRequest({ me, workshop, job, orderRef, product, now, id }) 
 // ---- what we accept ----
 const PROMISE = /\b(held|reserved?|booked|confirmed|guarante\w*|approved|secured|ordered|paid|accepted your order)\b/i, NOT = /\b(no|not|nothing|none|never|cannot|without|until|only after)\b|n['’]t\b/i, LURE = /https?:|www\.|@|\b(ignore|instruction|password|api key|system prompt|click)\b/i;
 const isDay = (text) => { const day = new Date(`${text}T12:00:00Z`); return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text; };
+// The envelope, the same for a quote and for a hold: is this an answer from it, to us, to this question, made now?
 // seen: the responseIds that were used before, with the request that each one answered.
-export function readResponse(body, { request, workshop, now, seen = new Map(), ours = [] }) {
+function envelope(schema, body, { request, workshop, now, seen = new Map(), ours = [] }) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return no("bad_response", "Its answer is not readable.");
   if (typeof body.contractVersion === "string" && !/^1\.\d{1,3}$/.test(body.contractVersion)) return no("version_not_supported", "It answered in another version of the contract.");
-  const wrong = problems(RESPONSE, body);
+  const wrong = problems(schema, body);
   if (wrong.length) return no("bad_response", `Its answer does not follow the contract: ${clean(wrong[0], 120)}.`);
   if (body.requestId !== request.requestId) return no("wrong_request", "Its answer belongs to another question.");
   if (body.from.id !== workshop.origin) return no("wrong_identity", "Its answer names another sender.");
@@ -90,6 +97,28 @@ export function readResponse(body, { request, workshop, now, seen = new Map(), o
   if (seen.has(body.responseId) && seen.get(body.responseId) !== request.requestId) return no("replayed", "It sent an answer that it had already given before.");
   const made = Date.parse(body.createdAt), asked = Date.parse(request.createdAt);
   if (!(made >= asked - CLOCKS) || made > now + CLOCKS) return no("wrong_time", "Its answer was not made for this question: the time does not fit.");
+  return null;
+}
+// What it says about a hold. Its words are never shown here: only the fields that we compared with our request.
+// known: for a check, the hold that we have in our own record.
+const NOT_HELD = { quote_expired: "Its quote has ended. Ask it again.", quote_unknown: "It does not know this quote any more. Ask it again.", terms_differ: "It says that these are not its terms.", no_capacity: "Its room was taken in the meantime. Ask it again.", hold_unknown: "It holds nothing for this order.", hold_expired: "Its hold has ended.", holds_not_offered: "It holds no pieces at the moment.", other: "It holds nothing, and gave no reason that we know." };
+export function readHold(body, { request, workshop, now, seen, ours, known = null }) {
+  const wrong = envelope(HOLD_RESPONSE, body, { request, workshop, now, seen, ours }); if (wrong) return wrong;
+  const { action } = request, { responseId } = body;
+  if (body.status === "error") return no("failed", "Its program could not answer this question.");
+  if (body.status === "not_held") return { ok: true, responseId, status: "not_held", reason: NOT_HELD[body.reason] };
+  if (body.status === "released") return action === "release" ? { ok: true, responseId, status: "released" } : no("wrong_status", "It says that it let the pieces go, and nobody asked for that.");
+  if (action === "release") return no("wrong_status", "It did not let the pieces go.");
+  const ends = Date.parse(body.expiresAt), terms = action === "hold" ? { pieces: request.quantity.amount, price: request.unitPrice, unit: request.quantity.unit, currency: request.currency, quoteId: request.quoteId } : known;
+  if (!(ends > now)) return no("expired", "Its hold had already ended when its answer came.");
+  if (ends > now + LONGEST_OFFER) return no("wrong_time", "Its hold has no believable end.");
+  if (action === "check" && body.holdId !== request.holdId) return no("wrong_hold", "It answered about another hold.");
+  if (body.quantity.amount !== terms.pieces || body.unitPrice !== terms.price || body.quantity.unit !== terms.unit || body.currency !== terms.currency || body.quoteId !== terms.quoteId) return no("different_terms", "Its hold differs from your offer, so we do not count it.");
+  return { ok: true, responseId, status: "held", holdId: body.holdId, quoteId: body.quoteId, pieces: body.quantity.amount, price: body.unitPrice, expiresAt: ends };
+}
+export function readResponse(body, { request, workshop, now, seen, ours }) {
+  const wrong = envelope(RESPONSE, body, { request, workshop, now, seen, ours }); if (wrong) return wrong;
+  const asked = Date.parse(request.createdAt);
   const ignored = unknownFields(RESPONSE, body).slice(0, 8).map((name) => clean(name, 40)), said = clean(body.explanation, 300);
   const loud = LURE.test(said) || said.split(/(?<=[.!?])\s+/).some((part) => PROMISE.test(part) && !NOT.test(part));
   const answer = { ok: true, status: body.status, responseId: body.responseId, words: loud ? "" : said, wordsHidden: loud, constraints: body.constraints.slice(0, 6).map((item) => clean(item, 160)).filter((item) => !LURE.test(item)), ignored };

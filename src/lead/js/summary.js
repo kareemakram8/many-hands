@@ -21,8 +21,8 @@ export function buyerSummary(view, leadId) {
     return say.join(" ");
   }
   const sharing = partners.filter((partner) => partner.share);
-  const strangers = sharing.filter((partner) => partner.outside).map((partner) => partner.name);
-  if (strangers.length) say.push(`${list(strangers)} ${strangers.length > 1 ? "are outside workshops" : "is an outside workshop"}: a quote is not a reservation, and this page cannot hold those pieces.`);
+  const strangers = sharing.filter((partner) => partner.outside).map((partner) => partner.name), closed = sharing.some((partner) => partner.outside && !partner.canHold);
+  if (strangers.length) say.push(`${list(strangers)} ${strangers.length > 1 ? "are outside workshops" : "is an outside workshop"}: we do not know who runs ${strangers.length > 1 ? "them" : "it"}, and a quote is not a reservation${closed ? ". Not all of these pieces can be held from this page" : ""}.`);
   say.push(`The total is ${money(offer.total)}${sharing.length ? ", with our fee, inspection and transport" : ""}.`);
   if (allHeld) say.push("You approved this offer, and all partner pieces were held when we last checked. These are demo holds.");
   else if (approved && !sharing.length) say.push("You approved this offer. No partner is needed.");

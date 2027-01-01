@@ -7,7 +7,7 @@
   "lot": { "minimum": 24, "maximum": 120 },
   "calendar": { "setsPerDay": 12, "cuttingDays": 1, "soldDays": [1, 2], "closedWeekdays": [] },
   "costs": { "fabricAndTrims": 176, "minutesPerSet": 42, "costPerMinute": 2.75, "margin": 0.14, "rushWithinDays": 6, "rushExtra": 0.06 },
-  "holds": { "offered": true, "minutes": 1440 },
+  "holds": { "offered": true, "minutes": 1440, "sharedRoom": true },
   "currency": "EGP",
   "quoteValidMinutes": 60,
   "deskOpen": true,

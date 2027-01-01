@@ -1,7 +1,7 @@
 """Runs Palm Row Uniforms at a web host that speaks WSGI, such as PythonAnywhere.
 
-Set PALM_ROW_URL to the public address, such as https://yourname.pythonanywhere.com. Use one worker process:
-quotes and holds live in the memory of the program.
+Set PALM_ROW_URL to the public address, such as https://yourname.pythonanywhere.com. Use one worker process.
+A key file and a file with quotes and holds appear beside this one. Keep both private.
 """
 import os
 from http import HTTPStatus
@@ -10,7 +10,7 @@ from pathlib import Path
 from agent import LARGEST, Agent
 
 HERE = Path(__file__).resolve().parent
-agent = Agent(HERE / "shop.json", os.environ["PALM_ROW_URL"], key_file=os.environ.get("PALM_ROW_KEY", HERE / "palm-row.key"))
+agent = Agent(HERE / "shop.json", os.environ["PALM_ROW_URL"], key_file=os.environ.get("PALM_ROW_KEY", HERE / "palm-row.key"), state_file=HERE / "palm-row.state")
 
 
 def application(environ, start_response):

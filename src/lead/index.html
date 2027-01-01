@@ -55,9 +55,9 @@
   </section>
   <section class="view" data-view="holds" aria-labelledby="work-title" hidden>
     <div class="makers"><h2 id="work-title" tabindex="-1">Who holds what</h2>
-      <p class="quietly">Each workshop sets its own pieces aside, in a window on its own site.</p>
+      <p class="quietly">Each workshop sets only its own pieces aside. Our partners do it in a window on their own site.</p>
       <ul id="shops" class="shops">{{startShops}}</ul>
-      <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside in this browser. No real owner has agreed.</p></div>
+      <p class="meaning quietly">"Held" means that a workshop's demo rules set the pieces aside, in this browser or in the record of an outside workshop. No real owner has agreed.</p></div>
   </section>
   </div>
   {{assistant}}
@@ -68,7 +68,7 @@
       <p id="outside-problem" class="notice" data-tone="bad" role="alert"></p>
       <div id="outside-list" class="outside-list"></div>
       <p id="outside-news" class="sr" role="status"></p>
-      <p class="quietly">A quote is not a reservation. Your approval is not a reservation either. This page cannot hold pieces at an outside workshop.</p>
+      <p class="quietly">A quote is not a reservation. Your approval is not a reservation either. After your approval you can ask it to hold its own pieces, if it offers that.</p>
     </details>
     <details id="guide"><summary>How this demo works</summary>
     <div class="guide-columns">
@@ -93,7 +93,7 @@
 </main>
 <footer><nav aria-label="Our partner workshops"><ul class="others">{{others}}</ul></nav><p>Three Needles and its partners are invented workshops. One team built all of these sites for a demonstration. No real orders are taken.</p></footer>
 <dialog id="outside-dialog" aria-labelledby="outside-ask-title"><h2 id="outside-ask-title"></h2><p id="outside-ask-who"></p>
-  <p><b>We send only this:</b></p><ul id="outside-ask-what"></ul><p>It gets nothing about you. It can only answer: it cannot change your order, approve it or hold anything.</p>
+  <p><b>We send only this:</b></p><ul id="outside-ask-what"></ul><p id="outside-ask-effect"></p>
   <details><summary>The exact message</summary><pre id="outside-ask-raw"></pre></details>
   <div class="buttons"><button id="outside-yes" type="button">Allow this question</button><button id="outside-no" type="button" class="plain" autofocus>No</button></div></dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title"><h2 id="reset-title">Reset this demo?</h2>

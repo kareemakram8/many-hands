@@ -105,9 +105,9 @@ One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this
 
 ## Workshops from outside
 
-A workshop that is not our partner can answer too, with its own program in any language. The buyer gives its web address and allows each question. The answer is checked, shown beside the offer, and used only when the buyer takes it in. It is a quote, and never a hold.
+A workshop that is not our partner can answer too, with its own program in any language. The buyer gives its web address and allows each question. The answer is checked, shown beside the offer, and used only when the buyer takes it in. After the approval the buyer can ask it to hold its own pieces, and our code reads its record before it says "held".
 
-- [docs/outside-workshops.md](docs/outside-workshops.md): how it works, what it cannot do, and its limits
+- [docs/outside-workshops.md](docs/outside-workshops.md): how it works, and what no program can prove
 - [contract/workshop-quote/v1](contract/workshop-quote/v1/README.md): the open contract, for developers who build a compatible agent
 - `outside/palm-row`: an independent example workshop in Python
 

@@ -156,6 +156,15 @@ class Site(unittest.TestCase):
         self.agent.quotes[quote["responseId"]]["ends"] = datetime.now(timezone.utc)
         self.assertEqual(self.hold(quote)["reason"], "quote_expired")
 
+    def test_a_restart_loses_no_hold(self):
+        self.agent.state_file = Path(self.folder.name) / "test.state"
+        held = self.hold(self.send(request(own=self.url))[1])
+        again = agent.Agent(Path(__file__).with_name("shop.json"), self.url, TODAY, Path(self.folder.name) / "test.key", self.agent.state_file)
+        self.assertEqual((again.holds, again.quotes, again.key.public), (self.agent.holds, self.agent.quotes, self.agent.key.public))
+        self.assertIn(held["holdId"], again.holds)
+        self.agent.state_file.write_text("{ broken")
+        self.assertEqual(agent.Agent(Path(__file__).with_name("shop.json"), self.url, TODAY, Path(self.folder.name) / "test.key", self.agent.state_file).holds, {})
+
     def test_a_hold_ends_by_itself(self):
         held = self.hold(self.send(request(own=self.url))[1])
         self.agent.holds[held["holdId"]]["ends"] = datetime.now(timezone.utc)

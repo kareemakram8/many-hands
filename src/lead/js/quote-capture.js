@@ -62,6 +62,9 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     page?.turnStarts(asked);
     try {
       const before = [...(engine.history ?? [])];
+      // A workshop from outside, by its web address or name: code answers, and no agent and no AI takes part.
+      const stranger = await page?.outsideAnswer(asked);
+      if (stranger) { engine.history = [...before, { role: "user", content: asked }, { role: "assistant", content: stranger }]; page.turnEnds(asked, stranger, true); return { text: stranger }; }
       // "Ask them if they could do it in 11 days": one question about one other plan. The partners get
       // the same exact kind of line as for the order, and the order stays as it is.
       const plan = page?.otherPlan(asked);

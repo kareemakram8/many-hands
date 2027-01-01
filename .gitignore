@@ -31,3 +31,4 @@ browser-results/
 
 # Python
 __pycache__/
+*.state
