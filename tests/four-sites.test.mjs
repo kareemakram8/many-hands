@@ -234,7 +234,7 @@ test("the chat guard: real mistakes of a real AI model never reach the buyer, an
   const ask = "Please ask your partner workshops for quotes: 500 uniform sets.", names = "A, B and C";
   assert.equal(see("I'm not connected to any ongoing order right now.", { question: ask }).text, `I did not reach our partners. ${summary}`);
   assert.equal(see("Anything", { question: ask, contacted: true }).text, summary);
-  assert.equal(see("I contacted all our partner workshops, but they declined the offer.", { question: "Please also ask Golden Needle Workshop.", contacted: true, names }).text, `We can only ask our own partners: ${names}. ${summary}`);
+  assert.equal(see("I contacted all our partner workshops, but they declined the offer.", { question: "Please also ask Golden Needle Workshop.", contacted: true, names }).text, `We can only ask our own partners: ${names}. For a workshop from outside, write its web address, such as "Ask the workshop at workshop.example". ${summary}`);
   assert.deepEqual(see("Anything at all", { factsTurn: true }), { text: summary, replaced: true, why: "facts" });
   assert.equal(checkedAnswer({ text: "All pieces are held.", summary, view: { ...view, approved: true, allHeld: true } }).replaced, false);
 });

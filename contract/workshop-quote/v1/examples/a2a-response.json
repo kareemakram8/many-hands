@@ -1,0 +1,47 @@
+{
+  "message": {
+    "messageId": "palm-row-000017",
+    "contextId": "5e0c8c1e-0d6a-4d0e-9a53-1f3a1f0e7c11",
+    "role": "ROLE_AGENT",
+    "parts": [
+      {
+        "data": {
+          "type": "quote_response",
+          "contractVersion": "1.0",
+          "requestId": "5e0c8c1e-0d6a-4d0e-9a53-1f3a1f0e7c11",
+          "responseId": "palm-row-000017",
+          "from": {
+            "id": "http://localhost:8090",
+            "name": "Palm Row Uniforms"
+          },
+          "to": {
+            "id": "http://127.0.0.1:8080",
+            "name": "Three Needles Cooperative"
+          },
+          "createdAt": "2027-01-04T09:00:01Z",
+          "status": "partial",
+          "binding": false,
+          "offer": {
+            "quantity": {
+              "amount": 60,
+              "unit": "set"
+            },
+            "minimum": 24,
+            "unitPrice": 332,
+            "currency": "EGP",
+            "deliverOn": "2027-01-12"
+          },
+          "expiresAt": "2027-01-04T10:00:01Z",
+          "constraints": [
+            "One colour in each order."
+          ],
+          "explanation": "We have room for 60 sets before your date. Two of our days are already sold."
+        },
+        "mediaType": "application/json"
+      }
+    ],
+    "extensions": [
+      "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1"
+    ]
+  }
+}

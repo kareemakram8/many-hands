@@ -9,18 +9,24 @@ export function headline(view) {
   return view.allHeld ? `All ${job.pieces} uniforms have a workshop` : `Together, we can make all ${job.pieces} uniforms in time`;
 }
 
-export const canAsk = (view) => view.leadCanMake < view.job.pieces && !view.partners.every((partner) => ["offered", "left"].includes(partner.answer));
+export const canAsk = (view) => view.leadCanMake < view.job.pieces && !view.partners.filter((partner) => !partner.outside).every((partner) => ["offered", "left"].includes(partner.answer));
 
 // A partner that was allowed and has not answered yet. Its answer makes a new offer, and a new
 // offer ends an approval. So the page asks for the approval only when nobody is still answering.
 export const stillAnswering = (view) => view.partners.filter((partner) => partner.answer === "asking").map((partner) => partner.name);
+
+// Hold or check? A partner with an unknown hold is checked by the order's name. A workshop from outside is asked
+// again: it keeps one hold for each order, so a second request can never take the pieces twice.
+export const noHolds = (partner) => Boolean(partner.outside) && !partner.canHold;
+export const holdKind = (partner) => ((partner.outside ? ["held"] : ["held", "unknown"]).includes(partner.hold?.status) ? "check" : "hold");
+export const holdLabel = (partner) => (holdKind(partner) === "check" ? `Check with ${partner.name}` : partner.outside ? `Ask ${partner.name} to hold ${partner.share}` : `Open ${partner.name} to hold ${partner.share}`);
 
 export function nextStep(view, { working = false, waitingFor = [], docked = false } = {}) {
   const { offer } = view, used = view.partners.filter((partner) => partner.share > 0);
   if (waitingFor.length) return { id: "permission", title: `Do you allow us to contact ${waitingFor[0]}?`, actions: docked ? [] : [{ kind: "chat", label: "Show the question", main: true }] };
   if (offer.missing) {
     if (working) return { id: "asking", title: "We are asking our partners", actions: docked ? [] : [{ kind: "chat", label: "Show their answers", main: false }] };
-    if (!canAsk(view)) return { id: "stuck", title: "We cannot complete this order in time", actions: [] };
+    if (!canAsk(view)) return { id: "stuck", title: "We cannot complete this order in time", note: "Another date, fewer uniforms, or a workshop from outside could help.", actions: [{ kind: "outside", label: "Ask a workshop from outside", main: true }] };
     return { id: "ask", title: view.partners.some((partner) => partner.answer !== "not_asked") ? `We still need help with ${offer.missing} pieces` : `Let us ask our partners for the other ${offer.missing}`, actions: [] };
   }
   const late = stillAnswering(view);
@@ -28,12 +34,15 @@ export function nextStep(view, { working = false, waitingFor = [], docked = fals
   if (!view.approved) return { id: "approve", note: offer.replaces ? "Your earlier approval no longer counts. Approving again does not hold any pieces." : "Approving accepts the offer. It does not hold any pieces.", title: offer.replaces ? "Check the changed offer" : "Your offer is ready to check", actions: [{ kind: "offer", label: offer.replaces ? "See what changed" : "See the offer", main: true }] };
   if (!used.length) return { id: "done", title: "Approved. No partner is needed", actions: [] };
   if (!view.allHeld) {
-    const open = used.filter((partner) => !partner.hold?.verified && !partner.waiting);
-    const actions = open.map((partner, index) => ({ kind: ["held", "unknown"].includes(partner.hold?.status) ? "check" : "hold", id: partner.id, main: index === 0, label: ["held", "unknown"].includes(partner.hold?.status) ? `Check with ${partner.name}` : `Open ${partner.name} to hold ${partner.share}` }));
-    return { id: "hold", note: "Each workshop sets aside only its own pieces, as a demo record in this browser. It is not a real reservation.", title: `Approved. Now ${used.length === 1 ? "one workshop" : `${used.length} workshops`} must hold their pieces`, actions };
+    // An outside workshop may offer quotes and no holds. We say so, and never "done".
+    const outside = used.filter(noHolds).map((partner) => partner.name);
+    if (outside.length && used.every((partner) => noHolds(partner) || partner.hold?.verified)) return { id: "outside-open", title: `Approved, but ${outside.join(" and ")} has reserved nothing`, note: "It offers no holds, and a quote is not a reservation. Agree on its pieces with the workshop itself before you count on them.", actions: [] };
+    const open = used.filter((partner) => !noHolds(partner) && !partner.hold?.verified && !partner.waiting);
+    const actions = open.map((partner, index) => ({ kind: holdKind(partner), id: partner.id, main: index === 0, label: holdLabel(partner) }));
+    return { id: "hold", note: `Each workshop sets aside only its own pieces, as a demo record${used.some((partner) => partner.outside) ? "" : " in this browser"}. It is not a real reservation.`, title: `Approved. Now ${used.length === 1 ? "one workshop" : `${used.length} workshops`} must hold their pieces`, actions };
   }
   // The strongest part of the demo: offered only while the others could still cover the loss.
-  const leaver = view.partners.some((partner) => partner.answer === "left") ? null : used.filter((partner) => offer.unallocated >= partner.share).sort((a, b) => a.share - b.share)[0];
+  const leaver = view.partners.some((partner) => partner.answer === "left") ? null : used.filter((partner) => !partner.outside && offer.unallocated >= partner.share).sort((a, b) => a.share - b.share)[0];
   return { id: "all-held", title: "At the last checks, every piece was held", actions: leaver ? [{ kind: "owner", id: leaver.id, label: `Demo: what if ${leaver.name} leaves?` }] : [] };
 }
 
@@ -51,7 +60,7 @@ export function comparison(view, nameOf) {
 // another part from the steps, until the order moves on.
 export const VIEW_OF = { order: "order", quotes: "partners", "old-approval": "offer", left: "offer", offer: "offer", approval: "offer", holds: "holds", "all-held": "holds" };
 export function openView(view, { working = false, waitingFor = [], docked = false } = {}) {
-  const { offer } = view, asked = view.partners.some((partner) => partner.answer !== "not_asked");
+  const { offer } = view, asked = view.partners.some((partner) => !partner.outside && partner.answer !== "not_asked");
   if (offer.missing) return offer.replaces ? "offer" : asked || waitingFor.length || (working && docked) ? "partners" : "order";
   if (view.approved) return view.partners.some((partner) => partner.share > 0) ? "holds" : "offer";
   return !offer.replaces && (stillAnswering(view).length || (docked && asked)) ? "partners" : "offer";

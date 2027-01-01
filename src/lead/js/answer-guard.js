@@ -81,7 +81,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   if (explained && text === explained.trim() && !factsTurn && !contacted) return { text: given, replaced: false, why: null };
   if (contacted && !button && fits) return { text: explained, replaced: true, why: "facts" };
   // The buyer may have named another workshop. This is true for every request in the chat.
-  if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. ${summary}`, replaced: true, why: "facts" };
+  if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. For a workshop from outside, write its web address, such as "Ask the workshop at workshop.example". ${summary}`, replaced: true, why: "facts" };
   if (factsTurn || contacted || before) { const facts = [before, summary].filter(Boolean).join(" "); return { text: facts, replaced: given.trim() !== facts, why: "facts" }; }
   if (!text) return { text: explained || summary, replaced: true, why: "no words" };
   // Not the codes and times in the order: their digits are no facts.

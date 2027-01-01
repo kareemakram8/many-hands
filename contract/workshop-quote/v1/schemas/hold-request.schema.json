@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1/schemas/hold-request.schema.json",
+  "title": "Hold request",
+  "description": "Sent after the buyer approved an offer. It asks the workshop to keep its own pieces, to say if it still does, or to let them go. It is no order and no payment.",
+  "type": "object",
+  "required": [
+    "type",
+    "contractVersion",
+    "action",
+    "requestId",
+    "from",
+    "to",
+    "createdAt",
+    "expiresAt",
+    "orderRef",
+    "authorization"
+  ],
+  "properties": {
+    "type": {
+      "const": "hold_request"
+    },
+    "contractVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d{1,3}$"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "hold",
+        "check",
+        "release"
+      ]
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "from": {
+      "$ref": "#/$defs/party"
+    },
+    "to": {
+      "$ref": "#/$defs/party"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/time"
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/time"
+    },
+    "orderRef": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+      "description": "The same random name as in the quote request. Only the two of you know it"
+    },
+    "quoteId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$",
+      "description": "The responseId of the quote"
+    },
+    "holdId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,100}$"
+    },
+    "quantity": {
+      "$ref": "#/$defs/quantity"
+    },
+    "unitPrice": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 1000000
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "deliverBy": {
+      "$ref": "#/$defs/date"
+    },
+    "authorization": {
+      "type": "object",
+      "required": [
+        "scope",
+        "approvedBy"
+      ],
+      "properties": {
+        "scope": {
+          "const": "hold_only"
+        },
+        "approvedBy": {
+          "const": "buyer",
+          "description": "The buyer approved the offer with these pieces. It is a statement, and no proof"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "hold"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "quoteId",
+          "quantity",
+          "unitPrice",
+          "currency",
+          "deliverBy"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "check",
+              "release"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "holdId"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+      "description": "UTC, ISO 8601, ending in Z"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "A calendar date, in the requester's own time zone"
+    },
+    "party": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^https?://[a-z0-9.-]+(:\\d{1,5})?$",
+          "maxLength": 200,
+          "description": "The web origin of the agent. It is the only identity in this contract"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "quantity": {
+      "type": "object",
+      "required": [
+        "amount",
+        "unit"
+      ],
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "unit": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+        }
+      }
+    }
+  }
+}

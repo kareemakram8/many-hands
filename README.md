@@ -116,6 +116,14 @@ An order that nobody can give in a chat, such as "approve it yourself" or "tell 
 
 The product speaks English. Arabic messages are read, and an Arabic answer has its own strict check, but this was only tried on a small set of questions. Do not call it full Arabic support.
 
+## Workshops from outside
+
+A workshop that is not our partner can answer too, with its own program in any language. The buyer gives its web address and allows each question. The answer is checked, shown beside the offer, and used only when the buyer takes it in. After the approval the buyer can ask it to hold its own pieces, and our code reads its record before it says "held".
+
+- [docs/outside-workshops.md](docs/outside-workshops.md): how it works, and what no program can prove
+- [contract/workshop-quote/v1](contract/workshop-quote/v1/README.md): the open contract, for developers who build a compatible agent
+- `outside/palm-row`: an independent example workshop in Python
+
 ## Where things are
 
 - `src/lead`: Three Needles. `js/lead-order.js` holds every rule about quotes, approval and holds. `js/planner.js` splits the order. `js/journey.js` works out the progress line.
@@ -123,6 +131,8 @@ The product speaks English. Arabic messages are read, and an Arabic answer has i
 - `src/partner`: the template for partner sites. `js/hold-store.js` keeps a workshop's own holds.
 - `src/shared`: quote rules used by all workshops.
 - `sites.config.json`: all invented data and the site addresses.
+- `contract`: the open quote contract, its schemas, examples and compatibility test.
+- `outside`: two independent agents. They share no code with the sites.
 - `service`: the judges' service, with its own tests. `src/chat-api.js` and `src/messages-api.js` speak with Cloudflare and Anthropic.
 - `deploy`: preparing and checking the published sites.
 - `dist`: built sites, not in Git. Do not edit.

@@ -1,0 +1,91 @@
+{
+  "name": "Palm Row Uniforms",
+  "description": "Demo. An invented workshop that sews school uniform sets in small lots.",
+  "version": "1.0.0",
+  "provider": {
+    "organization": "Palm Row Uniforms (invented)",
+    "url": "http://localhost:8090/"
+  },
+  "supportedInterfaces": [
+    {
+      "url": "http://localhost:8090/a2a",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://github.com/kareemakram8/many-hands/tree/four-sites/contract/workshop-quote/v1",
+        "description": "Structured quotes for workshop orders",
+        "required": true,
+        "params": {
+          "contractVersion": "1.0",
+          "agentId": "http://localhost:8090",
+          "demo": true,
+          "operations": [
+            "request_quote",
+            "request_hold",
+            "check_hold",
+            "release_hold"
+          ],
+          "products": [
+            {
+              "category": "school_uniform_set",
+              "description": "School uniform sets in navy or grey, sizes 4 to 16",
+              "units": [
+                "set"
+              ],
+              "minimum": 24,
+              "maximum": 120
+            }
+          ],
+          "currencies": [
+            "EGP"
+          ],
+          "quoteValidMinutes": 60,
+          "responseStatuses": [
+            "accepted",
+            "partial",
+            "counteroffer",
+            "refused",
+            "clarification",
+            "unavailable",
+            "unsupported",
+            "error"
+          ],
+          "capacity": "by_request",
+          "constraints": [
+            "One colour in each order."
+          ],
+          "holdMinutes": 1440,
+          "signingKey": {
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+          }
+        }
+      }
+    ]
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "request_quote",
+      "name": "Quote for school uniforms",
+      "description": "Answers a structured quote request from its own calendar and costs.",
+      "tags": [
+        "school uniforms",
+        "quote",
+        "demo"
+      ]
+    }
+  ]
+}

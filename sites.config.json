@@ -3,7 +3,9 @@
   "specVersion": "SPEC-1",
   "spec": "Navy school uniform set, cotton blend, sizes 6 to 14, one approved sample",
   "feeRate": 0.05, "logistics": 6000, "reserveDays": 2,
+  "product": { "category": "school_uniform_set", "unit": "set", "currency": "EGP", "attributes": { "colour": "navy", "fabric": "cotton blend", "sizeFrom": 6, "sizeTo": 14 }, "requirements": ["All work follows one approved sample."] },
   "lead": { "id": "three_needles", "folder": "three-needles", "local": "http://127.0.0.1:8080", "live": "https://three-needles-cooperative.pages.dev", "name": "Three Needles Cooperative", "short": "Three Needles",
+    "outside": [{ "local": "http://localhost:8090", "live": "" }],
     "perDay": 25, "freePieces": 250, "minimum": 60, "price": 340, "theme": { "ink": "#2b2a28", "paper": "#faf6ee", "main": "#a4452c", "mark": "#e0b04f" } },
   "judges": { "live": "", "provider": "" },
   "partners": [

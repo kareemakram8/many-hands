@@ -1,0 +1,22 @@
+{
+  "type": "hold_request",
+  "contractVersion": "1.0",
+  "action": "check",
+  "requestId": "0d1f6a3c-52a2-4a9e-9f64-2b0c8d1e7a44",
+  "from": {
+    "id": "http://127.0.0.1:8080",
+    "name": "Three Needles Cooperative"
+  },
+  "to": {
+    "id": "http://localhost:8090",
+    "name": "Palm Row Uniforms"
+  },
+  "createdAt": "2027-01-04T09:10:00Z",
+  "expiresAt": "2027-01-04T09:12:00Z",
+  "orderRef": "order-7f3a9c20",
+  "authorization": {
+    "scope": "hold_only",
+    "approvedBy": "buyer"
+  },
+  "holdId": "6f7d2c52-3f2b-4c7a-9a0f-0c1a8b1f8f10"
+}
