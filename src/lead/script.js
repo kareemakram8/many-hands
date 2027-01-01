@@ -595,7 +595,7 @@ class LeadPage {
     const who = (by) => by === "buyer" ? "Buyer, on this page" : nameOf(by);
     const site = (by) => by === "buyer" || by === LEAD.id ? location.host : new URL(shopOf(by)?.origin ?? "http://outside.invalid").host;
     $("#log-rows").replaceChildren(...log.map((item, index) => ({ item, before: stateWords(log[index - 1]?.state) })).reverse().map(({ item, before }) => {
-      const after = stateWords(item.state), result = make("td", "", item.result); if (before && after && before !== after) result.append(make("small", "was-now", `Before: ${before}. After: ${after}.`));
+      const after = stateWords(item.state), result = make("td", "", item.result); if (before && after && before.replace(/^Offer \d+/, "") !== after.replace(/^Offer \d+/, "")) result.append(make("small", "was-now", `Before: ${before}. After: ${after}.`));
       const line = make("tr");
       const by = make("td", "", who(item.by));
       by.append(make("small", "", site(item.by)));
