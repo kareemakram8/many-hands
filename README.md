@@ -103,6 +103,14 @@ Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go throug
 
 One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this order?" goes through all five. Each partner's answer is counted only if its own code gave the quote, and its words are shown only if they agree with that quote. A what-if runs the real rules on an order that is never saved (`src/lead/js/what-if.js`), so its numbers are the ones that the real offer would have.
 
+## Workshops from outside
+
+A workshop that is not our partner can answer too, with its own program in any language. The buyer gives its web address and allows each question. The answer is checked, shown beside the offer, and used only when the buyer takes it in. It is a quote, and never a hold.
+
+- [docs/outside-workshops.md](docs/outside-workshops.md): how it works, what it cannot do, and its limits
+- [contract/workshop-quote/v1](contract/workshop-quote/v1/README.md): the open contract, for developers who build a compatible agent
+- `outside/palm-row`: an independent example workshop in Python
+
 ## Where things are
 
 - `src/lead`: Three Needles. `js/lead-order.js` holds every rule about quotes, approval and holds. `js/planner.js` splits the order. `js/journey.js` works out the progress line.
@@ -110,6 +118,8 @@ One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this
 - `src/partner`: the template for partner sites. `js/hold-store.js` keeps a workshop's own holds.
 - `src/shared`: quote rules used by all workshops.
 - `sites.config.json`: all invented data and the site addresses.
+- `contract`: the open quote contract, its schemas, examples and compatibility test.
+- `outside`: two independent agents. They share no code with the sites.
 - `service`: the judges' service, with its own tests. `src/chat-api.js` and `src/messages-api.js` speak with Cloudflare and Anthropic.
 - `deploy`: preparing and checking the published sites.
 - `dist`: built sites, not in Git. Do not edit.
