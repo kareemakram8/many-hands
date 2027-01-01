@@ -128,7 +128,9 @@ function readOne(question, view, { last }) {
   const theirs = /\b(it|they|them|that one|this one)\b/i.test(words) && !named.length && last ? [last] : named;
   // "The most expensive one": the words say which workshop, so nobody has to guess.
   const outOf = named.length > 0 && /\b(drop\w*|los(e|t|ing)|skip\w*|remove\w*|kick\w* out)\b/i.test(words);
-  const without = outOf || LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : manyOf(words, view) ?? dearest(words, view) ?? theirs) : [];
+  // "What if we use only Safsaf?", "No Corner Loom please": the others are out, or this one is.
+  const names = view.partners.map((partner) => partner.name.split(" ")[0]).join("|"), chosen = named.length && new RegExp(`\\b(use|with|take|want|have|work with)\\b (only|just) (${names})\\b|\\b(only|just) (use|with|take|want) (${names})\\b`, "i").test(words), refused = named.length && new RegExp(`(^|[,.] ?|\\b(but|and|use|with|want) )no (${names})\\b`, "i").test(words);
+  const without = chosen ? view.partners.map((partner) => partner.id).filter((id) => !named.includes(id)) : refused || outOf || LEAVES.test(words) || /\bdrop (it|them|him|that|this)\b/i.test(words) ? (named.length ? named : manyOf(words, view) ?? dearest(words, view) ?? theirs) : [];
   // "We need 280 uniforms in 12 days. Can you do it?" is an order, not a what-if.
   if (/^\s*(hi|hello|hey)?[,!. ]*(we|i)('d| would)? (need|want|like)\b/i.test(words) && !/\bif\b/i.test(words)) return null;
   // "We might get 50 more students": not sure, so it is no change. A plain question that names
@@ -139,7 +141,7 @@ function readOne(question, view, { last }) {
   // "Would 495 save me money?", "Squeeze me in: 680 by day 11", "No, hold on, 540": a number in the
   // size of an order, with no other meaning, is another order.
   const alone = !named.length && counts.length === 1 && counts[0] >= 60 && counts[0] <= 5000 && counts[0] !== view.job.pieces && !/\b(approv\w*|change|make it|set)\b/i.test(words) && ((days && days !== view.job.days) || /\b(would|could|can|will|does|at) \d+\b(?! ?(EGP|pounds|days?|of|come|go)\b)|\bis \d+ (possible|ok(ay)?|doable|feasible|realistic|too (much|many))\b|^\s*(no|wait|hold on|sorry|actually|rather)\b/i.test(words));
-  if (!alone && !ASKS_IF.test(words) && !(outOf && !view.partners.some((partner) => named.includes(partner.id) && partner.answer === "left")) && !(without.length && /\bwithout\b|\bif\b|\boff the table\b|\bout of the\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
+  if (!alone && !ASKS_IF.test(words) && !(outOf && !view.partners.some((partner) => named.includes(partner.id) && partner.answer === "left")) && !(without.length && chosen) && !(without.length && refused) && !(without.length && /\bwithout\b|\bif\b|\boff the table\b|\bout of the\b|\bdrop (it|them|him|that|this)\b/i.test(words)) && !unsure && !other) return null;
   const only = named.length === 1 && !without.length && /\b(if|suppose|imagine|say|assume)\b/i.test(words) ? words.match(ONLY) : null;
   if (only) return { pieces: null, days: days ? (new RegExp("\\b\\d+ (more|extra) days?\\b", "i").test(words) ? view.job.days + days : days) : null, without: [], caps: { [named[0]]: Number(only[2]) } };
   // "Could Safsaf make 180?" is about one workshop's part, and not about another order.
