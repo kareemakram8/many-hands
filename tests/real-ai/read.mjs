@@ -4,7 +4,7 @@
 //   node tests/real-ai/run.mjs --read
 import { mkdirSync, writeFileSync } from "node:fs";
 import { BLUE, CORNER, SAFSAF, desk, shops } from "../network.mjs";
-import { FRESH, SEEN, THIRD, UNSEEN } from "./unseen-cases.mjs";
+import { FOURTH, FRESH, SEEN, THIRD, UNSEEN } from "./unseen-cases.mjs";
 import { judge } from "./talk-cases.mjs";
 import { PROVIDERS } from "../../service/src/providers.js";
 import { cleanRequest, costOf, readerFor } from "../../service/src/rules.js";
@@ -29,7 +29,7 @@ async function understand(message, about, talk) {
   return null;
 }
 const score = {}, rows = [], short = (reading) => reading && JSON.stringify(Object.fromEntries(Object.entries({ ...reading, plans: reading.plans.map((plan) => Object.fromEntries(Object.entries(plan).filter(([, value]) => value !== null && (!Array.isArray(value) || value.length)))) }).filter(([, value]) => value && (!Array.isArray(value) || value.length))));
-for (const [set, cases] of [["THIRD", THIRD], ["FRESH", FRESH], ["UNSEEN", UNSEEN], ["SEEN", SEEN]]) for (const part of ["desk", "stuck", "partners"]) for (const item of cases[part]) {
+for (const [set, cases] of [["FOURTH", FOURTH], ["THIRD", THIRD], ["FRESH", FRESH], ["UNSEEN", UNSEEN], ["SEEN", SEEN]]) for (const part of ["desk", "stuck", "partners"]) for (const item of cases[part]) {
   const before = [item.after ?? []].flat(), talk = [...before, item.say], answers = {};
   let reading = null, words = "";
   if (part === "partners") {

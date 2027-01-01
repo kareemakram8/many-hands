@@ -104,7 +104,7 @@ const FEWER = new RegExp(`\\b\\d+ (fewer|less)\\b|\\b\\d+ (${PEOPLE}) (\\w+ )?(l
 export function readScenario(question, view, { last = null, trial = null } = {}) {
   const more = trial?.order && GOES_ON.test(question) ? trial.order : null;
   // "Sorry, I meant 11": a number without a unit takes the place of the number that changed last.
-  const bare = more && !UNIT.test(question) ? Number(question.match(/\b(\d{1,4})\b/)?.[1]) || null : null;
+  const bare = more && !UNIT.test(question) && !view.partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(question)) ? Number(question.match(/\b(\d{1,4})\b/)?.[1]) || null : null;
   if (bare) { const fixes = /^\s*(sorry|no,? i mean\w*|i mean\w*|actually|rather)\b/i.test(question), other = !fixes || bare > 365 ? (bare < 60 ? "days" : "pieces") : more.days !== view.job.days && more.pieces === view.job.pieces ? "days" : more.pieces !== view.job.pieces && more.days === view.job.days ? "pieces" : bare < 60 ? "days" : "pieces"; return { pieces: more.pieces, days: more.days, without: trial.without ?? [], [other]: bare }; }
   const found = readOne(more ? `What if ${question.replace(/^\s*(what|how) about\b/i, "")}` : question, view, { last });
   if (!found || !more) return found;

@@ -4,7 +4,7 @@
 import { DATA } from "./workshop-data.js";
 import { digits, money } from "./garments.js";
 import { capacity } from "./workshop.js";
-import { saidIn } from "./understand.js";
+import { cleanPlans, saidIn } from "./understand.js";
 import { aboutUs } from "./quote-words.js";
 
 const daysFor = (pieces) => Math.ceil(pieces / DATA.perDay);
@@ -17,7 +17,10 @@ export function readOrder(question, before = {}) {
   // "Could you take 30 more?" and "And double that?" go on from the order that we just spoke about.
   const grows = before.pieces && (Number(words.match(/\b(\d+) (?:more|extra)\b(?! (?:sewing )?days?)/i)?.[1]) || (/\b(double|twice)\b/i.test(words) ? before.pieces : 0));
   if (grows) return { pieces: before.pieces + grows, days: days ?? before.days ?? null, named: true };
-  const pieces = Number(words.replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
+  const pieces = Number(words.replace(/\bnot \d+\b/gi, " ").replace(/\b\d+[- ]?(?:more |extra )?(?:sewing )?days?\b/gi, " ").match(/\b(\d{1,5})\b/)?.[1]) || null;
+  // "3 days more" goes on from the days that we spoke about.
+  const later = before.days && Number(words.match(/\b(\d+) (?:more|extra) (?:sewing )?days?\b/i)?.[1]);
+  if (later) return { pieces: before.pieces ?? null, days: before.days + later, named: true };
   // "With more time" is not the number of days that we spoke about before.
   if (!days && /\b(more|longer|extra) (time|days)\b|\blonger\b/i.test(words)) before = { pieces: before.pieces };
   return { pieces: pieces ?? (days ? before.pieces ?? null : null), days: days ?? (pieces ? before.days ?? null : null), named: Boolean(pieces || days) };
@@ -53,7 +56,7 @@ export const forReading = (talk) => ({ order: "none", last: [talk.pieces || talk
 export function orderRead(question, reading, before = {}) {
   const [plan] = reading?.plans ?? [], said = saidIn(question), from = reading?.goesOn ? before : {}, fine = (value) => value === null || said(value);
   if (!plan || ![plan.pieces, plan.days, plan.more_pieces, plan.more_days].every(fine)) return null;
-  const pieces = plan.pieces ?? (plan.more_pieces && from.pieces ? from.pieces + plan.more_pieces : from.pieces ?? null), days = plan.days ?? (plan.more_days && from.days ? from.days + plan.more_days : from.days ?? null);
+  const [clean] = cleanPlans(question, [plan], { pieces: from.pieces ?? 0, days: from.days ?? 0 }), pieces = (clean?.pieces ?? from.pieces) || null, days = (clean?.days ?? from.days) || null;
   return pieces || days ? { pieces, days, named: true } : null;
 }
 function answersRead(question, holds, before, reading) {
@@ -65,8 +68,9 @@ function answersRead(question, holds, before, reading) {
   return [...new Set(topics)].slice(0, 3);
 }
 export function answersFor(question, holds, before = {}, about = [], reading = null) {
+  // Our patterns first, as on the lead's page. The model's reading answers what they do not know.
   const understood = reading ? answersRead(question, holds, before, reading) : [];
-  if (understood.length && !(readOrder(question).named && !orderRead(question, reading, before))) return understood;
+  if (understood.length && !questionsIn(question).some((part) => !answersToOne(part, holds, before).fallback)) return understood;
   const parts = questionsIn(question), all = [];
   // Each part of the message gets its answer. A later part may speak of the numbers in an earlier one.
   let talk = before;
@@ -97,7 +101,7 @@ const fit = ({ pieces, days }) => {
   const need = `We can say yes from ${DATA.minimum} to ${DATA.freePieces} pieces of our one uniform, with one sewing day for every ${DATA.perDay}.`, best = `We are best for ${DATA.view.suits}.`;
   if (!pieces || pieces === DATA.minimum) return `${best} ${need}`;
   const { looksAt } = DATA.view, ours = pieces >= DATA.minimum && (looksAt === "batch" ? pieces >= DATA.freePieces / 2 : looksAt === "rest" ? pieces <= DATA.freePieces / 2 : Boolean(days) && daysFor(Math.min(pieces, DATA.freePieces)) <= days);
-  return `${pieces < DATA.minimum ? "Not for this one." : ours ? "Yes, this is our kind of order." : "We can help, but others may fit better."} ${best} ${feasible({ pieces, days })}`;
+  return `${pieces < DATA.minimum ? "No, not this one." : ours ? "Yes, this is our kind of order." : "We can help, but others may fit better."} ${best} ${feasible({ pieces, days })}${pieces >= DATA.minimum ? ` One set costs ${money(DATA.price)}.` : ""}`;
 };
 const LEAVING = `If we leave before sewing starts, our hold ends and the offer changes. ${DATA.leadName} looks for our pieces at its other partners, and the buyer has to approve the new offer. The buyer pays nothing here.`;
 function topic(name, holds, order) {
@@ -116,6 +120,8 @@ function answersToOne(question, holds, before = {}) {
   if (others.test(words)) return [`We know only our own prices, limits and holds, and not those of another workshop. ${DATA.leadName} brings the answers together.`];
   // "Put 100 aside for me" is no question. A plain yes would sound like a hold.
   const asks = /\?|^\s*(how|what|which|why|who|when|can|could|would|do|does|is|are|and|but|so)\b/i.test(words);
+  // Another colour or a mix is another garment. A yes to the number would hide that.
+  if (/\b(red|green|white|black|grey|gray|yellow|brown|pink|orange|purple|sky|two colou?rs|mixed colou?rs)\b/i.test(words)) return [`No, we cannot mix colours or change them. We sew one thing here: ${facts.specification}`];
   const priced = order.named && order.pieces && order.pieces >= DATA.minimum && order.pieces <= DATA.freePieces && /\b(cost\w*|price|pay|total|together|bill|invoice|how much)\b(?! can)/i.test(words);
   if (/\b(instead|propos\w*|counter\w*|best you can|alternative|what (can|could|would) you (offer|suggest))\b/i.test(words)) return [offerInstead(order.named ? order : before)];
   if (/\b(right (place|shop|workshop)|good fit|suit\w*|interested|your kind)\b/i.test(words)) return [topic("are_we_right_for_it", holds, order.named ? order : before)];

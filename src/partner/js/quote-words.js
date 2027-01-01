@@ -36,7 +36,7 @@ export function aboutUs(holds) {
     aboutUs: DATA.about, howWeWork: DATA.rule,
     price: `One uniform set costs ${money(DATA.price)}.`,
     limits: `We sew ${DATA.perDay} pieces a day. In 8 sewing days we can make ${Math.min(DATA.perDay * 8, DATA.freePieces)}. We never take more than ${DATA.freePieces} at once, and our smallest order is ${DATA.minimum} pieces.`,
-    refusals: `We say no to fewer than ${DATA.minimum} pieces, to any other garment or specification, and to more than we can sew in the time.`,
+    refusals: `We say no to fewer than ${DATA.minimum} pieces, to any other garment or specification than our ${DATA.spec.split(",")[0].toLowerCase()}, and to more than we can sew in the time.`,
     holds: held.length ? `In this browser we hold ${sum(held)} pieces for ${DATA.leadName}'s order. It is a demo record, and it ends after 24 hours.` : left.length ? `We withdrew from ${DATA.leadName}'s order, so we hold nothing for it now.` : `We hold nothing in this browser. A hold starts on ${DATA.leadName}'s page, after the buyer approves an offer.`,
     specification: `${DATA.spec} (${DATA.specVersion}).`,
   };

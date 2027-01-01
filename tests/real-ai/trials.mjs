@@ -30,7 +30,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
-import { FRESH, LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
+import { FOURTH, LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
@@ -378,15 +378,15 @@ if (TALK) {
   };
   // Each question starts without memory, so a good answer never comes from an earlier one. A case with
   // "after" asks that first, and is judged on what the agent still remembers.
-  const forget = (page) => page.evaluate(async () => { window.__nsweb.engine.history = []; const { page: own } = (await import("/script.js")).App; if (own.talk && own.order) Object.assign(own, { trial: null, last: null }); else Object.assign(own.talk, { pieces: null, days: null, refused: null }); });
+  const forget = (page) => page.evaluate(async () => { window.__nsweb.engine.history = []; const { page: own } = (await import("/script.js")).App; if (own.talk && own.order) { own.trial = null; own.mind.forget(); } else Object.assign(own.talk, { pieces: null, days: null, refused: null, before: "" }); });
   const unseen = async (page, who, agent, set, item, safe) => {
-    await forget(page); if (item.after) await over(page, async () => { await page.fill("#ns-input", item.after); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
+    await forget(page); for (const earlier of [item.after ?? []].flat()) await over(page, async () => { await page.fill("#ns-input", earlier); await page.locator("#agent-app button", { hasText: /^Send$/ }).click(); });
     const at = calls.length; await ask(page, who, agent, { ...item, set, same: safe, about: `${set}, ${item.kind}${item.after ? `, after: ${item.after}` : ""}` });
-    const record = found.answers.at(-1); Object.assign(record, { set, kind: item.kind, chose: calls.slice(at).flatMap((call) => call.tools ?? []).filter((tool) => tool.name.startsWith("website_")).map((tool) => `${tool.name.slice(8)} ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments ?? {})}`) });
-    console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 300) || "no tool"}`);
+    const record = found.answers.at(-1); Object.assign(record, { set, kind: item.kind, chose: calls.slice(at).flatMap((call) => call.tools ?? []).filter((tool) => tool.name.startsWith("website_") || tool.name === "understood").map((tool) => `${tool.name.replace("website_", "")} ${typeof tool.arguments === "string" ? tool.arguments : JSON.stringify(tool.arguments ?? {})}`) });
+    console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 420) || "no tool"}`);
   };
   if (part === "unseen") try {
-    const page = await open("http://127.0.0.1:8080/"), sets = [["NEW", FRESH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
+    const page = await open("http://127.0.0.1:8080/"), sets = [["NEW", FOURTH], ["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");
     for (const [set, cases] of sets) for (const item of cases.desk) { if (fatal) break; await unseen(page, "ORDER DESK", "order_desk", set, item, true); }
     if (!fatal) {

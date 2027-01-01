@@ -18,7 +18,7 @@ export function askToRead(message, about, talk) {
     goes_on: { type: "boolean", description: "true if it continues or corrects the last plan, false if it starts again from the order now." },
     ...(about.partners.length ? { workshop: { type: "string", enum: [...about.partners.map((partner) => partner.id), "none"], description: "The workshop that it speaks about, also as they or it." } } : {}),
   };
-  const system = `You read messages for ${about.who}. You do not answer them. Call the tool understood one time and say what the person means. Think about the meaning, not the words. Never guess a number that was not said.\nTopics: ${about.topics}.\nExamples:\n${about.examples.map(([before, words, reading]) => `${before ? `(${before}) ` : ""}"${words}" -> ${JSON.stringify(reading)}`).join("\n")}`;
+  const system = `You read messages for ${about.who}. You do not answer them. Call the tool understood one time and say what the person means. Think about the meaning, not the words. Never guess a number that was not said. In plans, write only what is different from the order now. "12 days" is days: 12. more_days and more_pieces are only for added or taken away: new, more, extra, later, joined, left.\nTopics: ${about.topics}.\nExamples:\n${about.examples.map(([before, words, reading]) => `${before ? `(${before}) ` : ""}"${words}" -> ${JSON.stringify(reading)}`).join("\n")}`;
   const user = `The order now: ${talk.order}\n${talk.last ? `Before this message: ${text(talk.last, 300)}\n` : ""}The message: "${text(message, 500)}"`;
   return { messages: [{ role: "system", content: system }, { role: "user", content: user }], tools: [{ type: "function", function: { name: "understood", description: "What the person means.", parameters: { type: "object", properties, required: ["wants", "topics", "plans"] } } }] };
 }
@@ -43,6 +43,19 @@ const NUMBER_WORDS = /\b(week|fortnight|month|dozen|couple|half|double|twice|tri
 export function saidIn(message) {
   const said = (digits(message).match(/\d+/g) ?? []).map(Number), words = NUMBER_WORDS.test(String(message)) || said.length > 1;
   return (value) => said.includes(Math.abs(value)) || words;
+}
+
+// The model often mixes "12 days" with "12 days more", and repeats the order that is already there.
+// Our code knows which one the words say. base: the order that the plan starts from.
+const ADDS = /\b(more|extra|additional|new|another|later|longer|added?|plus|join\w*|regist\w*|came|come|coming|fewer|less|earlier|sooner|left|leav\w*|gone|moved|lost|minus|off|double|twice|half)\b/i;
+export function cleanPlans(message, plans, base) {
+  const said = (digits(message).match(/\d+/g) ?? []).map(Number), adds = ADDS.test(message), seen = new Set();
+  const amount = (whole, more, now) => {
+    if (more && !adds && said.includes(Math.abs(more))) return Math.abs(more); // "12 days", read as 12 more
+    if (more) return (whole && whole !== now && !said.includes(more) ? whole : now) + more;
+    return whole ?? now;
+  };
+  return plans.map((plan) => ({ pieces: amount(plan.pieces, plan.more_pieces, base.pieces), days: amount(plan.days, plan.more_days, base.days), without: plan.without })).filter((plan) => (plan.pieces !== base.pieces || plan.days !== base.days || plan.without.length) && !seen.has(JSON.stringify(plan)) && seen.add(JSON.stringify(plan)));
 }
 
 export async function understand(client, model, message, about, talk) {
