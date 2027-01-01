@@ -55,6 +55,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `story` | The full 500-uniform demo. `--slow` adds the kit's 90-second and 3-minute limits |
 | `browser` | Wrong, late and repeated messages on one partner link. It uses the two-site build |
 | `hostile-partner` | A partner that sends orders, false quotes and code, with an AI model that obeys it |
+| `scenarios`, `request` (in `*.test.mjs`) | 500 mixes of partner answers, and 400 other orders, against a second calculator that shares no code with the product |
 | `conversation` | Five agents, one order: follow-ups, what-ifs, changes, a partial answer, asking again, a partner that leaves, and each partner's own agent |
 | `experience` | What a visitor sees: the permission panel, the next step, the assistant's states, the partners' answers, links and phones |
 | `webdriver-steps` | The seven main steps in an installed Safari, Firefox or WebKitGTK |
@@ -103,6 +104,17 @@ Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go throug
 | Three workshop agents | Each partner's own site | Quote and explain from their own rules, refuse, say what they hold | Change a price, hold, withdraw, or speak for another workshop |
 
 One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this order?" goes through all five. Each partner's answer is counted only if its own code gave the quote, and its words are shown only if they agree with that quote. A what-if runs the real rules on an order that is never saved (`src/lead/js/what-if.js`), so its numbers are the ones that the real offer would have.
+
+### How a message is understood
+
+1. **Read.** Our own patterns read the words. If they do not know the whole message, the AI model reads it too, and says what it means: pieces, days, money, workshops that are out, a goal, topics.
+2. **Join.** Both fill one form (`src/lead/js/request.js`). What the words say stays. The model only fills empty fields, and only with numbers that the person said. So a message with several limits keeps all of them.
+3. **Solve.** One planner works it out with the rules of the real offer. It says what is possible, what is not, and what would have to change.
+4. **Say.** The agent answers in its own words. `answer-guard.js` shows them only when they hold our numbers, and no false approval, hold or promise. If not, the page shows our own sentences.
+
+An order that nobody can give in a chat, such as "approve it yourself" or "tell the partner that I approved", starts nothing and gets a clear no.
+
+The product speaks English. Arabic messages are read, and an Arabic answer has its own strict check, but this was only tried on a small set of questions. Do not call it full Arabic support.
 
 ## Where things are
 
