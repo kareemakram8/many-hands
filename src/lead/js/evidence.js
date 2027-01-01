@@ -56,6 +56,27 @@ export function reasons(view, { lead }) {
   return say;
 }
 
+// Under the offer: a workshop that gave a quote and is not in. Without this line a buyer wonders what happened to it.
+export function standby(view, nameOf) {
+  const idle = view.partners.filter((partner) => partner.answer === "offered" && !partner.share); if (view.offer.missing || !idle.length) return "";
+  return `Not in this offer: ${list(idle.map((partner) => `${nameOf(partner.id)}, with ${partner.canMake} at ${money(partner.pricePerPiece)} each`))}. ${view.offer.replaces ? "This plan does not need" : "The lowest total that our code found does not need"} ${idle.length > 1 ? "them" : "it"}.`;
+}
+// Why does a changed offer cost more or less? The pieces first, then our fee on them. The two together are the whole difference.
+export function priceReason(view, nameOf, feeRate) {
+  const { offer } = view, old = offer.replaces; if (!old || offer.missing || old.total === offer.total) return "";
+  const work = (shares) => shares.reduce((sum, share) => sum + share.pieces * share.pricePerPiece, 0), pieces = work(offer.shares) - work(old.shares), fee = offer.fee - old.fee, more = (sum) => `${money(Math.abs(sum))} ${sum > 0 ? "more" : "less"}`, was = (id) => old.shares.find((share) => share.workshop === id), now = (id) => offer.shares.find((share) => share.workshop === id);
+  if (pieces + fee !== offer.total - old.total) return "";
+  const lost = old.shares.filter((share) => (now(share.workshop)?.pieces ?? 0) < share.pieces), gained = offer.shares.filter((share) => (was(share.workshop)?.pieces ?? 0) < share.pieces);
+  const because = lost.length === 1 && gained.length === 1 && lost[0].pricePerPiece !== gained[0].pricePerPiece ? `: ${nameOf(gained[0].workshop)} takes ${money(gained[0].pricePerPiece)} for one, and ${nameOf(lost[0].workshop)} took ${money(lost[0].pricePerPiece)}` : "";
+  return [pieces && `The pieces cost ${more(pieces)}${because}.`, fee && `Our ${feeRate * 100}% fee on the partners' work is ${more(fee)}.`].filter(Boolean).join(" ");
+}
+// Is the spare room enough, if one partner leaves? Only a count: its smallest order and its days still have to fit.
+export function spareWords(view, nameOf) {
+  const used = view.partners.filter((partner) => partner.share), spare = (partner) => (partner.answer === "offered" ? partner.canMake - partner.share : 0), all = view.partners.reduce((sum, partner) => sum + spare(partner), 0) + Math.max(0, (view.leadCanMake ?? 0) - (view.offer.shares.find((share) => !view.partners.some((partner) => partner.id === share.workshop))?.pieces ?? 0));
+  const short = used.filter((partner) => all - spare(partner) < partner.share); if (!used.length) return "";
+  return short.length ? `By number, that is not enough to replace ${list(short.map((partner) => nameOf(partner.id))).replace(" and ", " or ")}: then some pieces would have no workshop.` : `By number, that is enough to replace ${used.length > 1 ? "any one of them" : nameOf(used[0].id)}, at another price.`;
+}
+
 // Answers that came and were not used, newest first, with the reason that the log has.
 const UNUSED = ["quote_not_used", "outside_refused", "not_held", "no_reply"];
 export const excluded = (log, nameOf) => [...log].reverse().filter((item) => UNUSED.includes(item.event)).slice(0, 8).map((item) => ({ at: item.at, who: nameOf(item.by), why: item.result }));

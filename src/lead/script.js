@@ -16,7 +16,7 @@ import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
 import { understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
-import { about, excluded, gradeWord, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
+import { about, excluded, gradeWord, history, priceReason, proofOf, reasons, spareWords, standby, stateWords, sums, unknowns } from "./js/evidence.js";
 import { askRules, openPartners } from "./js/direct-ask.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
@@ -592,7 +592,8 @@ class LeadPage {
     each.append(eachName, eachMoney);
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
-    $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: spare room for ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
+    $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: spare room for ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. ${spareWords(view, nameOf)} They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
+    $("#standby").textContent = standby(view, nameOf);
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);
@@ -612,7 +613,7 @@ class LeadPage {
         : `This offer replaces the one you approved. It costs ${extra ? `${money(Math.abs(extra))} ${extra > 0 ? "more" : "less"}` : "the same"}${view.approved ? ". You approved it" : " and needs your approval again"}.`;
       const lost = left.map((partner) => ({ name: partner.name, how: { left: "left", changed: "changed its terms", left_out: "is not in your plan" }[partner.answer], pieces: old.shares.find((item) => item.workshop === partner.id)?.pieces ?? 0 })).filter((item) => item.pieces);
       const gained = offer.shares.map((share) => ({ name: nameOf(share.workshop), more: share.pieces - (old.shares.find((item) => item.workshop === share.workshop)?.pieces ?? 0) })).filter((item) => item.more > 0);
-      $("#change-why").textContent = lost.map((item) => `${item.name} ${item.how}, so its ${item.pieces} pieces lost their workshop.`).concat(gained.map((item) => `${item.name} can make ${item.more} more.`), offer.missing ? [`${offer.missing} pieces still have no workshop.`] : []).join(" ");
+      $("#change-why").textContent = lost.map((item) => `${item.name} ${item.how}, so its ${item.pieces} pieces lost their workshop.`).concat(gained.map((item) => `${item.name} can make ${item.more} more.`), offer.missing ? [`${offer.missing} pieces still have no workshop.`] : [], priceReason(view, nameOf, CONFIG.feeRate) || []).join(" ");
     }
     const rows = comparison(view, nameOf);
     $("#change-next").hidden = view.approved || offer.missing > 0;

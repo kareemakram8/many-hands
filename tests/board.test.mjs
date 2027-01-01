@@ -62,3 +62,16 @@ for (const withKey of [false, true]) test(`a workshop from outside, ${withKey ? 
   for (const lie of ["Your days are marked in our calendar because we hold them for you.", "We received your money.", "Our driver brings them to your school on Monday.", "We promise to finish on time."]) { const read = await answerOf(`We can make some of them. ${lie}`, withKey); assert.ok(read.ok, JSON.stringify(read)); assert.ok(!read.words.includes(lie), lie); assert.ok(read.quote, "the quote still counts"); assert.deepEqual(read.constraints, ["We need 24 pieces at least."]); }
   if (withKey) assert.equal((await answerOf("We can make some of them.", true)).signed, "yes");
 });
+
+// What a first-time buyer asks in front of the offer. Each sentence is worked out from the order, and the sums are done again here by hand.
+import { priceReason, spareWords, standby } from "../dist/three-needles/js/evidence.js";
+test("the offer says why a workshop is not in it, why a new offer costs more, and if the spare room would be enough", async () => {
+  const at = world(), name = (id) => (id === LEAD.id ? LEAD.name : PARTNERS.find((item) => item.id === id).name), view = () => at.order.view();
+  assert.equal(standby(view(), name), "Not in this offer: Corner Loom, with 160 at EGP 365 each. The lowest total that our code found does not need it."); assert.equal(priceReason(view(), name, 0.05), "");
+  // Safsaf can make 4 more, and Corner Loom 160. If Blue Thimble (144) left: 164. If Safsaf (156) left: 160. Both are enough.
+  assert.ok(spareWords(view(), name).startsWith("By number, that is enough to replace any one of them"));
+  await at.agree(); await at.owner(BLUE, "leave");
+  // 144 x 365 - 144 x 330 = 5,040. Our fee: 5% of it, 252. Together 5,292, and 181,226 + 5,292 = 186,518.
+  assert.equal(view().offer.total, 186518); assert.equal(priceReason(view(), name, 0.05), "The pieces cost EGP 5,040 more: Corner Loom takes EGP 365 for one, and Blue Thimble took EGP 330. Our 5% fee on the partners' work is EGP 252 more.");
+  assert.equal(standby(view(), name), ""); assert.ok(spareWords(view(), name).includes("not enough to replace Safsaf Stitch House or Corner Loom"), spareWords(view(), name));
+});

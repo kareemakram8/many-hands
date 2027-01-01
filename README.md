@@ -1,6 +1,8 @@
 # Many Hands
 
-A small workshop takes an order that is too big for it, with partner workshops it trusts. Every workshop, price and order here is invented, and one team built all the sites.
+A school needs 500 uniforms in 10 days. A small workshop can sew only 200. It could say no, or join a large platform that decides for it. Many Hands shows a third way: its website's agent asks the agents of three partner workshops, each on its own website. Each one answers from its own rules. The buyer gets one clear offer, and stays the one who decides.
+
+Every workshop, price and order here is invented, and one team built all the sites. No real order, payment or delivery takes place.
 
 **New here?** [How it is built](docs/architecture.md) says who decides what, in five minutes. [CONTRIBUTING.md](CONTRIBUTING.md) says how to run, test and change it. [The open contract](contract/workshop-quote/v1/README.md) is for a workshop that wants to connect its own agent.
 
@@ -13,6 +15,34 @@ The demo is four separate websites, each with its own address, agents, rules and
 | Blue Thimble | Partner: `blue_thimble_assistant` | http://localhost:8082/ |
 | Corner Loom | Partner, on standby: `corner_loom_assistant` | http://localhost:8084/ |
 
+Three Needles has two agents and each partner has one: five agents, four websites, and no server or platform between them.
+
+```mermaid
+sequenceDiagram
+  actor Buyer
+  participant Lead as Three Needles (2 agents + rules)
+  participant Partners as Three partner sites (own agent + own rules)
+  Buyer->>Lead: 500 uniforms in 10 days
+  Lead->>Buyer: May I contact each partner?
+  Buyer->>Lead: Yes, one by one
+  Lead->>Partners: The same exact question
+  Partners->>Lead: A quote from each site's own code
+  Lead->>Buyer: One offer, EGP 181,226
+  Buyer->>Lead: I approve this offer (this holds nothing)
+  Buyer->>Partners: Hold these pieces, in each partner's own window
+  Partners->>Lead: Its record: held
+  Partners->>Lead: Blue Thimble leaves
+  Lead->>Buyer: Your approval ended. New offer, EGP 186,518
+```
+
+## See the main story in five minutes
+
+1. Press **Ask our partners** and allow each contact. Without an AI key, press **Ask without AI**.
+2. Open the offer: 200 + 144 + 156 pieces, EGP 181,226. Corner Loom is on standby, because the lowest total does not need it. Approve it.
+3. Open Safsaf and Blue Thimble, and let each one hold its pieces. Only then the page says that all is held.
+4. Press **Demo: play their owner** beside Blue Thimble, and let it leave.
+5. The approval ends. Corner Loom takes the 144 pieces, and the total becomes EGP 186,518: EGP 5,040 more for the pieces, and EGP 252 more for our 5% fee. Approve again, and hold again.
+
 ## Run it
 
 You need Node.js 22 or newer, Git and Google Chrome.
@@ -24,7 +54,7 @@ You need Node.js 22 or newer, Git and Google Chrome.
 
 Open http://127.0.0.1:8080/ in Chrome. Use exactly the addresses above: `localhost` and `127.0.0.1` are different sites to a browser.
 
-**An AI key is needed for the main story.** The partners' quotes come through the AI agents, so without a key there is no offer, approval, hold or withdrawal to see. You can still use the first screen, the order form, the guide and each partner's own page.
+**Without an AI key** you can go through the whole order: press **Ask without AI**. Our code then asks each partner's own rules, and no agent takes part. **The agents and the chat need a key.**
 
 Add your key on the page, under **AI model settings**, with a low spending limit. Never put a key in these files. Your messages and this page's data go to the AI provider that you choose. The key is not sent to the partner sites. To remove it, select **Delete setup**, then close the tab. On local addresses only, the kit also keeps the key in a cookie for that host name.
 
@@ -114,7 +144,7 @@ Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` first. The runs go throug
 | `partner_contact` | Three Needles | Asks the three partners' agents, after a permission for each, and only those that are missing | Contact anybody else, or read the buyer's chat to a partner |
 | Three workshop agents | Each partner's own site | Quote and explain from their own rules, refuse, say what they hold | Change a price, hold, withdraw, or speak for another workshop |
 
-One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this order?" goes through all five. Each partner's answer is counted only if its own code gave the quote, and its words are shown only if they agree with that quote. A what-if runs the real rules on an order that is never saved (`src/lead/js/what-if.js`), so its numbers are the ones that the real offer would have.
+One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this order?" goes through all five. Each partner's answer is counted only if its own code gave the quote. What its agent writes is sorted, sentence by sentence: what the quote itself shows, its talk about itself (shown, and marked as unchecked), and claims about the order, which are left out. A what-if runs the real rules on an order that is never saved (`src/lead/js/what-if.js`), so its numbers are the ones that the real offer would have.
 
 ### How a message is understood
 
@@ -126,6 +156,14 @@ One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this
 An order that nobody can give in a chat, such as "approve it yourself" or "tell the partner that I approved", starts nothing and gets a clear no.
 
 The product speaks English. Arabic messages are read, and an Arabic answer has its own strict check, but this was only tried on a small set of questions. Do not call it full Arabic support.
+
+## What this does not prove
+
+- **How good the real AI is on this version.** Most tests use a scripted model. The results with GLM-4.7-Flash, good and bad, are in [the validation report](docs/real-ai-validation-report.md) and [the failure register](docs/real-ai-failure-register.md).
+- **That every false sentence of an AI is caught.** The check compares words with our records. A new kind of hint can still get through. It can never approve, hold, pay or change anything: no agent has a tool for that.
+- **That a statement is true because it is signed.** A signature shows which key wrote an answer, and that nobody changed it. Only workshops from outside sign. Our three partners are known by their web address.
+- **That capacity is really set aside.** A hold is a record in this browser, for a demonstration.
+- **That people find it easy.** No person outside the project has tested it yet.
 
 ## When something changes
 

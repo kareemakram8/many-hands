@@ -47,7 +47,7 @@ test("the board follows the real steps, in their order, and invents none", () =>
   talk.quoted("blue_thimble", { ok: true, canMake: 144, pricePerPiece: 330, minimumPieces: 40, piecesPerDay: 18, mostAtOnce: 180 }, { pieces: 500, sewingDays: 8 }, true);
   say({ kind: "remote_call", phase: "end", status: "ok", peerOrigin: "b.example:2", responsePreview: "We can make 144 pieces at EGP 330 each." });
   const seen = laneView({ ...offered }, talk.lanes().blue_thimble, VIEW);
-  assert.deepEqual([seen.state, seen.words, seen.adds], ["good", "We can make 144 pieces at EGP 330 each.", "Adds 144 pieces to your order"]);
+  assert.deepEqual([seen.state, seen.words, seen.adds], ["good", "We can make 144 pieces at EGP 330 each.", "144 pieces in this offer"]);
   assert.equal(talk.lanes().safsaf_stitch_house, undefined);
 });
 test("a failed call, a refusal, a lie and another order never look like a good answer", () => {

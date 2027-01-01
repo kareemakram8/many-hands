@@ -78,7 +78,7 @@ export function laneView(partner, lane = {}, view) {
   const record = answer !== "offered" ? "" : partner.hold?.verified ? `Our record: it holds ${partner.hold.pieces} pieces` : "Our record: nothing is held here";
   const [state, label] = open ? ["busy", lane.direct ? "Asking its own website's rules" : STEPS[lane.stage] ?? "Waiting for an answer"]
     : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : lane.quote && !lane.refused ? "Answered, but its quote was not valid" : "No usable answer"], left: ["bad", "Left this order"], changed: ["bad", "Changed its terms later"], left_out: ["idle", "Not in your plan"], asking: ["busy", "Waiting for an answer"] }[answer];
-  const adds = partner.share ? `Adds ${partner.share} pieces to your order` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : ["left", "changed", "left_out"].includes(answer) ? "Adds nothing now" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
+  const adds = partner.share ? `${partner.share} pieces in this offer` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : ["left", "changed", "left_out"].includes(answer) ? "Nothing in this offer" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
   return { state, label, facts, words, own, checked, record, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
 }
 

@@ -197,3 +197,4 @@ body:not([data-view="order"]) .promise { display: none; }
 @media (max-width: 760px) { .plan-facts { grid-template-columns: 1fr 1fr; } .plan-facts > div:first-child { grid-column: 1 / -1; } }
 .direct-who { display: grid; gap: 8px; margin: 14px 0; padding: 0; border: 0; } .direct-who legend { font-weight: 650; margin-bottom: 6px; } .direct-who .pick { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: var(--corner); cursor: pointer; } .direct-who input { width: 20px; height: 20px; accent-color: var(--main); }
 #offer-outside { display: block; }
+.standby { margin-top: 14px; font-size: .95rem; color: var(--soft); } .standby:empty { display: none; }

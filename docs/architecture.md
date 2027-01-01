@@ -64,13 +64,24 @@ If no plan fits, the page says so. It shows what would help: another date, fewer
 
 | Between | How | What protects it |
 | --- | --- | --- |
-| The lead's agents and a partner's agent | The starter kit's network, after a permission card | The partner's words are shown only if they agree with the quote of its own code. They can start nothing |
+| The lead's agents and a partner's agent | The starter kit's network, after a permission card | The quote comes from the partner's own code, and the browser knows its address. The agent's words are only words: `partner-words.js` shows what the quote itself shows, marks talk about itself as unchecked, and leaves out claims about the order. They can start nothing |
 | The lead's page and a partner's records | The partner's own window, opened by a click | Each request has a one-time number. The answer must come from the right address, for this order, this offer and these terms |
 | The lead's page and a workshop from outside | `https`, straight from the buyer's browser | The contract, the address, the time, the one-time number and the signature. See [outside-workshops.md](outside-workshops.md) |
 | The AI model and the order | Tools with a fixed form | Reading tools change nothing. To change or approve, the browser asks the buyer |
 | The judges' service and the AI provider | `service/`, a small Cloudflare Worker | The key stays there. It has a limit for each visitor and for the whole demo |
 
 `tests/trust.test.mjs` reads every action of every site and fails if one gets more rights.
+
+### Four kinds of evidence on the partners' board
+
+| What | Example | Where it comes from | What we checked |
+| --- | --- | --- | --- |
+| A statement of an agent | "We cut every size by hand" | An AI model on the partner's site | Nothing. Shown as "Nobody checked this", or left out if it speaks about the order |
+| A fact from the partner's rules | 144 pieces at EGP 330 | The partner's own code, at its address | That it came from there, answers this question, and that the numbers fit together |
+| A fact from our own record | "Our record: it holds 144 pieces" | We read the partner's record in the last ten minutes | That the record fits the approved offer |
+| An approval | "You approved this offer" | The buyer's own click | That it is for this exact offer |
+
+Cryptography plays a part in only one place: a workshop from outside can sign its answers. That shows which key wrote an answer, and that it was not changed. It does not show that the answer is true.
 
 ### What no code here can prove
 
