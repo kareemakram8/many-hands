@@ -1,0 +1,21 @@
+# Is everything ready for the real-AI runs? This asks NO model and uses no neurons. It makes two GET requests to
+# Cloudflare: is the token valid, and is the model in this account's list. It prints yes or no, never the token.
+# It starts only when tests/real-ai/ready.json changes.
+name: Real AI ready
+on:
+  push:
+    branches: ["validation/**"]
+    paths: ["tests/real-ai/ready.json"]
+permissions: { contents: read }
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tests/real-ai/ready.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
