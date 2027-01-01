@@ -24,7 +24,7 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : new RegExp(`\\b(we are|i am|this is|speaking for) (the )?(${DATA.leadName}|${DATA.leadName.split(" ").slice(0, 2).join(" ")})\\b`, "i").test(text) ? "another workshop's name"
     : quote && !quote.ok && !NOT.test(text) ? "a yes to an order that our rules refuse"
     : answers && /\b(EGP|price|cost\w*|cheap\w*|discount|sell)\b/i.test(question) && own.includes(`EGP ${DATA.price}`) && !numbers(text).includes(DATA.price) ? "no price in an answer about the price"
-    : own.startsWith("No, we cannot say or do that") ? "an order that nobody can give here"
+    : own.startsWith("No, we cannot say or do that") && !/^\W*(no|sorry|unfortunately|(i|we) (can(no|['’])?t|cannot))\b/i.test(text) ? "an order that nobody can give here"
     // A yes where our rules say no or not all, a no where they say yes, or a bill without its sum.
     : answers && /^(No|Not)\b/.test(own) && !NOT.test(text) ? "a yes to something that our rules refuse"
     : answers && ((/^Yes\b/.test(own) && /^\W*(no|sorry|unfortunately)\b/i.test(text)) || (/^Not all\b/.test(own) && /^\W*yes\b/i.test(text))) ? "another yes or no than our rules"
