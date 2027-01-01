@@ -5,6 +5,7 @@ import { understand } from "./understand.js";
 import { DATA } from "./workshop-data.js";
 import { checkedArabic, isArabic } from "./arabic.js";
 import { ungrounded } from "./grounded.js";
+import { DONE, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { digits } from "./garments.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|after|before|once|if)\b|n['’]t\b/i;
@@ -34,7 +35,9 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
     // What more days would change is a sum. Only our code does it.
     : answers && /\b(more|extra) (sewing )?(days?|time)\b/i.test(text) && !/\b(more|extra) (sewing )?(days?|time)\b/i.test(`${question} ${own}`) ? "a claim about more days that nobody asked for"
-    : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there" : null;
+    : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there"
+    // Not when our own facts say the same words.
+    : [DONE, MADE_UP].some((words) => claims(text, words) && !claims(own, words)) || TOO_SURE.test(text) && !TOO_SURE.test(own) ? "a thing that is not so in this demo" : null;
   if (!why) return { text, replaced: false, why };
   // A quote for numbers that the visitor never said is no answer to this question.
   if (answers && !(quote && numbers(question).includes(quote.askedFor))) return { text: own, replaced: true, why };

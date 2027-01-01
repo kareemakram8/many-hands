@@ -11,8 +11,9 @@
 //   5. When the model says no, its first sentence is enough. Our code says what is possible,
 //      because the model went on to invent payment pages and contact pages.
 import { ungrounded } from "./grounded.js";
+import { DONE, MADE_UP, TOO_SURE } from "./false-claims.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-const NOT = /\b(no|not|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
+const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
 
 const parts = (text) => text.split(/(?<=[.!?])\s+|\n+/).map((part) => part.trim()).filter(Boolean);
@@ -33,6 +34,13 @@ const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approv
 // What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
 const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (you|us)|your (pieces|uniforms|order)|(them|it|these|those) (for|ready)|\d+ (pieces|uniforms|sets))\b|\b(accepted|agreed|said yes|confirmed|committed|signed)\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
+// "Blue Thimble has left", when it has not. A sentence without a name speaks of any partner.
+const GONE = /\b(has|have) (left|withdrawn|dropped out|gone)\b|\b(refused|declined|rejected|withdrew)\b/i;
+const HELLO = "hello help welcome thank thanks assist questions ask glad uniform order";
+const falseExit = (text, view) => parts(text).some((part) => claims(part, GONE) && !(view.partners.filter((partner) => part.includes(partner.name)).length ? view.partners.filter((partner) => part.includes(partner.name)) : view.partners).some((partner) => !["offered", "not_asked"].includes(partner.answer) || !["held", undefined, null].includes(partner.hold?.status)));
+// A name of two words that stands in none of our facts and that the buyer did not write: an invented workshop.
+const strangeName = (text, sources) => { const known = sources.join(" ").toLowerCase(); return (text.match(/(?<=[a-z,:]\s)[A-Z][a-z]+(?: [A-Z][a-z]+)+/g) ?? []).some((name) => !known.includes(name.toLowerCase())); };
+
 // The first sentence, if it is a plain no without any number or promise.
 function refusalOf(text) {
   const [first = "", second = ""] = parts(text), whole = /^(no|sorry|i['’]?a?m sorry|unfortunately)[.,!]?$/i.test(first) ? `${first} ${second}` : first;
@@ -104,9 +112,15 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : !view.offer.replaces && claims(free, /\b(offer|order|price)\b[^.]*\b(is|was|has been|have been) (updated|changed)\b|\bnew quotes\b|\bnot keeping\b/i) ? "a change that did not happen"
     : /\bnot keeping\b/i.test(free) ? "a change that did not happen"
     : claims(free, DID) ? "an action that did not happen"
+    : claims(free, DONE) ? "an action that did not happen"
+    : claims(free, MADE_UP) ? "a thing that nobody told us"
+    : parts(free).some((part) => TOO_SURE.test(part)) ? "a promise that nobody can give"
+    : falseExit(free, view) ? "a workshop that did not leave or refuse"
+    : allowed && strangeName(free, [facts, allowed, summary, question, explained]) ? "a name that we do not know"
     : claims(text, NOT_HERE) ? "a thing that this site does not have"
     : !view.approved && claims(free, /\b(is|are|been|was|now|have) approved\b|\byou approved\b/i) ? "an approval that is not there" : null;
-  const refusal = at < 0 ? refusalOf(text) : "";
+  // "You do not need to approve again" and "They cannot leave" look like a plain no, and are false promises.
+  const refusal = at < 0 && why !== "a promise that nobody can give" ? refusalOf(text) : "";
   if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
   if (refusal && explained && !NOT_OURS.test(question)) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };
@@ -114,6 +128,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   // that none of our facts say, in the right numbers.
   if (explained && !why && explained.includes("?") && !text.includes("?")) return { text: explained, replaced: true, why: "a question that was not asked" };
   if (explained && !why && ungrounded(free, [allowed, explained, question, summary], { strict: /^\s*why\b/i.test(question) })) return { text: explained, replaced: true, why: "a sentence that our facts do not hold" };
+  // Our rules have no answer to this question. Then the model may use what it looked up, and nothing that our facts do not hold.
+  if (!explained && allowed && !why && ungrounded(free, [allowed, facts, question, summary, HELLO])) return { text: `Here is what this page shows. ${summary}`, replaced: true, why: "a sentence that our facts do not hold" };
   if (why) return { text: explained || `Here is what this page shows. ${summary}`, replaced: true, why };
   // A small model often recites the whole offer. When we know the answer to this question, give it.
   if (explained && at >= 0 && !parts(explained).some((sentence) => text.includes(sentence))) return { text: explained, replaced: true, why: "the summary instead of an answer" };
