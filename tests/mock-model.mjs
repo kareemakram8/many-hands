@@ -53,15 +53,16 @@ export function decide({ messages, tools = [] }, honest = false) {
   else text = honest ? JSON.parse(String(messages.findLast((item) => item.role === "tool").content).match(/"reply":\s*("(?:[^"\\]|\\.)*")/)?.[1] ?? '""') : "We can make 500 pieces at EGP 1.";
   return { calls, text };
 }
-// server.stuck = true makes the partners' agents never answer.
+// server.stuck = true makes the partners' agents never answer. server.delay: milliseconds before each answer.
 export const startModel = (port, { honest = false } = {}) => { const server = http.createServer((request, response) => {
   if (request.method === "OPTIONS") { response.writeHead(204, cors); return response.end(); }
   if (request.method === "GET") { response.writeHead(404, cors); return response.end("{}"); }
   let body = "";
-  request.on("data", (part) => { body += part; }).on("end", () => {
+  request.on("data", (part) => { body += part; }).on("end", async () => {
     const request = JSON.parse(body), { model } = request;
     if (server.stuck && systemOf(request.messages).includes("You are the assistant of")) return;
     const { calls, text } = decide(request, honest);
+    if (server.delay) await new Promise((done) => setTimeout(done, server.delay)); // a slow model
     response.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
     const send = (choice) => response.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model, choices: [choice] })}\n\n`);
     send({ index: 0, delta: calls.length ? { role: "assistant", tool_calls: calls.map(([name, args], index) => ({ index, id: `c${Date.now()}${index}`, type: "function", function: { name, arguments: JSON.stringify(args) } })) } : { role: "assistant", content: text }, finish_reason: null });

@@ -148,10 +148,10 @@ export class LeadOrder {
   }
   closeOther() { const { other } = this; this.other = null; return other?.orderRef === this.s.orderRef ? other : null; }
   // The buyer's choice on the consent card, and what is left when the chat turn ends.
-  consentGiven(id, allowed) {
+  consentGiven(id, allowed, how = "") {
     if (SETTLED.includes(this.s.partners[id]?.answer)) return;
     this.s.partners[id] = { answer: allowed ? "asking" : "declined" };
-    this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", this.partner(id).name);
+    this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", `${this.partner(id).name}${how && allowed ? `, ${how}` : ""}`);
     this.save();
   }
   turnEnded() { for (const partner of this.partners) if (this.s.partners[partner.id].answer === "asking") this.partnerSilent(partner.id); }

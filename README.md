@@ -50,6 +50,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/modes.mjs KIT MODULES
     node tests/recovery-page.mjs KIT MODULES
     node tests/journeys.mjs KIT MODULES
+    node tests/without-ai.mjs KIT MODULES
     node tests/trust-page.mjs KIT MODULES
     bash tests/outside-all.sh KIT MODULES
 

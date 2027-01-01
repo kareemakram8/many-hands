@@ -71,7 +71,7 @@ export function laneView(partner, lane = {}, view) {
   const facts = answer === "offered" ? { "Can make": `${partner.canMake} of ${view.job.pieces}`, "For one set": money(partner.pricePerPiece), "Smallest order": `${partner.minimumPieces}` } : null;
   const words = ["offered", "refused", "left", "left_out"].includes(answer) ? lane.words ?? "" : "";
   const checked = answer === "offered" ? (words ? "Its words agree with the quote from its own website." : lane.problem && lane.problem !== "no words" ? "Its agent's words did not agree with its own quote, so we show only the quote." : "The quote comes from its own website's rules.") : "";
-  const [state, label] = open ? ["busy", STEPS[lane.stage] ?? "Waiting for an answer"]
+  const [state, label] = open ? ["busy", lane.direct ? "Asking its own website's rules" : STEPS[lane.stage] ?? "Waiting for an answer"]
     : { not_asked: ["idle", "Not asked yet"], offered: ["good", "Answered with a quote"], refused: ["bad", "Refused this order"], declined: ["idle", "You chose not to ask"], no_answer: ["bad", lane.failed ? "Could not be reached" : lane.quote && !lane.refused ? "Answered, but its quote was not valid" : "No usable answer"], left: ["bad", "Left this order"], changed: ["bad", "Changed its terms later"], left_out: ["idle", "Not in your plan"], asking: ["busy", "Waiting for an answer"] }[answer];
   const adds = partner.share ? `Adds ${partner.share} pieces to your order` : answer === "offered" ? (view.offer.missing ? "Adds what it can" : "On standby. Nothing assigned") : ["left", "changed", "left_out"].includes(answer) ? "Adds nothing now" : ["refused", "no_answer"].includes(answer) ? "We plan without it" : "";
   return { state, label, facts, words, checked, adds, reason: answer === "refused" ? partner.reason : answer === "no_answer" && !open ? "You can ask again." : "", took: answer === "offered" && lane.took ? `${(lane.took / 1000).toFixed(1)} seconds` : "" };
@@ -82,7 +82,7 @@ export function laneView(partner, lane = {}, view) {
 export function trail(partner, lane = {}, view) {
   const times = lane.times ?? {}, steps = [], add = (who, name, at, detail = "") => steps.push({ who, name, at: at ?? null, detail });
   if (!times.permission) return steps;
-  add("agent", "Our agent wanted to ask", times.permission);
+  add(lane.direct ? "code" : "agent", lane.direct ? "Our code wanted to ask, without AI" : "Our agent wanted to ask", times.permission);
   if (lane.started) add("you", "You allowed it", lane.started); else if (times.done) return add("you", "You said no, so nothing was sent", times.done), steps;
   if (times.reads) add("partner", "The question reached its website's agent", times.reads);
   if (times.answer) add("partner", lane.refused ? "Its own rules refused" : "Its own rules gave a quote", times.answer);

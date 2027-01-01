@@ -17,6 +17,7 @@ import { Mind } from "./js/mind.js";
 import { understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
 import { about, excluded, gradeWord, history, proofOf, reasons, stateWords, sums, unknowns } from "./js/evidence.js";
+import { askRules, openPartners } from "./js/direct-ask.js";
 import { OutsidePage } from "./js/outside-page.js";
 const $ = (selector) => document.querySelector(selector);
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -24,6 +25,7 @@ const dateIn = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString(
 let outsideOf = () => null; // an outside workshop of this order, also when it is not in the offer
 const shopOf = (id) => (id === LEAD.id ? LEAD : PARTNERS.find((partner) => partner.id === id) ?? outsideOf(id)), nameOf = (id) => shopOf(id)?.short ?? shopOf(id)?.name ?? "An outside workshop";
 const make = (tag, className, content) => Object.assign(document.createElement(tag), { className: className ?? "", textContent: content ?? "" });
+const SLOW = 40000; // a real order took 6 to 25 seconds in ten runs, and now and then more than a minute
 const WHO = { agent: "Our agent", you: "You", partner: "Partner", code: "Our code" };
 // Who wrote an answer in the chat, and what it is about.
 const HOW = { code: "Written by our code, from this page", agent: "In our agent's words, checked by our code", plan: "A what-if, worked out by our code. Nothing changed", partners: "Our partners answered, and our code added it up. Nothing changed", outside: "Written by our code. No AI took part" };
@@ -41,6 +43,7 @@ class LeadPage {
       this.setOrder({ pieces: Number($("#pieces").value), days: Number($("#days").value) });
     });
     $("#ask").addEventListener("click", () => this.askInChat());
+    this.setUpDirect();
     // The whole offer is on screen beside the button, so the click itself is the approval.
     $("#approve").addEventListener("click", () => this.approve({ offerVersion: this.shownVersion }));
     this.setUpReset();
@@ -69,6 +72,25 @@ class LeadPage {
     if (!this.docked && getComputedStyle($("#assistant")).display === "none") { this.talking = true; this.dock(true); }
     const box = $("#ns-input"); (box && !box.disabled ? box : $("#agent-app")).focus();
   }
+  // ---- the way without AI: see js/direct-ask.js ----
+  setUpDirect() {
+    const dialog = $("#direct-dialog");
+    $("#ask-direct").addEventListener("click", () => {
+      const { pieces, sewingDays, specVersion } = this.order.askTerms();
+      $("#direct-who").replaceChildren(make("legend", "", "Whom may we ask?"), ...openPartners(this.getState()).map(({ id, name, page }) => { const line = make("label", "pick"), box = Object.assign(make("input"), { type: "checkbox", value: id, checked: true }); line.append(box, make("span", "", `${name}, at ${new URL(page).host}`)); return line; }));
+      $("#direct-what").textContent = `${pieces} uniform sets, ${sewingDays} sewing days, specification ${specVersion}`;
+      dialog.showModal();
+    });
+    $("#direct-no").addEventListener("click", () => dialog.close());
+    $("#direct-yes").addEventListener("click", async () => {
+      const allowed = [...document.querySelectorAll("#direct-who input:checked")].map((box) => box.value); dialog.close();
+      if (!allowed.length || this.direct) return;
+      this.message = ""; this.dock(false); this.direct = true; this.render();
+      await askRules(this.order, this.talk, allowed, () => this.render());
+      this.direct = false; this.render(); $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "nearest" });
+    });
+    $("#offer-outside").addEventListener("click", () => this.openOutside());
+  }
   // Clears only this site's order. Partners' records belong to the partners.
   setUpReset() {
     const dialog = $("#reset-dialog");
@@ -83,7 +105,10 @@ class LeadPage {
     const reach = () => { const talk = $("#ns-msgs"); if (!talk || talk.tabIndex === 0) return; talk.tabIndex = 0; talk.setAttribute("role", "log"); talk.setAttribute("aria-label", "Messages"); }; reach(); new MutationObserver(reach).observe($("#agent-app"), { childList: true, subtree: true });
     this.lookAgain = watchAssistant(() => goodQuestions(this.getState()), () => {
       this.needsKey = needsKey();
-      this.working = isWorking();
+      // The long AI settings wait folded until somebody wants them. The order comes first.
+      if (this.needsKey && !this.folded) { const settings = document.querySelector("#agent-app .ns-settings"); if (settings) { this.folded = true; if (!this.docked) settings.open = false; } }
+      const was = this.working; this.working = isWorking();
+      if (this.working && !was) { this.workingSince = Date.now(); setTimeout(() => this.render(), SLOW + 500); }
       const said = [...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1);
       if (this.answerNote && !this.working && said?.textContent.trim()) { said.dataset.note = this.answerNote; said.dataset.about = this.moment(); this.answerNote = ""; const talk = $("#ns-msgs"); if (talk.scrollHeight - talk.scrollTop - talk.clientHeight < 90) talk.scrollTop = talk.scrollHeight; }
       // A partner whose hidden page did not answer can still be asked in its own window. The kit asks.
@@ -197,7 +222,7 @@ class LeadPage {
       return;
     }
     $("#dock-title").textContent = this.needsKey ? "Our agents need an AI key" : this.waitingFor?.length ? "We need your permission" : this.working ? "Our partners are working on it" : missing ? "The partners were not all reached" : "Your offer is ready";
-    $("#dock-text").textContent = this.needsKey ? "Quickest: press Connect with OpenRouter below and sign in. Or paste your own key. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. This takes a few seconds.` : missing ? "Read the last message below. You can go back and ask again." : "We have what we need from our partners.";
+    $("#dock-text").textContent = this.needsKey ? "Quickest: press Connect with OpenRouter below and sign in. Or paste your own key. Nobody was contacted yet." : this.waitingFor?.length ? "We contact each workshop only if you allow it. We send the order, and nothing about you." : this.working ? `${cards} of ${view.partners.length} have answered. ${Date.now() - (this.workingSince ?? Date.now()) > SLOW ? "Still working: the AI is slow now. After 90 seconds we stop waiting, and you can ask again." : "This often takes 10 to 30 seconds."}` : missing ? `Read the last message below. You can go back and ask again${this.agentsFailed ? ", or ask without AI" : ""}.` : "We have what we need from our partners.";
     $("#dock-close").textContent = missing ? "Close" : "See the offer";
     const done = !missing && !this.working;
     $("#dock-again").hidden = !missing || this.working || this.needsKey || !canAsk(view);
@@ -258,7 +283,7 @@ class LeadPage {
     if (this.needsKey) {
       // A step that is missing, and not something that went wrong.
       this.message = "Nobody was contacted yet. Connect an AI model in the chat, and then press the button again."; this.messageTone = "warn";
-      this.render(); this.dock(true); document.querySelector("#agent-app .ns-start-actions")?.scrollIntoView({ block: "nearest" });
+      this.render(); this.dock(true); const settings = document.querySelector("#agent-app .ns-settings"); if (settings) settings.open = true; document.querySelector("#agent-app .ns-start-actions")?.scrollIntoView({ block: "nearest" });
       return;
     }
     this.message = "";
@@ -336,18 +361,20 @@ class LeadPage {
     if (!this.typed && document.activeElement !== $("#pieces")) $("#pieces").value = job.pieces;
     if (!this.typed && document.activeElement !== $("#days")) $("#days").value = job.days;
     $("#message").textContent = this.message; $("#message").dataset.tone = this.message && this.messageTone ? this.messageTone : "bad"; if (!this.message) this.messageTone = "";
-    $("#no-key").hidden = !this.needsKey || !canAsk(view) || Boolean(this.working); $("#assistant").classList.toggle("no-key", Boolean(this.needsKey));
+    // The agents could not finish: an error in the chat, or a partner without an answer.
+    this.agentsFailed = canAsk(view) && !this.working && (view.partners.some((partner) => partner.answer === "no_answer") || ([...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1)?.textContent ?? "").startsWith("⚠️"));
+    $("#ask-direct").hidden = !canAsk(view) || Boolean(this.working) || this.direct || !(this.needsKey || this.agentsFailed); $("#assistant").classList.toggle("no-key", Boolean(this.needsKey));
     if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
     $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs. Started today, that is ${dateIn(job.days)}.${alone ? " No partner is needed." : ""}`;
     this.renderTape(view, changed);
-    $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working);
+    $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working) || Boolean(this.direct);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
-    $("#ask-note").textContent = this.needsKey ? "Our AI agents do this, so it needs an AI key. Quickest: sign in with OpenRouter, which has a free model." : "You allow each contact. We send only the order, and nothing is approved or held.";
+    $("#ask-note").textContent = this.needsKey ? "Our AI agents do this, so it needs an AI key. Our code can also ask without AI." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
     this.renderState(view);
-    const rescue = this.recovery(), now = { working: this.working, waitingFor, docked: this.docked && !this.talking, hurt: rescue.troubles.length > 0, choices: rescue.plans.filter((plan) => plan.possible).length, picked: this.picked === offer.version }, auto = openView(view, now);
+    const rescue = this.recovery(), now = { working: this.working || Boolean(this.direct), waitingFor, docked: (this.docked && !this.talking) || Boolean(this.direct), hurt: rescue.troubles.length > 0, choices: rescue.plans.filter((plan) => plan.possible).length, picked: this.picked === offer.version }, auto = openView(view, now);
     // The order moved on: open the part that it needs, also when the visitor was looking elsewhere.
     if (auto !== this.autoView) { this.autoView = auto; this.chosen = null; }
     const open = this.chosen?.name ?? auto;
@@ -403,6 +430,7 @@ class LeadPage {
   // The board shows what the agents did: our question, each partner's own words, and what it adds.
   renderTalk(view) {
     const { offer, job } = view, lanes = this.talk.lanes(), questions = Object.values(lanes).map((lane) => lane.question).filter(Boolean);
+    const direct = Object.values(lanes).length > 0 && Object.values(lanes).every((lane) => lane.direct); $("#talk-title").textContent = direct ? "Our code asks their rules" : "Our agent asks theirs"; $("#talk-asker").textContent = direct ? "Three Needles' code. No AI took part" : "Three Needles' agent";
     $("#talk-question").textContent = questions.at(-1) ? `“${questions.at(-1)}”` : "Its question will be here.";
     const seen = view.partners.filter((partner) => !partner.outside).map((partner) => ({ partner, lane: laneView(partner, this.windowFor?.includes(partner.name) ? { ...lanes[partner.id], stage: "window" } : lanes[partner.id], view) }));
     const made = JSON.stringify([seen, offer.version, view.leadCanMake]);

@@ -21,8 +21,7 @@
     </div>
     <div id="next" class="next">
       <div class="next-words"><h2 id="next-title" tabindex="-1">{{startNext}}</h2><p id="state" class="state" role="status">{{startState}}</p><p id="next-note" class="next-note"></p><p id="ask-note" hidden></p><p id="message" class="notice" data-tone="bad" role="alert"></p></div>
-      <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><div id="next-actions" class="next-buttons"></div></div>
-      <p id="no-key" class="next-note no-key-line" hidden>Without AI, each workshop still answers on its own site: {{partnerLinks}}.</p>
+      <div class="next-buttons"><button id="ask" type="button" class="main-button">Ask our partners</button><button id="ask-direct" type="button" class="quiet" hidden>Ask without AI</button><div id="next-actions" class="next-buttons"></div></div>
     </div>
     <section id="recovery" class="recovery" aria-labelledby="recovery-title" hidden><h2 id="recovery-title" tabindex="-1"></h2><p id="recovery-what"></p>
       <ol id="recovery-plans" class="plans"></ol>
@@ -42,7 +41,7 @@
   <div class="view" data-view="partners" hidden>
     <section id="talk" class="talk" aria-labelledby="talk-title">
       <div class="talk-top"><h2 id="talk-title">Our agent asks theirs</h2><p id="talk-status" role="status">Each partner has its own website, its own agent and its own rules. Our agent asks all of them the same question, after you allow it.</p></div>
-      <div class="talk-ask"><b>Three Needles' agent</b><p id="talk-question">Its question will be here.</p><p class="talk-plain">In plain words: how many can you make in time, what is your smallest order, and what does one cost?</p></div>
+      <div class="talk-ask"><b id="talk-asker">Three Needles' agent</b><p id="talk-question">Its question will be here.</p><p class="talk-plain">In plain words: how many can you make in time, what is your smallest order, and what does one cost?</p></div>
       <ol id="lanes" class="lanes">{{startLanes}}</ol>
       <p id="talk-sum" class="talk-sum" hidden></p>
       <details id="trail" class="trail" hidden><summary>Every step, with its time</summary><p>Only what really happened, as this page recorded it.</p><div id="trail-steps" class="trail-steps"></div></details>
@@ -57,7 +56,7 @@
         <div class="offer-parts"><table id="costs" class="costs"><caption><span>Workshop, pieces and unit price</span><span>Subtotal</span></caption><tbody></tbody></table>
         <div class="decide"><ol class="acts"><li id="act-approve"><b>You approve the offer</b><span id="approve-note">Approving accepts these workshops, quantities and this total. It does not hold any pieces yet.</span></li><li id="act-hold"><b>Each partner holds its pieces</b><span>One by one, in a window on its own site. "All held" is what we saw at the last checks. We do not watch the holds.</span></li></ol>
         <button id="approve" type="button" class="main-button">Approve this offer</button>
-        <p><button id="open-proof" type="button" class="link-button">Who said these numbers, and how sure are we?</button></p>
+        <p><button id="open-proof" type="button" class="link-button">Who said these numbers, and how sure are we?</button> <button id="offer-outside" type="button" class="link-button">Could a workshop from outside do better?</button></p>
         <p id="unallocated" class="spare"></p></div></div></section></div>
   </section>
   <section class="view" data-view="holds" aria-labelledby="work-title" hidden>
@@ -93,11 +92,12 @@
     <details id="guide"><summary>How this demo works</summary>
     <div class="guide-columns">
       <div><h2>What you will do</h2><ol>
-        <li>You are the buyer. Press <b>Ask our partners</b> and allow each contact.</li>
+        <li>You are the buyer. Press <b>Ask our partners</b> and allow each contact. If there is no AI, press <b>Ask without AI</b>.</li>
         <li>Read the offer: who makes what, and every cost. Approve it.</li>
         <li>Open Blue Thimble and Safsaf to hold their pieces.</li>
         <li>Press <b>Demo: play their owner</b> beside Blue Thimble. Leave, make fewer pieces, raise the price or ask for more time.</li>
-        <li>Compare the plans that are still possible, choose one, approve again, and hold or check each workshop.</li></ol></div>
+        <li>Compare the plans that are still possible, choose one, approve again, and hold or check each workshop.</li>
+        <li>Open <b>Ask a workshop from outside</b>: a program that is not one of our partners can join by an open contract.</li></ol></div>
       <div><h2>Why there are four websites</h2><p>Each workshop keeps its own site, rules, agent and records. No platform stands between them. A partner's quote comes from its own code, and its hold is stored on its own site.</p>
         <p>To visit them: <span id="partner-links">{{partnerLinks}}</span>.</p></div>
 {{aiGuide}}
@@ -117,6 +117,11 @@
   <p><b>We send only this:</b></p><ul id="outside-ask-what"></ul><p id="outside-ask-effect"></p>
   <details><summary>The exact message</summary><pre id="outside-ask-raw"></pre></details>
   <div class="buttons"><button id="outside-yes" type="button">Allow this question</button><button id="outside-no" type="button" class="plain" autofocus>No</button></div></dialog>
+<dialog id="direct-dialog" aria-labelledby="direct-title"><h2 id="direct-title">Ask without AI?</h2>
+  <p>Our code puts the question to each workshop's own rules, on its own website. No AI agent takes part, so you get numbers and no conversation.</p>
+  <fieldset id="direct-who" class="direct-who"><legend>Whom may we ask?</legend></fieldset>
+  <p><b>We send only this:</b> <span id="direct-what"></span>. Nothing about you, and nothing is approved or held.</p>
+  <div class="buttons"><button id="direct-yes" type="button">Allow and ask</button><button id="direct-no" type="button" class="plain" autofocus>No</button></div></dialog>
 <dialog id="reset-dialog" aria-labelledby="reset-title"><h2 id="reset-title">Reset this demo?</h2>
   <p>This deletes the order, approval and activity log that Three Needles saved <b>in this browser</b>, and starts again with <span id="reset-order"></span>.</p>
   <p>It does not delete holds. Those belong to the partners, and each partner's site has its own reset: <span id="reset-links">{{partnerLinks}}</span>.</p>
