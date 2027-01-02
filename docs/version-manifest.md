@@ -48,7 +48,7 @@ Checked on January 2, 2027. Fingerprints are the first 16 characters of SHA-256.
 | Saved answers played again: 118 of 121 at the order desk, 36 of 39 at the partners | `795a5bc` | Replay, no real AI | `docs/overnight-report.md` |
 | 334 rule tests, browser suites, 22 of 22 GitHub jobs | `795a5bc` | Code | `docs/overnight-report.md` |
 | 345 of 345 rule tests: the 334 and 11 new ones for the prepared run | `795a5bc` with today's tests | Code | `tests/` |
-| Full local round on `975a1c9`, which has the same product: 25 of 25 runs ended well, journeys 88 of 88, without AI 18 of 18. GitHub on `56d55ba`: 22 of 22 jobs | The same product | Code | This page |
+| Full local round on `975a1c9`, which has the same product: 26 of 26 runs ended well, journeys 88 of 88, without AI 18 of 18. GitHub on `56d55ba`: 22 of 22 jobs | The same product | Code | This page |
 | 32 of 32, the judge's walk | `795a5bc` | Code, private session, no key | `tests/judge-walk.mjs` |
 | 140 of 172 in the dry run of the next test, 31 of 50 fresh | `795a5bc` | **Scripted AI.** It tests the tools | `docs/next-real-ai-run.md` |
 | Real AI on the corrected version | `795a5bc` | **Does not exist** | |
