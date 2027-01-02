@@ -18,7 +18,7 @@ test("the workflow asks nothing without an approval, and the prepared requests h
     assert.equal(request.approved, null); let seen = ask(request); assert.notEqual(seen.status, 0); assert.match(seen.stderr, /has not approved/); assert.equal(seen.stdout, "");
     seen = ask({ ...request, approved: "the owner, in this test only" }); assert.equal(seen.status, 0, seen.stderr); assert.match(seen.stdout, new RegExp(`commit=${request.commit}`)); assert.doesNotMatch(seen.stdout, /counted/);
   }
-  const good = { ...JSON.parse(read("tests/real-ai/prepared.json"))[0], approved: "the owner, in this test only" }; for (const bad of [{ product: undefined }, { files: undefined }, { commit: "aebae84" }, { files: { "../x.mjs": "0" } }, { approved: true }, { approved: "yes" }]) assert.notEqual(ask({ ...good, ...bad }).status, 0, JSON.stringify(bad));
+  const good = { ...JSON.parse(read("tests/real-ai/prepared.json"))[0], approved: "the owner, in this test only" }; for (const bad of [{ product: undefined }, { files: undefined }, { commit: "ae69c1d" }, { files: { "../x.mjs": "0" } }, { approved: true }, { approved: "yes" }]) assert.notEqual(ask({ ...good, ...bad }).status, 0, JSON.stringify(bad));
   for (const old of ["start", "request"]) assert.notEqual(ask(JSON.parse(read(`tests/real-ai/${old}.json`))).status, 0, `the old ${old} file`);
   assert.notEqual(ask(JSON.parse(read("tests/real-ai/start.json"))).status, 0, "the old start file starts nothing any more");
 });

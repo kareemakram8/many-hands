@@ -1,9 +1,9 @@
 {
  "why": "The repaired product, both evaluators, every question and all old results, before the next real-AI run. Nothing here may change until that run is counted",
- "at": "2027-01-02T13:21:05.313Z",
+ "at": "2027-01-02T13:40:03.864Z",
  "before": "docs/evidence/freeze-795a5bc.json",
- "productCommit": "aebae8457915be7b4b3ec8d2ff7266c4434c7900",
- "productFiles": "13a1156baeb755a873505d717ae8e03bf5e743659f5274c8845e4fcd9cd25d2b",
+ "productCommit": "ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1",
+ "productFiles": "0f274f70a1dcb1a0bdce9a39b702fc50040d8a17140cdd69668fb6062251d700",
  "firstEvaluator": {
   "tests/real-ai/talk-cases.mjs": "c2ac9b0cce192064a76f68546c80e752477e8dc7896de803430a8e82b7269247"
  },
