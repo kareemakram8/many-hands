@@ -99,7 +99,7 @@ export class Mind {
   fixed() { return conditional(digits(this.question), this.view()) ?? this.scope() ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
   scope() {
     if (this.scoped !== undefined) return this.scoped;
-    const { question, plan, age, row } = this, view = this.view(); if (!question || !plan || !view.approved) return (this.scoped = null);
+    const { question, plan, age, row } = this, view = this.view(); if (!question || !plan || !view.approved || fromChange(question, view)) return (this.scoped = null); // an order to change goes to its window
     const hits = relevant(digits(question), this.facts()), other = hits.some((item) => !STATE_FACTS.test(item.topic)) || Boolean(this.aboutPlan(view)), known = hits.some((item) => !/^approval and holds$/.test(item.topic));
     return (this.scoped = scopeOf(question, view, { plan, age, row, other, known }));
   }
@@ -202,10 +202,10 @@ export class Mind {
 
   // After the answer: what the talk is about now.
   ends(answer) {
-    const view = this.view(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0], plan = this.tried?.confirmed ? this.tried : this.planFor();
-    this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? (plan || this.still ? null : first?.id) ?? this.workshop; // a plan names every workshop
+    const view = this.view(), done = this.tried?.confirmed ? this.tried : this.planFor(), same = Boolean(done?.same) && !done.confirmed, first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0], plan = same ? null : done; // the order itself is no plan: the what-if before it stays in the talk
+    this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? (plan || same || this.still ? null : first?.id) ?? this.workshop; // a plan names every workshop
     if (plan) { this.row = this.plan && !this.age && !plan.confirmed ? [...this.row.filter((item) => item.scenario !== plan.scenario), plan].slice(-3) : [plan]; this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if (!this.still && (this.age += 1) >= REMEMBER) this.plan = null;
     this.before = this.question; this.starts("");
-    return plan;
+    return plan; // and the page draws no what-if card for the order itself
   }
 }

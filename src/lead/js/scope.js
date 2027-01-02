@@ -11,11 +11,13 @@ const list = (items, word = "and") => (items.length < 2 ? items.join("") : `${it
 // Words for "is it done?". The first list says so on its own. The second only together with "that", "it" or the numbers of a plan.
 const SURE = /\bapprov\w*|\bsign(?:s|ed|ature|[- ]?off)?\b|\bseal\w*|\bconfirm(?:ed|s)?\b|\bofficial\w*|\bbinding\b|\b(?:held|holds?|reserv\w*|booked|(?:put|set) aside)\b|\b(?:my|your) (?:\w+ )?(?:yes|ok|okay)\b|\b(?:still |have to |need to |must i |should i |left )(?:\w+ ){0,3}(?:do|approve|sign)\b|\bleft (?:for me )?to do\b/i;
 const MAYBE = /\b(?:done|deal|final\w*|fix(?:ed)?|settled|finished|complete\w*|closed|lock\w*|wrapped|arranged|agreed|stands?|valid|covers?|covered|includes?|included|safe|sure|ready|go(?:es)? ahead|start\w*|keep\w*|kept|counts?|order(?:ed)?|placed|in the bag|all set|good to go)\b/i;
-const THAT = /\b(?:it|that|this|these|those|there)\b(?! (?:page|site|chat|website|offer on|order on))|\b(?:for|with|on) them\b/i, IDEA = /\b(?:what-?if|(?:that|this|the|your) (?:idea|plan|option|version|suggestion|arrangement)|(?:the|that|this) (?:new|other|second|changed|cheaper|dearer|longer|shorter|later|earlier|bigger|smaller) (?:one|offer|plan|date|deal|version|option)|extra ones?)\b/i;
+const THAT = /\b(?:it|that|this|these|those|there)\b(?! (?:page|site|chat|website|offer on|order))|\b(?:for|with|on) them\b/i, IDEA = /\b(?:what-?if|(?:that|this|the|your) (?:idea|plan|option|version|suggestion|arrangement)|(?:the|that|this) (?:new|other|second|changed|cheaper|dearer|longer|shorter|later|earlier|bigger|smaller) (?:one|offer|plan|date|deal|version|option)|extra ones?)\b/i;
 const REAL = /\b(?:(?:my|the|our) (?:real|actual|current|original|first|initial|old|approved|signed) (?:offer|order|one|plan|deal|version|date)|(?:my|our) order|(?:offer|order) (?:on|from) (?:this|the) page|what i (?:really )?(?:approved|signed|ordered))\b/i;
 const GIVES = /(?<!\b(?:did|do|does|should|must|can|may|will|would|shall|could|have|if|before|once|when|after|until|unless|that|what|which|offer) )\bi (?:hereby |now |also |do )?(?:approve|accept|agree|confirm|sign)\b|\byou have my (?:yes|ok|okay|approval|word|signature|consent)\b|\b(?:here is|take) my (?:yes|ok|okay|approval|signature)\b/i;
+// "Order the 11 days version.", "I'd like to order 500 in 11 days": the buyer wants a change, and does not ask if something is approved. That goes to the window.
+const WANTS = /^\W*(?:(?:please|ok(?:ay)?|so|and|then|now|but|yes|well|just|great|good)\b[,.! ]*)*(?:(?:can|could|would|will) you )?(?:please )?(?:change|make|set|move|switch|put|update|order|start|use|take(?! it\b)|go with|let['’]?s|(?:i|we)(?:['’]d| would|['’]ll| will)? (?:want|like|need|order|take(?! it\b)))\b/i;
 const LEAVES_IT = /\b(?:forget|scrap|ignore|never ?mind|drop|leave out|not) (?:about )?(?:the |that |this )?(?:idea|plan|what-?if|\d+ (?:days|uniforms|pieces))[^.?!,;]*/gi, ASKS_WHICH = /\b(?:who|whose|which|what|why|how|when|where)\b/i;
-const YES_NO = (words) => !ASKS_WHICH.test(words) && (/\?\s*$/.test(words) || /^\W*(?:so|then|and|ok(?:ay)?|good|great|nice|fine)?\b[, ]*(?:is|are|do|does|did|can|will|would|have|has)\b/i.test(words));
+export const YES_NO = (words) => !ASKS_WHICH.test(words) && (/\?\s*$/.test(words) || /^\W*(?:so|then|and|ok(?:ay)?|good|great|nice|fine)?\b[, ]*(?:is|are|do|does|did|can|will|would|have|has)\b/i.test(words));
 
 // The what-if differs from the offer on the page: other pieces, other days, without a workshop, or with other terms of one.
 export const differs = (plan, view) => Boolean(plan) && (!plan.order || plan.order.pieces !== view.job.pieces || plan.order.days !== view.job.days || Boolean(plan.without?.length) || Object.keys(plan.caps ?? {}).length > 0 || Object.keys(plan.prices ?? {}).length > 0);
@@ -48,8 +50,13 @@ export function scopeOf(question, view, { plan, age, row = [], other = false, kn
   const ofPlan = [order.pieces !== job.pieces && order.pieces, order.pieces !== job.pieces && Math.abs(order.pieces - job.pieces), order.days !== job.days && order.days].filter(Boolean), ofPage = [order.pieces !== job.pieces && job.pieces, order.days !== job.days && job.days].filter(Boolean);
   if (numbers.some((value) => ![...ofPlan, ...ofPage, order.pieces, order.days].includes(value))) return null; // a new plan, and our planner answers it
   const named = view.partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(words)), idea = IDEA.test(words) || numbers.some((value) => ofPlan.includes(value)), real = REAL.test(words) || (numbers.some((value) => ofPage.includes(value)) && !idea), points = THAT.test(words);
+  if (WANTS.test(words) && !SURE.test(words) && !GIVES.test(words) && !MAYBE.test(words.replace(/\b(?:order(?:ed)?|start\w*)\b/gi, " "))) return null;
   const asks = SURE.test(words) || (MAYBE.test(words) && (points || idea || real)) || (!other && !named && points && age === 0 && YES_NO(words)) || GIVES.test(words);
-  if (!asks || (other && !idea && !points && !GIVES.test(words))) return null;
+  if (!asks) return null;
+  // Our code knows the subject, such as fabric, price or risk, and the message says no word of an approval or a hold: that subject's own answer stands.
+  if (other && !SURE.test(words) && !GIVES.test(words) && !(idea && MAYBE.test(words))) return null;
+  // "If Safsaf left, would my yes end with it?": another what-if, and not the last one.
+  if (/\b(?:if|without|suppose|imagine)\b/i.test(words) && !numbers.some((value) => ofPlan.includes(value)) && view.partners.some((partner) => !plan.without?.includes(partner.id) && new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(words))) return null;
   if (named && !idea && !/\b(?:for|with|on) (?:that|this|it)\b/i.test(words)) return null;
   if (GIVES.test(words)) return `A yes in the chat approves nothing. Only you can approve, with the button on this page, and only the offer that stands there. ${forPlan(plan, view)}`;
   if (real && !idea) return `${approvedState(view)} ${besideNote(plan, view)}`;

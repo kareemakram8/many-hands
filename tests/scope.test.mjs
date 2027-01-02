@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { APART, DEV } from "./scope-cases.mjs";
 import { run, STATES, unscoped } from "./scope-audit.mjs";
 import { mix } from "./scope-mix.mjs";
-import { ASKED, ORDERS, SAME } from "./scope-same.mjs";
+import { ASKED, ORDERS, OTHER, SAME } from "./scope-same.mjs";
 import { desk } from "./replay.mjs";
 import { open } from "./correction-audit.mjs";
 import { readingFrom } from "../dist/three-needles/js/understand.js";
@@ -22,6 +22,7 @@ test("12 groups of neighbours, the half that was kept apart", async () => assert
 test("5,760 mixed talks in words that no list knows: never a yes without its offer", async () => { const { count, wrong: bad } = await mix(); assert.equal(count, 5760); assert.deepEqual(bad.slice(0, 5), []); });
 test("the buyer names the very offer that is approved: it is no what-if, and it needs no new approval", async () => { for (const [state, before, said, must, never] of SAME) { const d = desk(await STATES[state]()); before.forEach((one) => d.say(one)); const { answer } = d.say(said); assert.match(answer, must, said); assert.doesNotMatch(answer, never, said); } });
 test("after a what-if, an order to change goes to its window, and a question about it gets an answer", async () => { for (const said of ORDERS) { const d = await open("held"); d.say("Would 11 days be cheaper?"); d.mind.starts(said); assert.equal(d.mind.fixed(), null, said); } for (const said of ASKED) { const d = await open("held"); d.say("Would 11 days be cheaper?"); assert.match(d.say(said).answer, /only a what-if/, said); } });
+test("after a what-if, another subject keeps its own answer, also in words such as this, deal and order", async () => { for (const [said, must] of OTHER) { const d = await open("held"); d.say("Would 11 days be cheaper?"); const { answer } = d.say(said); assert.match(answer, must, said); assert.doesNotMatch(answer, /^500 uniforms in 11 days: that is only a what-if\. It is not approved/, said); } });
 test("a longer talk: what-if, question, the real offer, the what-if again, a change of the order", async () => {
   const at = await STATES.ten(), d = desk(at), say = (words, more) => d.say(words, more).answer;
   say("Would 11 days be cheaper?"); assert.match(say("So that is sealed?"), /only a what-if/); assert.match(say("And my order for 10 days?"), /10 days/); assert.match(say("But the 11 days are sealed?"), /11 days: that is only a what-if/);

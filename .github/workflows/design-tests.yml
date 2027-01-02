@@ -32,6 +32,7 @@ jobs:
           - { name: "Changes before sewing starts, and the plans after them", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots" }
           - { name: "Approval, lowest total and understanding, with the failures of the real-AI run", os: ubuntu-latest, run: "node tests/correction-page.mjs $KIT $MODULES shots" }
           - { name: "Eight known errors in other words, and a judge without a key", os: ubuntu-latest, run: "node tests/defect-page.mjs $KIT $MODULES && node tests/judge-walk.mjs $KIT $MODULES shots" }
+          - { name: "Which offer is approved: the real-AI failure V1, and the partner board in the record of a run", os: ubuntu-latest, run: "node tests/scope-page.mjs $KIT $MODULES shots && node tests/board-page.mjs $KIT $MODULES" }
           - { name: "One partner's website is broken, offline or hanging", os: ubuntu-latest, run: "node tests/night-network.mjs $KIT $MODULES" }
           - { name: "Changes before sewing starts, in Firefox", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots --browser=firefox", install: firefox }
           - { name: "Changes before sewing starts, in WebKit", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots --browser=webkit", install: webkit }

@@ -6,12 +6,14 @@
 // result is an estimate, and the partners must answer again before it can be an offer.
 import { LeadOrder } from "./lead-order.js";
 import { digits } from "./garments.js";
-import { approvalNote } from "./approval.js";
+import { approvalNote, ownOffer } from "./approval.js";
+import { approvedState, differs } from "./scope.js";
 import { beside, termsOf } from "./lowest.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const memory = () => { const map = new Map(); return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) }; };
 export const LABEL = "This is only a what-if. Your order has not changed.";
+const SAME = "Your order has not changed.";
 
 // What a partner could make of another order, from its own limits. null: we do not know.
 export function estimate(partner, limits, job, terms) {
@@ -60,6 +62,11 @@ export function whatIf(view, rules, changes) {
   const setup = about.length ? { ...rules, extra: [...(rules.extra ?? []), ...beside(view, terms, (partner) => estimate(partner, rules.limits[partner.id], job, terms)).filter((item) => about.includes(item.id))] } : rules;
   const nameOf = (id) => (id === setup.lead.id ? "we" : (view.partners.find((partner) => partner.id === id) ?? setup.extra?.find((item) => item.id === id)).name);
   const gone = list(without.map(nameOf)), scenario = `${pieces} uniforms in ${days} days${without.length ? `, without ${gone}` : ""}${Object.entries(caps).map(([id, most]) => `, with at most ${most} from ${nameOf(id)}`).join("")}${Object.entries(prices).map(([id, price]) => `, with ${nameOf(id)} at ${money(price)} each`).join("")}`;
+  // The very offer on the page is no idea, and nothing about it "would" be: not its split, not its total, and it needs no new approval.
+  if (!offer.missing && offer.shares.length && view.partners.some((partner) => partner.answer === "offered") && !differs({ order: { pieces, days }, without, caps, prices }, view)) {
+    const shares = offer.shares.map((share) => ({ workshop: share.workshop, name: nameOf(share.workshop), pieces: share.pieces, pricePerPiece: share.pricePerPiece })), makes = list(shares.map((share) => `${share.name} ${share.name === "we" ? "make" : "makes"} ${share.pieces}`));
+    return { hypothetical: false, same: true, scenario, order: { pieces, days }, without, caps, prices, withoutNames: "", possible: true, couldMake: pieces, missing: 0, shares, total: offer.total, difference: 0, help: null, estimate: false, words: `That is your order now${view.approved ? "" : `: ${ownOffer(view)}`}. ${makes.replace(/^./, (letter) => letter.toUpperCase())}. ${view.approved ? approvedState(view) : "It is not approved yet."} ${SAME}`, label: SAME };
+  }
   const done = run(view, setup, { pieces, days, without, caps, prices });
   if (!done.ok) return { hypothetical: true, scenario, possible: false, words: `${scenario}: not possible. ${done.reason} ${LABEL}`, label: LABEL };
   const { trial, unknown, tooSmall } = done, made = pieces - trial.offer.missing, possible = !trial.offer.missing;

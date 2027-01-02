@@ -17,7 +17,7 @@ import { tidy, TOOLS } from "./plain-words.js";
 import { falseOffer } from "./promises.js";
 import { falseRecord, withoutCopied } from "./record-check.js";
 import { onlyOurs } from "./asks.js";
-import { approvedState, bareYes, sayingNothing, withoutName } from "./scope.js";
+import { YES_NO, approvedState, bareYes, sayingNothing, withoutName } from "./scope.js";
 import { ALL_GOOD, endedWords, falseApproval, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -109,10 +109,10 @@ function judged({ text: given, summary, view, question = "", explained = "", all
     // goal is a guess: real answers began "No, we cannot. The earliest is 9 days" and "Not cheaper".
     if (whatIf.order) for (const name of ["pieces", "days"]) if (whatIf.order[name] !== view.job[name] && !key.includes(whatIf.order[name]) && !whatIf.goal) key.push(whatIf.order[name]);
     const starts = (words) => words.match(/^\W*(no|not|yes|sorry|unfortunately)\b/i)?.[1].toLowerCase(), guess = whatIf.goal && starts(text) && starts(text) !== starts(whatIf.words);
-    const fine = text && !guess && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && !ungrounded(text, [whole, question, "possible not enough together yes calculation compare option"]) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i)
+    const fine = text && !whatIf.same && !guess && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && !ungrounded(text, [whole, question, "possible not enough together yes calculation compare option"]) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i)
       // A what-if may not carry a false sentence about the real order.
       && !falseStatus(text, { approved: Boolean(view.approved), held: [], own: whole }) && !claims(text, DONE) && !claims(text, MADE_UP) && !parts(text).some((part) => TOO_SURE.test(part)) && !cheap(text) && !record(notOurs(text)) && !parts(text).some((part) => falseApproval(part, view));
-    if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
+    if (!fine) return { text: whole, replaced: given.trim() !== whole, why: whatIf.same ? "our own answer about the order itself" : "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
   // "Then what does it all cost?" after a what-if: our answer is about that idea. The model gave the total of the real order.
@@ -125,7 +125,7 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. For a workshop from outside, write its web address, such as "Ask the workshop at workshop.example". ${summary}`, replaced: true, why: "facts" };
   if (factsTurn || contacted || before) { const facts = [before, summary].filter(Boolean).join(" "); return { text: facts, replaced: given.trim() !== facts, why: "facts" }; }
   // "Yes, it is nailed down." A yes without any fact. Our own fact answers, or what the record says about the offer.
-  if (((ASKS_BACK.test(question) && bareYes(text, view)) || (/\?\s*$/.test(question) && sayingNothing(text, view, talked))) && !(explained && /^\W*yes\b/i.test(explained))) return { text: explained || (view.approved ? `${approvedState(view)}${talked ? ` ${talked}` : ""}` : `Here is what this page shows. ${summary}`), replaced: true, why: "a yes without a fact" };
+  if (((ASKS_BACK.test(question) && bareYes(text, view)) || (text && /\?\s*$/.test(question) && sayingNothing(text, view, talked))) && !(explained && /^\W*yes\b/i.test(explained))) return { text: explained || (view.approved && YES_NO(question) ? `${approvedState(view)}${talked ? ` ${talked}` : ""}` : `Here is what this page shows. ${summary}`), replaced: true, why: "a yes without a fact" };
   // A yes of the model without the name of the offer, while a what-if is in the talk: nobody could know what is approved.
   if (talked && !explained.includes(talked) && withoutName(parts(text), view)) return { text: `${explained ? `${explained} ` : ""}${/\byou approved\b/i.test(explained) ? "" : `${approvedState(view)} `}${talked}`, replaced: true, why: "an approval without its offer" };
   if (!text) return { text: explained || summary, replaced: true, why: "no words" };
