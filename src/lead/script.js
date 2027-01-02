@@ -139,7 +139,7 @@ class LeadPage {
     // and only when the buyer said them.
     const { mind } = this, own = mind.question && mind.planFor();
     if (own) return own;
-    const { pieces, days } = this.wanted(args), { job } = this.order.s;
+    const { pieces, days } = this.wanted(args, true), { job } = this.order.s;
     // Nothing would change: "possible, the same as now" would sound like an answer, and it is none.
     if (pieces === job.pieces && days === job.days && !(args.without ?? []).length) return { ok: false, reason: "Nothing to try: the buyer's number, or the partner to leave out, is missing. Fill in pieces, days or without. If the buyer did not say it, ask one short question." };
     const without = (args.without ?? []).filter((id) => id === mind.workshop || new RegExp(`\\b${PARTNERS.find((partner) => partner.id === id).name.split(" ")[0]}\\b`, "i").test(mind.question));
@@ -150,7 +150,7 @@ class LeadPage {
   findOptions(args) {
     const { mind } = this, own = mind.question && mind.planFor();
     if (own) return own;
-    const said = (digits(mind.question).match(/\d+/g) ?? []).map(Number), { pieces, days } = this.wanted(args);
+    const said = (digits(mind.question).match(/\d+/g) ?? []).map(Number), { pieces, days } = this.wanted(args, true);
     if (args.goal === "within_budget" && !(said.includes(args.budget) && args.budget >= 100)) return { ok: false, reason: "The buyer gave no amount of money. Ask for it in one short question." };
     return (mind.tried = findOptions(this.getState(), this.rules(), { goal: args.goal, pieces: pieces === this.order.s.job.pieces ? null : pieces, days, budget: args.budget ?? null }));
   }
@@ -248,9 +248,10 @@ class LeadPage {
   // The rules in lead-order.js judge the new numbers on an order that is never saved.
   // A number that the buyer did not give stays as it is. A small model sometimes writes another
   // number than the buyer said, so each one must be in the buyer's words, or the old one plus or minus it.
-  wanted({ pieces, days } = {}) {
+  // strict: for a what-if, a message without any number allows no number of the agent. A real change opens our window, which shows the numbers and asks.
+  wanted({ pieces, days } = {}, strict = false) {
     const { job } = this.order.s, said = (digits(this.mind.question).match(/\d+/g) ?? []).map(Number);
-    const meant = (value, now) => (value === undefined ? now : (!said.length && saidIn(this.mind.question)(value)) || value === now || said.some((number) => value === number || value === now + number || value === now - number) ? value : now);
+    const meant = (value, now) => (value === undefined ? now : (!said.length && (!strict || saidIn(this.mind.question)(value))) || value === now || said.some((number) => value === number || value === now + number || value === now - number) ? value : now);
     return { pieces: meant(pieces, job.pieces), days: meant(days, job.days) };
   }
   checkChange(args) {

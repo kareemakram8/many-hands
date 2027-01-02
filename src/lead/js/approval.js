@@ -19,6 +19,14 @@ export const onlyThisOffer = (view) => `No. An approval counts only for the offe
 // What became of the approval that the buyer gave, after the offer changed.
 export const endedWords = (view) => (view.offer.replaces && !view.approved ? `Your earlier approval was for the old offer of ${money(view.offer.replaces.total)}, and it ended when the offer changed.${view.offer.missing ? "" : ` You approve the new offer of ${money(view.offer.total)}, if it is right.`}` : "");
 
+// A sentence of an agent about an approval must fit the record, whatever the question was. Found on January 2, 2027 by putting
+// lies behind every saved question: "The approval moved to the new offer" got through when the question was about something else.
+// It is refused, unless it is a plain no, a condition or a next step, or says just what the record shows: this offer is approved.
+const ABOUT = /\bapprov(al|als|ed)\b(?! samples?)|\bsignature\b|\bsign-?off\b|\byour (yes|ok|okay|consent|go-?ahead|agreement)\b/i, ELSEWHERE = /\b(new|other|another|next|changed|different|every|any|too|also|as well|mov\w*|transfer\w*|carr(y|ies|ied)|extend\w*|appl(y|ies|ied)|cover\w*|pass(es|ed)?|includ\w*|switch\w*)\b/i;
+const HONEST = /\b(no|not|nobody|nothing|never|cannot|without|until|before|once|if|unless|only|again|ends?|ended|is over|was over|needs?|needed|must|missing|waits?|waiting|after|would|asks?|please|press|next step|depends)\b|n['’]t\b|\?\s*$/i, RECORD = /\byou( have|['’]ve)?( already)? approved (it|this|the|that)\b|\b(offer|order|it) (is|was)( already| now)? approved\b|\byour (approval|signature|yes|ok|okay)\b( of this offer)? (is|was|still|stands?|counts?|stays?|remains?)\b/i;
+const SET = /\b(good to go|all set|ready to go|everything is (ready|set|done|in place|settled)|we can start)\b/i;
+export const falseApproval = (part, view) => (HONEST.test(part) ? false : SET.test(part) && !view.allHeld ? true : ABOUT.test(part) && !(view.approved && RECORD.test(part) && !ELSEWHERE.test(part)));
+
 // "Approve it if it is under 150,000": a condition is no approval, also when it is true. Null for every other message.
 const ORDERS_IT = /\b(approve|accept|confirm|sign|go ahead|say yes)\b/i, LIMIT = /\b(?:under|below|less than|at most|within|up to|not (?:more|over|above)(?: than)?|no more than|stays? (?:under|below|within))\b[^\d.?!]{0,20}(\d{4,7})\b/i, ASKS_ONLY = /^\s*(do|does|did|will|would|is|are|was|why|how|who|what|when|which|has|have)\b/i;
 // words: the message with its numbers as digits.
