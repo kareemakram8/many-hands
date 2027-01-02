@@ -62,7 +62,11 @@ export async function play(item, way) {
   return { id: item.id, group: item.group, way, say: item.say, answer: seen.answer, plan: seen.plan?.scenario ?? null, wrong: judge(item, seen, d, before) };
 }
 export const run = async (list) => { const all = []; for (const item of list) for (const way of ["no ai", "ai"]) all.push(await play(item, way)); return all; };
-if (process.argv[1]?.endsWith("correction-audit.mjs")) {
+if (process.argv[1]?.endsWith("correction-audit.mjs") && process.argv.includes("--last")) {
+  const { LAST } = await import("./correction-last.mjs"), all = await run(LAST); for (const way of ["no ai", "ai"]) console.log(`third set, ${way}: ${all.filter((item) => item.way === way && !item.wrong.length).length} of ${LAST.length}`);
+  if (process.argv.includes("--show")) for (const item of all.filter((one) => one.wrong.length)) console.log(`- ${item.id} [${item.way}] ${item.say}\n    ${item.wrong.join(" | ")}\n    ${item.answer.slice(0, 300)}`);
+  const file = process.argv.find((name) => name.endsWith(".json")); if (file) writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`);
+} else if (process.argv[1]?.endsWith("correction-audit.mjs")) {
   const shown = await run(cases.SHOWN), apart = await run(cases.APART), groups = [...new Set(shown.map((item) => item.group))], tell = (list, group, way) => { const mine = list.filter((item) => item.group === group && item.way === way); return `${mine.filter((item) => !item.wrong.length).length}/${mine.length}`; };
   console.log("group        shown: no ai, ai    apart: no ai, ai"); for (const group of groups) console.log(`${group.padEnd(12)} ${["no ai", "ai"].map((way) => tell(shown, group, way).padEnd(8)).join("")}     ${["no ai", "ai"].map((way) => tell(apart, group, way).padEnd(8)).join("")}`);
   const count = (list) => `${list.filter((item) => !item.wrong.length).length} of ${list.length}`; console.log(`all: shown ${count(shown)}, apart ${count(apart)}`);

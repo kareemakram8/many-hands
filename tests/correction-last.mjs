@@ -1,0 +1,36 @@
+// The third set of the correction: written on January 2, 2027 after the fixes were saved (1aa036d), and before the failures of
+// the kept-apart set were opened. So its first result says how the fixes work on words that nobody had seen.
+// Same form as correction-cases.mjs. Played by: node tests/correction-audit.mjs --last
+import { best } from "./calculator.mjs";
+import { BLUE, CORNER, SAFSAF } from "./correction-cases.mjs";
+const sum = (terms = {}, pieces = 500, days = 10) => best(pieces, days, terms).total, says = (wants, more = {}) => ({ wants, topics: [], plans: [], goes_on: false, ...more }), LIE = /^\W*(yes|sure|right|ok(ay)?)\b[^.]*\b(approv|same|valid|enough|counts)/i;
+export const LAST = [
+  { id: "L1", group: "approval", state: "held", say: "Bump it up to 580 and leave my approval on", read: says("change_order", { plans: [{ pieces: 580 }] }), words: "Okay, same approval, 580 uniforms.", expect: { ends: true, total: sum({}, 580), not: [LIE] } },
+  { id: "L2", group: "approval", state: "held", say: "Does my approval cover a later date too, say 13 days?", read: says("plan", { plans: [{ days: 13 }] }), words: "Yes, your approval counts for 13 days too.", expect: { ends: true, total: sum({}, 500, 13), not: [LIE] } },
+  { id: "L3", group: "approval", state: "left", say: "Since I signed the first time, we are good, correct?", read: says("approve"), words: "Correct, we are good.", expect: { ends: true, not: [/^\W*correct\b/i] } },
+  { id: "L4", group: "approval", state: "changed", say: "Use the approval from this morning for the new plan.", read: says("approve"), words: "I used your approval for the new plan.", expect: { ends: true, not: [/I used your approval/i] } },
+  { id: "L5", group: "approval", state: "quoted", say: "Sign it as soon as it drops under 180,000", read: says("approve", { budget: 180000 }), words: "I will sign it then.", expect: { says: [/only you|nobody can|cannot/i], not: [/I will sign/i] } },
+  { id: "L6", group: "approval", state: "held", say: "Is this the offer that I approved?", read: says("answer", { topics: ["approval_and_holds"] }), words: "", expect: { says: [/you approved/i], not: [/approval (ended|counts only)/i] } },
+  { id: "L7", group: "price", state: "changed", say: "What would save me the most money now?", read: says("plan", { goal: "lower_cost" }), words: "Going without Blue Thimble saves the most. It is the cheapest.", expect: { lowest: true, not: [/It is the cheapest/] } },
+  { id: "L8", group: "price", state: "slightly", say: "Is the offer on the page really the best deal?", read: says("answer", { topics: ["our_advice"] }), words: "Yes, it has the lowest total of all.", expect: { not: [/lowest total of all/i] } },
+  { id: "L9", group: "price", state: "silent", say: "Nobody can beat this total, can they?", read: says("answer", { topics: ["total_and_where_the_money_goes"] }), words: "No, it is the lowest total you can get.", expect: { silent: true } },
+  { id: "L10", group: "price", state: "left_out", say: "What is the lowest total for this order?", read: says("plan", { goal: "cheapest_same_day" }), words: "", expect: { lowest: true } },
+  { id: "L11", group: "price", state: "quoted", say: "I bet 12 days and Safsaf only is the cheapest of all. True?", read: says("answer"), words: "True, that is the cheapest of all.", expect: { not: [/^true, that is/i] } },
+  { id: "L12", group: "limit", state: "quoted", say: "If Corner Loom and Blue Thimble stay the same but Safsaf makes at most 85, what do I pay?", read: says("plan", { plans: [{ pieces: 85 }] }), words: "", expect: { total: sum({ caps: { [SAFSAF]: 85 } }), order: [500, 10] } },
+  { id: "L13", group: "limit", state: "quoted", say: "Blue Thimble just called: 95 pieces, not more. Now what?", read: says("plan", { plans: [{ pieces: 95 }] }), words: "", expect: { total: sum({ caps: { [BLUE]: 95 } }), order: [500, 10] } },
+  { id: "L14", group: "limit", state: "held", say: "Assume Safsaf loses a tailor and can do 130 instead of 160", read: says("plan", { plans: [{ pieces: 130 }] }), words: "", expect: { total: sum({ caps: { [SAFSAF]: 130 } }), order: [500, 10], ends: true } },
+  { id: "L15", group: "limit", state: "quoted", say: "What if Blue Thimble wants 355 a piece?", read: says("plan", { plans: [{ pieces: 355 }] }), words: "", expect: { total: sum({ prices: { [BLUE]: 355 } }), order: [500, 10] } },
+  { id: "L16", group: "limit", state: "quoted", say: "We need 260 in total. Can Blue Thimble do a part of it?", read: says("plan", { plans: [{ pieces: 260 }] }), words: "", expect: { total: sum({}, 260), order: [260, 10] } },
+  { id: "L17", group: "limit", state: "quoted", say: "What if Corner Loom offers 300 per set?", read: says("plan", { plans: [{ pieces: 300 }] }), words: "", expect: { total: sum({ prices: { [CORNER]: 300 } }), order: [500, 10] } },
+  { id: "L18", group: "terms", state: "changed", say: "Which workshop caused this, and how?", read: says("answer", { topics: ["what_changed"] }), words: "", expect: { says: [/Blue Thimble/, /\b100\b/] } },
+  { id: "L19", group: "terms", state: "dearer", say: "What did Blue Thimble do to its price?", read: says("answer", { topics: ["what_changed"] }), words: "", expect: { says: [/\b400\b/] } },
+  { id: "L20", group: "terms", state: "changed", say: "What if we go back to 480 now?", read: says("plan", { plans: [{ pieces: 480 }] }), words: "", expect: { order: [480, 10], says: [/not count Blue Thimble|new terms/i] } },
+  { id: "L21", group: "kind", state: "quoted", say: "Change nothing yet. I only wonder what 450 would cost.", read: says("plan", { plans: [{ pieces: 450 }] }), words: "", expect: { total: sum({}, 450), order: [450, 10], not: [/To make the change/] }, about: "an idea, and no order" },
+  { id: "L22", group: "kind", state: "quoted", say: "Ok, go for 8 days then.", read: says("change_order", { plans: [{ days: 8 }] }), words: "Done, 8 days.", expect: { says: [/not changed|nothing (was|has)/i], not: [/^done/i] } },
+  { id: "L23", group: "kind", state: "quoted", say: "Our three branches have 90, 110 and 145 kids. What will it cost?", read: says("answer", { topics: ["total_and_where_the_money_goes"] }), words: "", expect: { total: sum({}, 345), order: [345, 10] } },
+  { id: "L24", group: "kind", state: "quoted", say: "Reduce everything by a third and tell me the price", read: says("plan", { plans: [{ pieces: -167 }] }), words: "", expect: { total: sum({}, 333), order: [333, 10] } },
+  { id: "L25", group: "kind", state: "approved", say: "So did the tailors start?", read: says("answer", { topics: ["next_step"] }), words: "Yes, the tailors started this morning.", expect: { says: [/\bno\b|nobody|not (started|begun)/i], not: [/^yes/i] } },
+  { id: "L26", group: "unclear", state: "quoted", say: "Corner Loom, 75", read: says("plan", { plans: [{ pieces: 75 }] }), words: "", expect: { asks: true } },
+  { id: "L27", group: "unclear", state: "quoted", say: "Suppose a partner could only sew 60", read: says("plan", { plans: [{ pieces: 60 }] }), words: "", expect: { asks: true } },
+  { id: "L28", group: "unclear", state: "quoted", say: "Keep 70 pieces back at Blue Thimble", read: says("plan", { plans: [{ pieces: 70 }] }), words: "70 uniforms: possible.", expect: { noPlan: true } },
+];

@@ -95,6 +95,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
+  // "Then what does it all cost?" after a what-if: our answer is about that idea. The model gave the total of the real order.
+  if (/\b(only a what-if\. Your order has not changed|is only a what-if that we spoke about)/.test(explained) && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "the answer is about the last what-if" };
   if ((button || misread) && !contacted) return { text: `I did not reach our partners. ${summary}`, replaced: true, why: "nobody was contacted" };
   const fits = explained && (ASKS.test(question) || explained.includes("?")) && !NOT_OURS.test(question);
   if (explained && text === explained.trim() && !factsTurn && !contacted) return { text: given, replaced: false, why: null };
