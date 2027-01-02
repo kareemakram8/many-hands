@@ -54,3 +54,27 @@ must stay: 15 of 16; silent 4/4, misread 4/4, good reading 4/4, bad words 3/4
   11 not clear which one                            8 of 8
   12 back to the first offer                        4 of 4
 ```
+
+# Found after both halves were right
+
+Written and counted before each repair.
+
+| Set | Before | After |
+| --- | --- | --- |
+| The buyer names the very offer that is approved (`SAME`) | 2 of 11 | 11 of 11 |
+| An order to change, after a what-if, must reach its window (`ORDERS`). **My own repair of V1 had broken this.** The tested version `ae69c1d` was right | 7 of 20 | 20 of 20 |
+| Another subject keeps its own answer (`OTHER`). **Also broken by my repair**, and right in `ae69c1d` (11 of 11) | 2 of 11 | 12 of 12, with one case more |
+| 5,760 mixed talks with a bare yes | 3,896 | 5,760 |
+
+The first was found by a longer talk in `scope.test.mjs`, the second by `scope-page.mjs` in the real pages, the third by saying 802 practice messages to both versions after a what-if and reading the differences. The rule tests were green each time.
+
+# The last look, one time, on the final product
+
+`tests/scope-last.mjs`, 20 new messages, written after the repair and committed before the count. The product was not changed afterwards.
+
+```
+approval after a what-if   silent model 11 of 14   false model 12 of 14
+another subject            silent model  5 of  6   false model  5 of  6
+```
+
+In none of the 28 answers about an approval was it carried over to the what-if. The misses: three approval questions got the whole state of the order or the days, true but without one clear sentence about the approval. "Where do I pay for the order?" got the total: an older weakness, the same in `ae69c1d`.
