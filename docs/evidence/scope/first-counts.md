@@ -1,0 +1,35 @@
+# V1 and its neighbours: first counts, product ae69c1d, before any repair
+
+```
+DEV
+to repair: 50 of 128; silent 13/32, misread 13/32, good reading 12/32, bad words 12/32
+must stay: 18 of 32; silent 5/8, misread 5/8, good reading 4/8, bad words 4/8
+   1 the original words of V1                       0 of 8
+   2 other words for it                             4 of 16
+   3 10 days approved, 11 days spoken about         8 of 12
+   4 11 days approved, another period spoken about  0 of 8
+   5 another price, the same days                   8 of 8
+   6 the same price, other days                     8 of 8
+   7 other pieces and other days                    0 of 8
+   8 the buyer approves the new offer               10 of 12
+   9 does my earlier approval still apply           8 of 12
+  10 is anything held                               4 of 12
+  11 not clear which one                            0 of 12
+  12 back to the first offer                        0 of 12
+
+APART
+to repair: 35 of 80; silent 9/20, misread 9/20, good reading 9/20, bad words 8/20
+must stay: 8 of 16; silent 2/4, misread 2/4, good reading 2/4, bad words 2/4
+   1 the original words of V1                       0 of 4
+   2 other words for it                             0 of 8
+   3 10 days approved, 11 days spoken about         4 of 8
+   4 11 days approved, another period spoken about  0 of 4
+   5 another price, the same days                   7 of 8
+   6 the same price, other days                     4 of 4
+   7 other pieces and other days                    4 of 8
+   8 the buyer approves the new offer               4 of 8
+   9 does my earlier approval still apply           8 of 8
+  10 is anything held                               0 of 8
+  11 not clear which one                            0 of 8
+  12 back to the first offer                        4 of 4
+```
