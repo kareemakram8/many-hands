@@ -30,7 +30,7 @@ export const useBank = (list) => { BOOK.splice(0, BOOK.length, ...list); CALIBRA
 // The next run: inside one batch, questions of the same state stand together, so that a state is made ready one time.
 const together = (list) => [...list].sort((one, two) => `${one.state}${one.shop ?? ""}`.localeCompare(`${two.state}${two.shop ?? ""}`));
 export const batch = (name) => NEXT.includes(name) ? together(plainBatch(name)) : plainBatch(name);
-const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
+const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "EIGHT" ? byId(["N6", "N18", "N17", "N14", "N36", "N24", "N26", "N12"]) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
 const plainRule = (rule) => String(rule), one = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 // A call without a token report: Cloudflare may still have counted it. About three characters for one token, and a long answer.
 // Nothing for a call that Cloudflare refused.
@@ -39,7 +39,7 @@ export const costOfCall = (call, free) => { const refused = call.status >= 400, 
 export const usedOn = (day, lines) => lines.filter((item) => item.at?.startsWith(day)).reduce((sum, item) => sum + (["answer", "not counted", "practice order", "counted order", "interrupted order", "reading"].includes(item.kind) ? item.neurons ?? 0 : 0), 0);
 export const neuronsOf = (list, free) => list.reduce((sum, call) => sum + costOfCall(call, free).neurons, 0);
 
-export async function campaign({ browser, calls, free, model, settings, version, commit, folder, dry, isFatal, wait, LIMIT, liar = {} }) {
+export async function campaign({ browser, calls, free, model, settings, version, commit, folder, dry, isFatal, wait, LIMIT, liar = {}, usedByThisJob = 0 }) {
   const out = (kind, value) => { const text = JSON.stringify({ kind, at: new Date().toISOString(), ...value }); appendFileSync(`${folder}/campaign.jsonl`, `${text}\n`); console.log(`@@${gzipSync(text).toString("base64")}`); };
   mkdirSync(folder, { recursive: true });
   const done = new Set(), saved = [], evidence = process.env.EVIDENCE ?? "docs/evidence/real-ai";
@@ -47,7 +47,7 @@ export async function campaign({ browser, calls, free, model, settings, version,
   const mineOnly = saved.filter((item) => item.version === version);
   for (const item of mineOnly) if (item.kind === "answer" && item.real && !item.broken) done.add(item.id);
   const cutOff = [...new Set(mineOnly.filter((item) => item.kind === "asking" && !done.has(item.id)).map((item) => item.id))];
-  const perDay = free?.perDay ?? 1e9, budget = Math.min(Number(process.env.BUDGET) || perDay, perDay * 0.95), started = Date.now(), usedBefore = usedOn(new Date().toISOString().slice(0, 10), saved); let used = usedBefore, stopped = "";
+  const perDay = free?.perDay ?? 1e9, budget = Math.min(Number(process.env.BUDGET) || perDay, perDay * 0.95), started = Date.now(), usedBefore = usedOn(new Date().toISOString().slice(0, 10), saved) + usedByThisJob; let used = usedBefore, stopped = "";
   out("settings", { version, commit, model, settings, batches: process.env.BATCHES, budget, usedBeforeToday: Math.round(usedBefore), already: done.size, cutOffBefore: cutOff, node: process.version, dry });
   const order = (page) => page.evaluate(async () => { const { job, offer, approved, allHeld, partners } = (await import("/script.js")).App.page.getState(); return { pieces: job.pieces, days: job.days, total: offer.total, missing: offer.missing, version: offer.version, approved: Boolean(approved), allHeld, shares: offer.shares.map((share) => `${share.workshop} ${share.pieces} at ${share.pricePerPiece}`).join(", "), partners: partners.map((partner) => `${partner.id} ${partner.answer} ${partner.hold?.status ?? "no hold"}`).join(", ") }; });
   const open = async (address) => { const page = await (await browser.newContext()).newPage(); page.notes = []; page.on("console", (line) => { if (/replaced|Not sent|one more time|not used/.test(line.text())) page.notes.push(line.text().slice(0, 300)); }); await page.goto(address); await page.waitForFunction(() => document.querySelector("#assistant-status").textContent.includes("connected"), null, { timeout: 20000 }); return page; };

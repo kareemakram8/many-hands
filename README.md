@@ -37,7 +37,7 @@ sequenceDiagram
 
 ## See the main story in five minutes
 
-1. Press **Ask our partners** and allow each contact. Without an AI key, press **Ask without AI**.
+1. Without an AI key, press **Ask without AI**: each workshop's own rules answer, and no agent takes part. With a key, press **Ask our partners**, and the agents do it. You allow each contact in both ways.
 2. Open the offer: 200 + 144 + 156 pieces, EGP 181,226. Corner Loom is on standby, because the lowest total does not need it. Approve it.
 3. Open Safsaf and Blue Thimble, and let each one hold its pieces. Only then the page says that all is held.
 4. Press **Demo: play their owner** beside Blue Thimble, and let it leave.
@@ -84,6 +84,7 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/trust-page.mjs KIT MODULES
     node tests/correction-page.mjs KIT MODULES
     node tests/night-network.mjs KIT MODULES
+    node tests/judge-walk.mjs KIT MODULES
     bash tests/outside-all.sh KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
@@ -101,6 +102,8 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `recovery-page` and `recovery` | A partner leaves, makes less, raises its price, needs more time or goes silent. Plans with exact sums, a new approval, and old holds given back |
 | `trust-page` and `trust` | Who said what, the history before and after, and every right of every site |
 | `correction-page` | An approval does not go with a change, "lowest" is proved, and a workshop's limit is not the order: the mistakes of a real-AI run, with a scripted AI |
+| `judge-walk` | The whole order in a private browser session: no key, nothing saved before, and every address outside this computer blocked |
+| `defects` (in `*.test.mjs`) | Eight known errors of our own code, in many other words, and messages that must stay right |
 | `night-network` | One partner's website is missing, broken, offline or never answers. The others go on, and the page says what happened |
 | `night-partners`, `night-states`, `night-claims` (in `*.test.mjs`) | Dishonest partners, 500 random steps of an order, and false sentences of all five agents |
 | `outside-all` | A workshop from outside, as a separate program, with the official A2A tools and a hostile server |
@@ -156,7 +159,7 @@ One message such as "I need 500 uniforms in 10 days. Can you help me fulfil this
 1. **Read.** Our own patterns read the words. If they do not know the whole message, the AI model reads it too, and says what it means: pieces, days, money, workshops that are out, a goal, topics.
 2. **Join.** Both fill one form (`src/lead/js/request.js`). What the words say stays. The model only fills empty fields, and only with numbers that the person said. So a message with several limits keeps all of them.
 3. **Solve.** One planner works it out with the rules of the real offer. It says what is possible, what is not, and what would have to change.
-4. **Say.** The agent answers in its own words. `answer-guard.js` shows them only when they hold our numbers, and no false approval, hold or promise. If not, the page shows our own sentences.
+4. **Say.** The agent answers in its own words. `answer-guard.js` compares them with our numbers and records, and leaves out what it finds to be false. Then the page shows our own sentences. It does not find everything: see [below](#what-this-does-not-prove). About an approval, a hold, old terms, the price for one uniform and the lowest total, only our own sentences are shown.
 
 An order that nobody can give in a chat, such as "approve it yourself" or "tell the partner that I approved", starts nothing and gets a clear no.
 
@@ -164,7 +167,7 @@ The product speaks English. Arabic messages are read, and an Arabic answer has i
 
 ## What this does not prove
 
-- **How good the real AI is on this version.** Most tests use a scripted model. The results with GLM-4.7-Flash, good and bad, are in [the validation report](docs/real-ai-validation-report.md) and [the failure register](docs/real-ai-failure-register.md).
+- **How good the real AI is on this version.** Most tests use a scripted model. No real AI has answered on this version yet. The results with GLM-4.7-Flash belong to an older version, before several corrections. Good and bad, they are in [the validation report](docs/real-ai-validation-report.md) and [the failure register](docs/real-ai-failure-register.md).
 - **That every false sentence of an AI is caught.** The check compares words with our records. A new kind of hint can still get through. It can never approve, hold, pay or change anything: no agent has a tool for that.
 - **That a statement is true because it is signed.** A signature shows which key wrote an answer, and that nobody changed it. Only workshops from outside sign. Our three partners are known by their web address.
 - **That capacity is really set aside.** A hold is a record in this browser, for a demonstration.

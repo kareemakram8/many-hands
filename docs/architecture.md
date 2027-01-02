@@ -110,6 +110,7 @@ Nothing is shared between browsers, so a hold here is a demo record.
 | `src/lead/js/request.js`, `mind.js` | What a message means, and what the talk was about |
 | `src/lead/js/approval.js` | An approval belongs to one offer. No answer may say anything else |
 | `src/lead/js/lowest.js` | The only place that decides if a total may be called the lowest |
+| `src/lead/js/asks.js`, `size.js` | What a length of time, a price for one, a new size of the order or a yes belongs to. For these questions only our own sentences are shown |
 | `src/lead/js/one-workshop.js` | Whose number is it: the order's, or one workshop's? If it is not clear, the page asks |
 | `src/lead/js/answer-guard.js`, `record-check.js` | The check of an agent's words, and their comparison with the order |
 | `src/shared/false-claims.js`, `promises.js`, `plain-words.js` | What no agent here may claim, numbers in the wrong place, and marks that a model leaves |

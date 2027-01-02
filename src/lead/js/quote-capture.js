@@ -16,6 +16,7 @@ export const askLine = ({ pieces, sewingDays, specVersion }) => `${ASK_WORDS} ${
 export function captureQuotes(engine, order, onChange, summarize, { talk = null, explain = () => "", page = null } = {}) {
   talk?.listen(engine.trace);
   let factsTurn = false; // an order change or approval was tried
+  let onlyChange = true; // and nothing but an order change, no approval
   let never = false; // the message is an order that nobody can give here, so nothing starts from it
   let contacted = false; // the buyer saw at least one card to contact a partner
   const actions = engine.actions;
@@ -26,7 +27,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     for (const { entry } of plan) {
       if (new URL(entry.base).origin !== own && !(entry.name === "get_quote" && entry.effect === "read")) throw new Error("Nothing ran. Holds and withdrawals are done with the buttons on the page.");
     }
-    if (plan.some(({ entry }) => new URL(entry.base).origin === own && entry.effect !== "read")) factsTurn = true;
+    if (plan.some(({ entry }) => new URL(entry.base).origin === own && entry.effect !== "read")) { factsTurn = true; if (plan.some(({ entry }) => new URL(entry.base).origin === own && entry.effect !== "read" && !/set_order$/.test(entry.name))) onlyChange = false; }
     const ticket = order.ticket();
     const receipts = await run(plan, confirm, invocationId);
     (receipts ?? []).forEach((receipt, index) => {
@@ -64,7 +65,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   };
   const turn = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
-    factsTurn = contacted = misread = false;
+    factsTurn = contacted = misread = false; onlyChange = true;
     const asked = String(args[0]), start = order.view();
     retry = new Set(asked.startsWith(ASK_WORDS) ? start.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id) : []);
     page?.turnStarts(asked);
@@ -110,6 +111,9 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       }
       order.turnEnded();
       const view = order.view(), trial = page?.trialOf() ?? null, arabic = isArabic(asked), summary = summarize(view);
+      // A small model often calls the tool for a change without a number. No window opened, and nothing changed. What our own code
+      // worked out for this message is then the answer, and not the whole offer again.
+      if (factsTurn && onlyChange && !contacted && !page?.whatHappened() && (trial || page?.fixed()) && start.job.pieces === view.job.pieces && start.job.days === view.job.days && Boolean(start.approved) === Boolean(view.approved)) factsTurn = false;
       // Our English check cannot judge Arabic words, so they have their own.
       const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, low: page?.low() ?? null, fixed: page?.fixed() ?? "", names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {

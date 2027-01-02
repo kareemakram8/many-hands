@@ -30,7 +30,7 @@
 // The experiment passes when at least nine of ten runs pass. Do not change this afterwards.
 import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
-import { campaign, neuronsOf, useBank } from "./campaign.mjs";
+import { campaign, costOfCall, neuronsOf, useBank, usedOn } from "./campaign.mjs";
 import * as sets from "./unseen-cases.mjs";
 import { LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import { createHash } from "node:crypto";
@@ -38,7 +38,7 @@ import { gzipSync } from "node:zlib";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startAnthropic } from "../scripted-anthropic.mjs";
@@ -69,6 +69,10 @@ try { VERSION = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" })
 // The product apart from its tests and papers: two results belong together only when this is the same.
 let PRODUCT = "unknown";
 try { PRODUCT = createHash("sha256").update(execFileSync("git", ["ls-tree", "-r", "HEAD", "src", "service/src", "build.mjs", "sites.config.json"], { encoding: "utf8" })).digest("hex").slice(0, 12) + (execFileSync("git", ["status", "--porcelain", "src", "service/src", "build.mjs", "sites.config.json"], { encoding: "utf8" }).trim() ? " changed" : ""); } catch { /* not a Git copy */ }
+// The request names the product and every file with questions or evaluators by its fingerprint (WANTED_PRODUCT, WANTED_FILES).
+// Another product, or a changed file: nothing is asked.
+if (process.env.WANTED_PRODUCT && PRODUCT !== process.env.WANTED_PRODUCT.slice(0, 12)) { console.error(`STOPPED: the product here is ${PRODUCT}, and the request is for ${process.env.WANTED_PRODUCT.slice(0, 12)}. Nothing was asked.`); process.exit(3); }
+for (const [name, print] of Object.entries(JSON.parse(process.env.WANTED_FILES || "{}"))) if (!existsSync(name) || createHash("sha256").update(readFileSync(name)).digest("hex") !== print) { console.error(`STOPPED: ${name} is not the file that was frozen. Nothing was asked.`); process.exit(3); }
 const LIMIT = 90_000, MAX_TOKENS = 4096;
 const EXPECTED = { safsaf_stitch_house: [160, 350], blue_thimble: [144, 330], corner_loom: [160, 365] };
 const TOTAL = 181226;
@@ -94,6 +98,13 @@ function keepPrompt(sending) {
   if (!fixedParts.has(id)) { fixedParts.add(id); console.log(`@@${gzipSync(JSON.stringify({ kind: "fixed prompt", at: new Date().toISOString(), id, ...JSON.parse(fixed) })).toString("base64")}`); }
   return { fixed: id, settings, messages };
 }
+// The day's amount, looked at directly before EVERY request, also between the calls of one question and in a practice order.
+// before: what saved runs of this day used, and earlier programs of the same job (the day book). The next request counts as dear as it can be.
+const DAY_BOOK = process.env.DAY_BOOK || (DRY ? join(mkdtempSync(join(tmpdir(), "day-book-")), "book.jsonl") : join("real-ai-results", "day-book.jsonl")), today = () => new Date().toISOString().slice(0, 10), lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }) : []);
+const evidence = process.env.EVIDENCE ?? "docs/evidence/real-ai", ownBook = lines(DAY_BOOK).filter((item) => item.at?.startsWith(today())).reduce((sum, item) => sum + (item.neurons ?? 0), 0);
+const savedToday = (!DRY || process.env.EVIDENCE) && existsSync(evidence) ? usedOn(today(), readdirSync(evidence).filter((name) => name.endsWith(".jsonl")).flatMap((name) => lines(join(evidence, name)))) : 0;
+const quota = { limit: Math.min(Number(process.env.BUDGET) || 9000, (FREE?.perDay ?? 1e9) * 0.95), before: savedToday + ownBook, here: [], book: ownBook };
+const mayAsk = (characters) => !FREE || quota.before + neuronsOf(quota.here, FREE) + costOfCall({ status: 200, inputTokens: null, outputTokens: null, inputCharacters: characters }, FREE).neurons <= quota.limit;
 // For three orders of the next run: one partner's agent is no model. Our test answers in its place, and lies (LIARS in next-cases.mjs).
 // It costs nothing, and the call is written down as ours.
 const liar = { name: null, tool: false, lie: "" };
@@ -129,6 +140,8 @@ const gateway = http.createServer(async (request, response) => {
   calls.push(call);
   if (liar.name && call.agent === liar.name) return lieAs(body, call, response);
   if (!DRY && calls.length === 1 && !spent) console.log(`First request to the model at ${new Date().toISOString()}, in Cairo ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Cairo" })}`);
+  if (!mayAsk(text.length)) { Object.assign(call, { status: 429, ms: 0, inputTokens: 0, outputTokens: 0, error: "not sent: our own limit" }); fatal ??= `Our estimate: ${Math.round(quota.before + neuronsOf(quota.here, FREE))} neurons are used today, and the next request may not fit our limit of ${quota.limit}. It was not sent.`; return refuse(response, 429, "Our own limit for today was reached."); }
+  quota.here.push(call);
   const controller = new AbortController();
   response.on("close", () => { if (!response.writableEnded) controller.abort(); });
   try {
@@ -161,7 +174,8 @@ const gateway = http.createServer(async (request, response) => {
   } catch (error) { call.error = controller.signal.aborted ? "The page stopped this request." : error.message; if (!response.headersSent) refuse(response, 502, "The AI provider could not be reached."); else response.end(); }
   finally { call.ms = Date.now() - call.startedAt; // If the cost is unknown, count the highest possible one, as the judges' service does.
     if (!DRY && call.costUsd == null && !(call.status >= 400 && call.status < 500)) call.costUsd = highestCost(provider.price, JSON.stringify(sending), MAX_TOKENS) / 1e6;
-    spent += call.costUsd ?? 0; }
+    spent += call.costUsd ?? 0;
+    if (FREE) { mkdirSync("real-ai-results", { recursive: true }); appendFileSync(DAY_BOOK, `${JSON.stringify({ at: new Date().toISOString(), neurons: costOfCall(call, FREE).neurons })}\n`); } }
 }).listen(9000, "127.0.0.1");
 // --check: made-up questions and a provider that fails on purpose, to test this program itself (campaign-check.mjs).
 const CHECK = DRY && process.argv.includes("--check") ? await import("./campaign-faults.mjs") : null;
@@ -421,7 +435,7 @@ if (TALK) {
     const mine = calls.slice(at); record.tokens = { in: mine.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), out: mine.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0) }; record.steps = mine.map((call) => call.ms);
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
-  if (part === "campaign") { try { await campaign({ browser, calls, free: FREE, model: MODEL, settings: { provider: CHOICE || "scripted", api: provider.format, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, limitMs: LIMIT, prices: provider.price }, version: PRODUCT, commit: VERSION, folder, dry: DRY, isFatal: () => fatal, wait, LIMIT, liar }); } catch (error) { console.log("STOPPED", error.stack.slice(0, 600)); } }
+  if (part === "campaign") { try { await campaign({ browser, calls, free: FREE, model: MODEL, settings: { provider: CHOICE || "scripted", api: provider.format, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, limitMs: LIMIT, prices: provider.price }, version: PRODUCT, commit: VERSION, folder, dry: DRY, isFatal: () => fatal, wait, LIMIT, liar, usedByThisJob: quota.book }); } catch (error) { console.log("STOPPED", error.stack.slice(0, 600)); } }
   else if (part === "unseen") try {
     const page = await open("http://127.0.0.1:8080/"), groups = [...(process.env.NEW_SET || "SIXTH").split("+").map((name) => [name, sets[name]]), ...(process.env.FAMILIAR === "no" ? [] : [["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]])];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");

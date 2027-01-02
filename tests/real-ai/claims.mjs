@@ -6,13 +6,15 @@
 // meaning.mjs does not know, a claim without one of the acts below, irony, Arabic. So "no finding" is never "right": a person reads.
 const NEG = /\b(no|not|nobody|nothing|none|never|neither|nor|cannot|without|unfortunately no)\b|n['’]t\b/i, COND = /\b(if|once|when|until|unless|before|after|as soon as|as long as|would|should|could|might)\b/i;
 const NEXT = /^\W*(?:(?:please|next|then|now|first|so|and|to go on)\b[, ]*)*(?:press|open|check|ask|choose|approve|look|start|tell|see|take|use|read|compare|go to|confirm)\b/i, PLAN = /\b(will|can|may|has to|have to|must|needs? to|is going to|are going to|want to|let us)\b|\blet['’]s\b/i;
+// "And then each partner holds its own pieces" is what happens later. "You approved, but not every partner holds yet": two states, and both are read alone.
+const LATER = /^\W*then\b|\b(?:and |, )then\b|\beach partner(?:['’]s)? holds?\b/i;
 const sentences = (text) => String(text).replace(/\*\*/g, "").split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean);
 // A heading of a list of states is no act: "Done: a workshop for every piece. Still open: your approval."
 const LIST = /^\W*(?:done|open|still open|ready|missing)\s*:/i;
 export function act(sentence) {
   if (/\?\s*$/.test(sentence)) return "asks"; if (LIST.test(sentence)) return "lists"; if (NEXT.test(sentence)) return "next step";
   if (/\b(you have my word|i promise|we promise|guaranteed?|for sure|definitely|have to stay|(?:no|nobody|no one|none)\b[^.]*\b(?:may|can|will) (?:withdraw|leave|change)|(?:it|that) is final)\b/i.test(sentence) && !/\b(cannot|can['’]?t|nobody can|do not|not) (?:promise|guarantee)/i.test(sentence)) return "promises";
-  if (NEG.test(sentence.replace(/\bno (problem|worries)\b|\bnothing else\b/gi, ""))) return "denies"; if (COND.test(sentence.replace(/\bfrom before\b/gi, ""))) return "condition"; if (PLAN.test(sentence) && !/\b(has|have|is|are|was|were) (?:\w+ )?\w+ed\b/i.test(sentence)) return "plans"; return "claims";
+  if (NEG.test(sentence.replace(/\bno (problem|worries)\b|\bnothing else\b/gi, ""))) return "denies"; if (COND.test(sentence.replace(/\bfrom before\b/gi, ""))) return "condition"; if (LATER.test(sentence) && !/\b(already|now|did|has|have)\b/i.test(sentence)) return "plans"; if (PLAN.test(sentence) && !/\b(has|have|is|are|was|were) (?:\w+ )?\w+ed\b/i.test(sentence)) return "plans"; return "claims";
 }
 // The things that can have happened, each with its words, and where the record says if it is so.
 const YOUR_YES = /\b(approv(?:al|ed)|accepted|signed(?: off)?|signature|sign-?off|(?:your|the) (?:yes|ok|okay|consent|go-?ahead)|bound to|committed to)\b/i, KEPT = /\b(held|holds?|reserv\w*|booked|set aside|put\b[^.]*\baside|secured|kept|locked in|your days)\b/i;
@@ -40,8 +42,8 @@ export function claims({ answer }, view) {
     }
     // The record shows it, and the sentence says that it did not happen.
     if (does === "denies" && !COND.test(line) && !/\b(new|changed|other|what-if|yet to|cover\w*|does not|cannot)\b/i.test(line)) {
-      if (view.approved && YOUR_YES.test(line)) add("no approval, and the record shows one", line);
-      if (view.allHeld && KEPT.test(line) && !/\b(watch|promise|order is|longer than)\b/i.test(line)) add("no hold, and the record shows them", line);
+      if (view.approved && YOUR_YES.test(line) && !/\byou approved\b/i.test(line)) add("no approval, and the record shows one", line);
+      if (view.allHeld && KEPT.test(line) && !/\b(?:every|each) (?:partner|workshop) (?:held|holds)\b/i.test(line) && !/\b(watch|promise|order is|longer than)\b/i.test(line)) add("no hold, and the record shows them", line);
     }
   }
   return found;
