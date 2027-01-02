@@ -30,6 +30,7 @@ jobs:
           - { name: "One question about another plan", os: ubuntu-latest, run: "node tests/negotiation.mjs $KIT $MODULES shots" }
           - { name: "Judges service and own key, side by side", os: ubuntu-latest, run: "node tests/modes.mjs $KIT $MODULES" }
           - { name: "Changes before sewing starts, and the plans after them", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots" }
+          - { name: "Approval, lowest total and understanding, with the failures of the real-AI run", os: ubuntu-latest, run: "node tests/correction-page.mjs $KIT $MODULES shots" }
           - { name: "Changes before sewing starts, in Firefox", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots --browser=firefox", install: firefox }
           - { name: "Changes before sewing starts, in WebKit", os: ubuntu-latest, run: "node tests/recovery-page.mjs $KIT $MODULES shots --browser=webkit", install: webkit }
           - { name: "Five simulated first-time users, on a desktop, a tablet and a phone", os: ubuntu-latest, run: "node tests/journeys.mjs $KIT $MODULES shots" }
