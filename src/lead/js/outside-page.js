@@ -311,7 +311,7 @@ export class OutsidePage {
     }
     if (entry.other) say(`What if: ${entry.other.words} Your order did not change.`);
     if (answer?.words) { const words = make("blockquote", "", answer.words); box.append(make("p", "quietly", "In its own words, which nobody checked:"), words); }
-    if (answer?.wordsHidden) say("Its own words promise something that a quote cannot promise, or ask for something else. We do not show them.", "quietly");
+    if (answer?.wordsHidden) say("Some of its own words promise what a quote cannot promise, ask for something else, or do not agree with its own offer. We do not show them.", "quietly");
     return box;
   }
   compare({ without, with: after }) {

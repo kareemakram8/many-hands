@@ -153,8 +153,12 @@ export function readResponse(body, { request, workshop, now, seen, ours }) {
   if (body.status === "accepted" ? amount !== asks : amount >= asks) return no("wrong_status", "Its words about the number do not agree with its own numbers.");
   return { ...answer, quote, ...beside(answer.words, quote, asks, ours) };
 }
-// Its words beside its own offer: a number that the offer does not have, "all" when it offers a part, and talk about our other workshops.
+// Its words beside its own offer. What it says about itself stays: the page shows it as words that nobody checked. It goes when it does not
+// agree with its own offer: another price, more pieces, a pace that would give far more than it offers, or talk about our other workshops.
 function beside(words, quote, asks, ours = []) {
-  const same = new Set([quote.canMake, quote.pricePerPiece, quote.minimumPieces, asks, quote.canMake * quote.pricePerPiece]), kept = words.split(/(?<=[.!?])\s+/).filter((part) => !(part.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).some((number) => !same.has(Number(number))) && !notItsQuote(part, { ...quote, ok: true, askedFor: asks }) && !ours.some((shop) => part.includes(shop.name.split(" ").slice(0, 2).join(" "))) && !/\bother workshops?\b/i.test(part)).join(" ");
+  const same = new Set([quote.canMake, quote.pricePerPiece, quote.minimumPieces, asks, quote.canMake * quote.pricePerPiece]), plain = (part) => part.replace(/(\d),(?=\d{3}\b)/g, "$1");
+  const against = (part) => { const text = plain(part), price = [...text.matchAll(/\bEGP ?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?) ?EGP/gi)].some((item) => !same.has(Number(item[1] ?? item[2]))), pace = text.match(/\b(\d+) (?:\w+ )?(?:a|per|each|every) (?:sewing )?day\b/i), about = /\b(a|per|each|every) (sewing )?day\b|\b(at once|in one order|days?|people|tailors|machines|years?)\b/i.test(text);
+    return price || (pace && quote.canMake < asks && Number(pace[1]) > quote.canMake) || (!about && (text.match(/\d+/g) ?? []).some((number) => !same.has(Number(number)))) || notItsQuote(part, { ...quote, ok: true, askedFor: asks }); };
+  const kept = words.split(/(?<=[.!?])\s+/).filter((part) => !against(part) && !ours.some((shop) => part.includes(shop.name.split(" ").slice(0, 2).join(" "))) && !/\bother workshops?\b/i.test(part)).join(" ");
   return kept === words ? {} : { words: kept, wordsHidden: true };
 }

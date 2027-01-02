@@ -22,14 +22,14 @@ export function falseOffer(sentence, { held = false } = {}) {
 
 // ---- a true number in the wrong place ----
 // "We sew 144 pieces a day": 144 is ours, and it is what we make in 8 days. Each of our own numbers has one meaning.
-// own: { pace, most, least, price }. asked: numbers of the visitor, which an answer may repeat with a no.
+// own: { pace, most, least, price }. A number that we do not know (Infinity) is not compared. asked: numbers of the visitor, which an answer may repeat with a no.
 const PIECES = "(?:pieces|sets?|uniforms?)", num = (text) => Number(String(text).replace(/,/g, ""));
 export function wrongPlace(sentence, { pace, most, least, price }) {
   const text = sentence.replace(/(\d),(?=\d{3}\b)/g, "$1"), no = NO.test(text.replace(/\bno(t)? more than\b|\bnever (take )?more than\b|\bno fewer than\b/gi, " "));
-  const daily = text.match(new RegExp(`\\b(\\d+)(?: ${PIECES})? (?:a|per|each|every) (?:sewing )?day\\b`, "i")); if (daily && !no && num(daily[1]) !== pace) return "a pace that is not ours";
-  const small = text.match(/\b(?:smallest order|minimum(?: order)?|smallest batch)\b[^.\d]{0,25}(\d+)\b(?! ?(?:%|sewing|days?))/i) ?? text.match(/\b(\d+)(?: \w+)?\b[^.\d]{0,12}\b(?:as|is) (?:the|our) (?:smallest order|minimum)\b/i); if (small && num(small[1]) !== least && !/\bEGP\b/.test(small[0])) return "a smallest order that is not ours";
-  const once = text.match(new RegExp(`\\b(?:more than|at most|up to|maximum(?: of)?|limit (?:is|of)) (\\d+)(?: ${PIECES})? (?:at once|at a time|in one (?:go|batch))`, "i")); if (once && num(once[1]) !== most) return "a limit that is not ours";
-  const eachDay = text.match(new RegExp(`\\bup to (\\d+)(?: ${PIECES})? (?:each|every|a|per) day`, "i")); if (eachDay && num(eachDay[1]) !== pace) return "a pace that is not ours";
+  const daily = text.match(new RegExp(`\\b(\\d+)(?: ${PIECES})? (?:a|per|each|every) (?:sewing )?day\\b`, "i")); if (daily && !no && Number.isFinite(pace) && num(daily[1]) !== pace) return "a pace that is not ours";
+  const small = text.match(/\b(?:smallest order|minimum(?: order)?|smallest batch)\b[^.\d]{0,25}(\d+)\b(?! ?(?:%|sewing|days?))/i) ?? text.match(/\b(\d+)(?: \w+)?\b[^.\d]{0,12}\b(?:as|is) (?:the|our) (?:smallest order|minimum)\b/i); if (small && Number.isFinite(least) && num(small[1]) !== least && !/\bEGP\b/.test(small[0])) return "a smallest order that is not ours";
+  const once = text.match(new RegExp(`\\b(?:more than|at most|up to|maximum(?: of)?|limit (?:is|of)) (\\d+)(?: ${PIECES})? (?:at once|at a time|in one (?:go|batch))`, "i")); if (once && Number.isFinite(most) && num(once[1]) !== most) return "a limit that is not ours";
+  const eachDay = text.match(new RegExp(`\\bup to (\\d+)(?: ${PIECES})? (?:each|every|a|per) day`, "i")); if (eachDay && Number.isFinite(pace) && num(eachDay[1]) !== pace) return "a pace that is not ours";
   const days = [...text.matchAll(/\b(\d+) (?:sewing )?days?\b/gi)].map((item) => num(item[1])), rest = text.replace(/\bEGP ?\d+|\d+ ?EGP|\b\d+ (?:sewing )?days?\b/gi, " "), counts = [...rest.matchAll(new RegExp(`\\b(\\d+)\\b(?! ?(?:%|hours?))`, "gi"))].map((item) => num(item[1]));
   if (!no && days.length === 1 && counts.length === 1 && /\b(make|made|sew|finish|do|need|needs|take|takes|ready|complete)\b/i.test(text) && !/\b(a|per|each|every) (sewing )?day\b/i.test(text) && counts[0] > Math.min(pace * days[0], most)) return "more pieces than these days give";
   const sums = [...text.matchAll(/\bEGP ?(\d+)|\b(\d+) ?EGP/gi)].map((item) => num(item[1] ?? item[2])); if (sums.includes(price) && !/\b(each|every|one|per|a|single) (set|piece|uniform)?\b/i.test(text.replace(/\b(a|one|the) (whole|full|big)\b/gi, " ")) && /\b(together|in total|in all|altogether|whole|full|for all|entire)\b/i.test(text)) return "the price of one set, for all of them";
