@@ -1,0 +1,34 @@
+[
+ {
+  "step": 1,
+  "commit": "795a5bcca787e09a8f4137ece397dfc2822965b9",
+  "runs": [
+   "pilot",
+   "campaign"
+  ],
+  "newTests": true,
+  "batches": [
+   "first"
+  ],
+  "budget": 9000,
+  "why": "Small first part: one practice order through all five agents, and 8 questions that measure the cost. Then it stops",
+  "approved": null
+ },
+ {
+  "step": 2,
+  "commit": "795a5bcca787e09a8f4137ece397dfc2822965b9",
+  "runs": [
+   "campaign"
+  ],
+  "newTests": true,
+  "batches": [
+   "FAILED",
+   "NEWEST",
+   "FRESH",
+   "LOCKED"
+  ],
+  "budget": 9000,
+  "why": "After step 1 was read and its answers were saved: the failures of January 2, the two newest sets, the fresh questions, and the 49 as a repeat test",
+  "approved": null
+ }
+]

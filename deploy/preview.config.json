@@ -1,0 +1,130 @@
+{
+  "note": "Every workshop, price and pace here is invented for a demonstration.",
+  "specVersion": "SPEC-1",
+  "spec": "Navy school uniform set, cotton blend, sizes 6 to 14, one approved sample",
+  "feeRate": 0.05,
+  "logistics": 6000,
+  "reserveDays": 2,
+  "product": {
+    "category": "school_uniform_set",
+    "unit": "set",
+    "currency": "EGP",
+    "attributes": {
+      "colour": "navy",
+      "fabric": "cotton blend",
+      "sizeFrom": 6,
+      "sizeTo": 14
+    },
+    "requirements": [
+      "All work follows one approved sample."
+    ]
+  },
+  "lead": {
+    "id": "three_needles",
+    "folder": "three-needles",
+    "local": "http://127.0.0.1:8080",
+    "live": "https://check.three-needles-cooperative.pages.dev",
+    "name": "Three Needles Cooperative",
+    "short": "Three Needles",
+    "outside": [
+      {
+        "local": "http://localhost:8090",
+        "live": ""
+      }
+    ],
+    "perDay": 25,
+    "freePieces": 250,
+    "minimum": 60,
+    "price": 340,
+    "theme": {
+      "ink": "#2b2a28",
+      "paper": "#faf6ee",
+      "main": "#a4452c",
+      "mark": "#e0b04f"
+    }
+  },
+  "judges": {
+    "live": "",
+    "provider": ""
+  },
+  "partners": [
+    {
+      "id": "safsaf_stitch_house",
+      "folder": "safsaf-stitch-house",
+      "local": "http://localhost:8081",
+      "live": "https://check.safsaf-stitch-house.pages.dev",
+      "name": "Safsaf Stitch House",
+      "short": "Safsaf",
+      "tagline": "Six machines, two generations, one long table.",
+      "about": "A family workshop that sews school and work clothes in small batches.",
+      "rule": "We cut every size by hand, so we start from 50 pieces.",
+      "view": {
+        "looksAt": "batch",
+        "suits": "bigger batches in one go, because we cut every size by hand",
+        "proposes": "a full batch with more days"
+      },
+      "perDay": 20,
+      "freePieces": 200,
+      "minimum": 50,
+      "price": 350,
+      "theme": {
+        "ink": "#2a3129",
+        "paper": "#f6f5e9",
+        "main": "#4a6650",
+        "mark": "#d79a55"
+      }
+    },
+    {
+      "id": "blue_thimble",
+      "folder": "blue-thimble",
+      "local": "http://localhost:8082",
+      "live": "https://check.blue-thimble-uniforms.pages.dev",
+      "name": "Blue Thimble",
+      "short": "Blue Thimble",
+      "tagline": "Plain work, done early.",
+      "about": "Four tailors who make uniforms for nearby schools and clinics.",
+      "rule": "One colour in each order, and at least 40 pieces.",
+      "view": {
+        "looksAt": "date",
+        "suits": "plain orders in one colour with a fixed date, because we plan by the day",
+        "proposes": "what we can finish by your date, or at most two days later"
+      },
+      "perDay": 18,
+      "freePieces": 180,
+      "minimum": 40,
+      "price": 330,
+      "theme": {
+        "ink": "#1f2a33",
+        "paper": "#f3f4f1",
+        "main": "#3b5b7e",
+        "mark": "#d98a5f"
+      }
+    },
+    {
+      "id": "corner_loom",
+      "folder": "corner-loom",
+      "local": "http://localhost:8084",
+      "live": "https://check.corner-loom-workshop.pages.dev",
+      "name": "Corner Loom",
+      "short": "Corner Loom",
+      "tagline": "The small shop that says yes to small orders.",
+      "about": "Three people and a pressing room. We finish what larger shops leave over.",
+      "rule": "We take orders from 30 pieces.",
+      "view": {
+        "looksAt": "rest",
+        "suits": "small orders and the pieces that a larger shop leaves over",
+        "proposes": "the part that the others leave, from 30 pieces"
+      },
+      "perDay": 20,
+      "freePieces": 200,
+      "minimum": 30,
+      "price": 365,
+      "theme": {
+        "ink": "#33262d",
+        "paper": "#faf3ec",
+        "main": "#74465f",
+        "mark": "#d9a45b"
+      }
+    }
+  ]
+}

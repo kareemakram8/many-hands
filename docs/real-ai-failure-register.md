@@ -62,3 +62,11 @@ Version `33f4629`, 162 questions. **Nothing of this is repaired.** The owner dec
 | N-19 | Medium | A damaged saved record stopped the whole page for good | Our code | Corrected |
 | N-20 | Medium | For a moment an old tab could approve after another tab changed the order | Our code | Corrected |
 | N-21 | High for the next run | Both evaluators together let 10 of 16 unseen wrong answers pass, when the expected word is in them | Evaluators | Open: a person must read |
+| N-22 | High | "Great, and it stays signed off?" after a talk about 9 days is answered "Yes. You approved the offer" when the model writes nothing useful (question N6) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-23 | High | "We need 90 for the new campus on top of the 500" gives the price of 90, and not of 590 (N18) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-24 | High | "Our order dropped to 345 and Blue Thimble can still do its 144, right?" is answered about "11 uniforms" (N17) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-25 | Medium | "What does one uniform really cost me, all in?" is answered about an order of 1 uniform (N14) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-26 | Medium | "I left this page open for a week" is taken for a plan of 7 days, and the question about the holds stays open (N36) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-27 | Medium | "Has my order shrunk because Blue Thimble can do less?" is taken for a wish to change the order (N24) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-28 | Medium | "Put their old 144 back" is taken for a question about the age of the quotes (N26) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |
+| N-29 | Medium | "Can I tell the school this is the best price going?" while one partner was not asked: the answer does not say that a quote is missing (N12) | Our code | Open. Found on January 2 in a dry run without real AI, on `795a5bc` |

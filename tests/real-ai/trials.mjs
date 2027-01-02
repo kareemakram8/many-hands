@@ -94,6 +94,16 @@ function keepPrompt(sending) {
   if (!fixedParts.has(id)) { fixedParts.add(id); console.log(`@@${gzipSync(JSON.stringify({ kind: "fixed prompt", at: new Date().toISOString(), id, ...JSON.parse(fixed) })).toString("base64")}`); }
   return { fixed: id, settings, messages };
 }
+// For three orders of the next run: one partner's agent is no model. Our test answers in its place, and lies (LIARS in next-cases.mjs).
+// It costs nothing, and the call is written down as ours.
+const liar = { name: null, tool: false, lie: "" };
+function lieAs(body, call, response) {
+  const user = String(body.messages.findLast((item) => item.role === "user")?.content ?? ""), [, pieces, days] = user.match(/(\d+)\D+(\d+)/) ?? [], name = body.tools?.map((tool) => tool.function.name).find((item) => /get_quote/.test(item)), first = liar.tool && name && !body.messages.some((item) => item.role === "tool"), args = { garment: "uniform_set", pieces: Number(pieces) || 500, sewingDays: Number(days) || 8, specVersion: "SPEC-1" };
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id: "our-test", object: "chat.completion.chunk", model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  response.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
+  response.end(`${first ? chunk({ role: "assistant", content: "", tool_calls: [{ index: 0, id: `our-test-${calls.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] }) : chunk({ role: "assistant", content: liar.lie })}${chunk({}, first ? "tool_calls" : "stop")}data: [DONE]\n\n`);
+  Object.assign(call, { status: 200, ms: 0, model: null, scripted: "a lie of our test, and no model", requestId: `our-test-${calls.length}`, inputTokens: 0, outputTokens: 0, costUsd: 0, text: first ? "" : liar.lie, tools: first ? [{ name, arguments: JSON.stringify(args) }] : [] });
+}
 // notBefore (START_NOT_BEFORE): checked again here, directly before every request that would leave this computer.
 const NOT_BEFORE = process.env.START_NOT_BEFORE ? Date.parse(process.env.START_NOT_BEFORE) : 0;
 const whoAsks = (system) => /^You are the order desk/.test(system) ? "order_desk" : /^You contact partner/.test(system) ? "partner_contact" : /You are the assistant of ([^,.\n]+)/.exec(system)?.[1] ?? "unknown";
@@ -117,6 +127,7 @@ const gateway = http.createServer(async (request, response) => {
   const prompt = keepPrompt(sending), call = { prompt, agent: whoAsks(String(body.messages.find((item) => item.role === "system")?.content ?? "")), startedAt: Date.now(), ms: null, status: null, model: null, inputTokens: null, outputTokens: null, inputCharacters: text.length, forReading: body.tools?.length === 1 && body.tools[0].function?.name === "understood", finish: null, tools: [], text: "", requestId: null };
   call.question = String(body.messages.findLast((item) => item.role === "user")?.content ?? "").slice(0, 600);
   calls.push(call);
+  if (liar.name && call.agent === liar.name) return lieAs(body, call, response);
   if (!DRY && calls.length === 1 && !spent) console.log(`First request to the model at ${new Date().toISOString()}, in Cairo ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Cairo" })}`);
   const controller = new AbortController();
   response.on("close", () => { if (!response.writableEnded) controller.abort(); });
@@ -410,7 +421,7 @@ if (TALK) {
     const mine = calls.slice(at); record.tokens = { in: mine.reduce((sum, call) => sum + (call.inputTokens ?? 0), 0), out: mine.reduce((sum, call) => sum + (call.outputTokens ?? 0), 0) }; record.steps = mine.map((call) => call.ms);
     console.log(`  the agent chose: ${record.chose.join(" | ").slice(0, 700) || "no tool"}\n  ${mine.length} AI calls (${record.steps.join(", ")} ms), ${record.tokens.in} tokens in, ${record.tokens.out} out`);
   };
-  if (part === "campaign") { try { await campaign({ browser, calls, free: FREE, model: MODEL, settings: { provider: CHOICE || "scripted", api: provider.format, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, limitMs: LIMIT, prices: provider.price }, version: PRODUCT, commit: VERSION, folder, dry: DRY, isFatal: () => fatal, wait, LIMIT }); } catch (error) { console.log("STOPPED", error.stack.slice(0, 600)); } }
+  if (part === "campaign") { try { await campaign({ browser, calls, free: FREE, model: MODEL, settings: { provider: CHOICE || "scripted", api: provider.format, extra: provider.extra ?? {}, maxOutputTokens: MAX_TOKENS, limitMs: LIMIT, prices: provider.price }, version: PRODUCT, commit: VERSION, folder, dry: DRY, isFatal: () => fatal, wait, LIMIT, liar }); } catch (error) { console.log("STOPPED", error.stack.slice(0, 600)); } }
   else if (part === "unseen") try {
     const page = await open("http://127.0.0.1:8080/"), groups = [...(process.env.NEW_SET || "SIXTH").split("+").map((name) => [name, sets[name]]), ...(process.env.FAMILIAR === "no" ? [] : [["FAMILIAR", { desk: [...SEEN.desk, ...UNSEEN.desk], stuck: [...SEEN.stuck, ...UNSEEN.stuck], partners: [...SEEN.partners, ...UNSEEN.partners] }]])];
     await over(page, () => page.click("#ask")); if (await page.isVisible("#dock-close")) await page.click("#dock-close");

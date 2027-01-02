@@ -3,6 +3,7 @@
 # and can say notBefore: then nothing is asked before that time. The token is a repository secret: GitHub
 # hides it in the logs, copies of this repository cannot use it, and the sites never receive it. Nothing is
 # published. The free plan sends no bill: when the daily amount is used up, the test stops.
+# The request must say who approved it and when ("approved"). Without that, nothing is asked. Prepared: tests/real-ai/prepared.json
 name: Real AI tests
 on:
   workflow_dispatch:
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: asked }
       - id: request
-        run: node -e 'const fs=require("fs"), start="./asked/tests/real-ai/start.json", r=JSON.parse(fs.readFileSync(fs.existsSync(start)?start:"./asked/tests/real-ai/request.json","utf8")); if(r.notBefore&&!(Date.now()>=Date.parse(r.notBefore))) throw new Error("too early, and nothing was asked"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot","campaign","counted"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" ")); const b=r.batches??[]; if(!b.every((x)=>/^[A-Za-z]{1,20}$/.test(x))) throw new Error("bad batch"); console.log("batches="+b.join(" ")); console.log("notbefore="+(r.notBefore??"")); console.log("budget="+(Number(r.budget)||10000))' >> "$GITHUB_OUTPUT"
+        run: node -e 'const fs=require("fs"), start="./asked/tests/real-ai/start.json", r=JSON.parse(fs.readFileSync(fs.existsSync(start)?start:"./asked/tests/real-ai/request.json","utf8")); if(r.notBefore&&!(Date.now()>=Date.parse(r.notBefore))) throw new Error("too early, and nothing was asked"); if(typeof r.approved!=="string"||r.approved.length<10) throw new Error("the owner has not approved this run, and nothing was asked"); if(!/^[0-9a-f]{40}$/.test(r.commit)||!r.runs.every((x)=>["read","unseen","talk","arabic","pilot","campaign","counted"].includes(x))) throw new Error("bad request"); console.log("commit="+r.commit); console.log("runs="+r.runs.join(" ")); console.log("tests="+(r.newTests?"yes":"no")); const sets=(r.sets??[]).concat(r.newSet??[]); if(!sets.every((x)=>/^[A-Z+]{1,30}$/.test(x))) throw new Error("bad set"); console.log("new="+(r.newSet??"")); console.log("familiar="+(r.familiar===false?"no":"yes")); console.log("sets="+(r.sets??[]).join(" ")); const b=r.batches??[]; if(!b.every((x)=>/^[A-Za-z]{1,20}$/.test(x))) throw new Error("bad batch"); console.log("batches="+b.join(" ")); console.log("notbefore="+(r.notBefore??"")); console.log("budget="+(Number(r.budget)||10000))' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { ref: "${{ steps.request.outputs.commit }}", path: code }
       - uses: actions/checkout@v4
@@ -61,7 +62,7 @@ jobs:
           # The exact product, or nothing. The tests and papers may be newer, and the product may not.
           if [ "$(git rev-parse HEAD)" != "$WANTED" ]; then echo "STOPPED: this is not the commit that was asked for"; exit 1; fi
           if [ -n "$(git status --porcelain src service/src build.mjs sites.config.json)" ]; then echo "STOPPED: the product was changed"; exit 1; fi
-          echo "Product is exactly $WANTED"; sha256sum tests/real-ai/campaign-cases.mjs tests/real-ai/unseen-cases.mjs tests/real-ai/talk-cases.mjs
+          echo "Product is exactly $WANTED"; sha256sum tests/real-ai/campaign-cases.mjs tests/real-ai/unseen-cases.mjs tests/real-ai/talk-cases.mjs; if [ -f tests/real-ai/next-cases.mjs ]; then sha256sum tests/real-ai/next-cases.mjs tests/real-ai/meaning.mjs tests/real-ai/evaluate.mjs; fi
           echo "Now $(TZ=Africa/Cairo date), not before ${START_NOT_BEFORE:-any time}"
           for run in $RUNS; do
             echo "##### $run"

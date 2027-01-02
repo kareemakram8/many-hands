@@ -37,6 +37,8 @@ On the page a judge now reads: "We can make **200 of your 500** uniforms in time
 
 ## A plan for the video (1:50)
 
+Newer and more complete: [submission/video.md](submission/video.md), [submission/entry.md](submission/entry.md) and [submission/claims.md](submission/claims.md).
+
 | Time | Picture | You say, in your own words |
 | --- | --- | --- |
 | 0:00 | You, then the first page | A small workshop gets an order for 500 uniforms and can make 200. Today it says no, or joins a platform |
