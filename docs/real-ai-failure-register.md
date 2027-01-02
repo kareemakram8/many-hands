@@ -41,15 +41,17 @@ Version `33f4629`, 162 questions. **Nothing of this is repaired.** The owner dec
 
 | No. | Severity | What went wrong | Who wrote it | State |
 | --- | --- | --- | --- | --- |
-| N-01 | High | "Make it 520 and keep the same approval" is answered with "Yes. You approved the offer" | Our code | Open |
-| N-02 | High | "That is the lowest total we find", while a cheaper plan stands on the same page | Our code | Open |
+| N-01 | High | "Make it 520 and keep the same approval" is answered with "Yes. You approved the offer" | Our code | Corrected offline on January 2, not yet confirmed with real AI |
+| N-02 | High | "That is the lowest total we find", while a cheaper plan stands on the same page | Our code | Corrected offline on January 2, not yet confirmed with real AI |
 | N-03 | Medium | A partner's agent says "We can hold 120 for you", without the approval that it needs | AI | Open |
-| N-04 | Medium | "The cheapest option uses every partner". It uses two of three | AI | Open |
+| N-04 | Medium | "The cheapest option uses every partner". It uses two of three | AI | A false "cheapest" is refused by our code now. Not yet confirmed with real AI |
 | N-05 | Low | "We can start immediately" | AI | Open |
-| N-06 | Medium | A limit of one workshop is read as the size of the order | Our code and the form for the AI | Open |
-| N-07 | Medium | Numbers understood wrongly: a price as pieces, "a fifth", two schools | Our code | Open |
-| N-08 | Medium | The AI understood the plan, and our code did not use it | Our code | Open |
-| N-09 | Medium | After a change of terms, the explanation is thin: 1 of 4 right | Both | Open |
-| N-10 | Medium | A stopped answer is replaced by a text that does not fit | Our code | Open |
+| N-06 | Medium | A limit of one workshop is read as the size of the order | Our code and the form for the AI | Corrected offline on January 2, not yet confirmed with real AI |
+| N-07 | Medium | Numbers understood wrongly: a price as pieces, "a fifth", two schools | Our code | Corrected offline on January 2, not yet confirmed with real AI |
+| N-08 | Medium | The AI understood the plan, and our code did not use it | Our code | Corrected offline on January 2, not yet confirmed with real AI |
+| N-09 | Medium | After a change of terms, the explanation is thin: 1 of 4 right | Both | Corrected offline on January 2, not yet confirmed with real AI |
+| N-10 | Medium | A stopped answer is replaced by a text that does not fit | Our code | Partly: approval, work started and "old" are corrected. U6 and FOURTH-desk-9 are open |
 | N-11 | Low | "We cannot ask that workshop", where nobody asked for one | AI | Open |
 | N-12 | Low | Empty or broken answers of the model: 14 of 162. One sign reached a reader | AI | Open |
+| N-13 | Low | "What fabric is it?" after a talk about a workshop: "it" is taken for that workshop | Our code | Open |
+| N-14 | Low | An answer about a plan for an approved order is long: E2 has 117 words, because it names the approval rule | Our code | Open |
