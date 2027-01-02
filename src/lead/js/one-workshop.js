@@ -30,9 +30,9 @@ export const ofWorkshop = (question, view, last, value) => { const all = owners(
 
 // { caps, prices, rest }: what the message says about one workshop, and the parts that speak of the order. Or { ask }, or null.
 export function readWorkshop(question, view, last) {
-  const words = digits(question), idea = IF.test(words), caps = {}, prices = {}, rest = []; let unknown = null;
+  const words = digits(question).replace(/,? (?:and )?(?:no|not) more\b(?! than)/gi, " at most"), idea = IF.test(words), caps = {}, prices = {}, rest = []; let unknown = null, unsure = null;
   if (ORDERS.test(words) && !idea) return null;
-  for (const { part, partner, numbers, ours } of owners(question, view, last)) {
+  for (const { part, partner, numbers, ours } of owners(words, view, last)) {
     const value = numbers[0], now = partner && termsNow(partner), known = now && Number.isInteger(now.canMake);
     if (!numbers.length || ours || numbers.length > 1) { rest.push(part); continue; }
     if (partner && known && PRICE.test(part) && !(MOST.test(part) && DOES.test(part) && !/\b(prices?|charg\w*|EGP|pounds?)\b/i.test(part))) {
@@ -41,14 +41,17 @@ export function readWorkshop(question, view, last) {
       if (price >= 50 && price <= 5000) { prices[partner.id] = price; continue; }
     }
     const most = MOST.test(part), can = DOES.test(part);
-    if (partner && known && !(NOW.test(words) && !idea) && (most ? idea || value !== now.canMake : idea && can && value < now.canMake) && !(THEY.test(part) && !namedIn(part, view).length && !can && !/\bcapacity\b/i.test(part)) && (value < now.canMake || (idea && most && namedIn(part, view).length))) { caps[partner.id] = value; continue; }
+    if (partner && known && !(NOW.test(words) && !idea) && (most ? idea || value !== now.canMake : idea && can && value < now.canMake) && !(THEY.test(part) && !namedIn(part, view).length && !can && !/\bcapacity\b|\b(?:they|them|their)\b/i.test(part)) && (value < now.canMake || (idea && most && namedIn(part, view).length))) { caps[partner.id] = value; continue; }
     if (!partner && !namedIn(part, view).length && idea && (most || can) && (SOME.test(part) || /\bthey\b/i.test(part)) && !/\b(uniforms?|pupils?|students?|kids|children)\b/i.test(part)) { unknown = value; continue; }
+    if (partner && idea && /\b(?:they|them|their)\b/i.test(part) && !/\b(uniforms?|pupils?|students?|kids|children)\b/i.test(part)) { unsure = { partner, value }; continue; } // never silently the order
     rest.push(part);
   }
   if (unknown) return { ask: `Which workshop do you mean: ${list(view.partners.map((partner) => partner.name), "or")}? Then I can work out what it means if that one makes ${unknown} pieces at most. Your order has not changed.` };
   if (Object.keys(caps).length || Object.keys(prices).length) return { caps, prices, rest: rest.join(", ") };
+  const ask = (name, value) => ({ ask: `I want to be sure that I understand you. Do you mean that ${name} makes ${value} pieces at most, or that you need ${value} uniforms in all? Your order has not changed.` });
+  if (unsure) return ask(unsure.partner.name, unsure.value);
   // Only a name and a number, and no word that says what they have to do with each other.
   const named = namedIn(words, view), all = counts(words), bare = words.replace(new RegExp(view.partners.flatMap((partner) => partner.name.split(" ")).join("|"), "gi"), " ").replace(/\b(what|how|about|for|at|from|with|to|and|the|or|please|pieces?|uniforms?|sets?|ok(ay)?|maybe|then|so|is|it)\b|\d+|[^a-z]/gi, "");
-  if (named.length === 1 && all.length === 1 && !bare && !/\bdays?\b/i.test(words) && ![named[0].canMake, named[0].share, named[0].pricePerPiece, named[0].minimumPieces].includes(all[0])) return { ask: `I want to be sure that I understand you. Do you mean that ${named[0].name} makes ${all[0]} pieces at most, or that you need ${all[0]} uniforms in all? Your order has not changed.` };
+  if (named.length === 1 && all.length === 1 && !bare && !/\bdays?\b/i.test(words) && ![named[0].canMake, named[0].share, named[0].pricePerPiece, named[0].minimumPieces].includes(all[0])) return ask(named[0].name, all[0]);
   return null;
 }

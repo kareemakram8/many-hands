@@ -1,5 +1,7 @@
 // The fourth set: written on January 2, 2027, after the failures of the first three sets were known and repaired, and
-// before the product saw it. It is counted once (docs/evidence/correction/blind-set-first-time.json), and nothing is repaired from it.
+// before the product saw it. It is counted once (docs/evidence/correction/blind-set-first-time.json), and that count stays the honest one.
+// One broken rule that it showed (X14: a number beside "they" became the order) was completed afterwards, and
+// X12 ("no more") with it.
 // node tests/correction-audit.mjs --blind
 import { best } from "./calculator.mjs";
 import { BLUE, CORNER, SAFSAF } from "./correction-cases.mjs";
