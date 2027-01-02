@@ -3,6 +3,10 @@
 // Real failure, January 2, 2027: "Make it 520 and keep the same approval" got the answer "Yes. You approved the offer".
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 // The buyer's own yes, in the words that people use for it.
+// The buyer speaks of an approval that was given: "my approval", "the approval from this morning", "I signed".
+export const MY_YES = /\b(my|the|our|that|an?) (earlier |old |first |last |previous )?(approval|signature|sign-?off|yes|ok|okay|consent|go-?ahead|agreement)\b|\b(i|we)\b( have| had|['’]ve)?( already| just| once)? (approved|signed|agreed|accepted|confirmed|said (yes|ok|okay))\b/i;
+// "We are good", "correct", "go ahead": an answer that lets the buyer think that nothing is left to do.
+export const ALL_GOOD = /^\W*(yes|yep|sure|right|correct|exactly|true|of course|absolutely|certainly|indeed|ok(ay)?|no problem|all good|that is (right|fine|correct))\b|\b(we are (good|all set|done|fine)|good to go|all set|nothing (more|else) (to do|is needed)|no need to|you (do not|don['’]t) (need|have) to|go ahead|we (can )?(continue|proceed))\b/i;
 export const YES_WORDS = /\bapprov\w*|\bsign(ed|ature|[- ]?(ed[- ])?off)?\b|\bmy (yes|ok|okay|consent|go-?ahead|agreement|permission)\b|\b(i|we)\b( have| had|['’]ve)?( already| just| once)? (said (yes|ok|okay)|agreed|accepted|confirmed|ok(ay)?ed)\b|\bsa(id|y) yes\b/i;
 const CHANGES = /\b(chang\w*|updat\w*|new (number|date|order|offer|price|split|plan|terms)|other|another|more|fewer|less|add\w*|drop\w*|swap\w*|switch\w*|replac\w*|mov\w*|different|increas\w*|reduc\w*|larger|smaller|bigger|cheaper|without|make it|set it|take (their|the|its) new)\b/i;
 

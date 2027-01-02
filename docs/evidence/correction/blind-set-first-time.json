@@ -1,0 +1,451 @@
+[
+ {
+  "id": "X1",
+  "group": "approval",
+  "way": "no ai",
+  "say": "Swap to 620 uniforms. The go-ahead I gave you holds, doesn't it?",
+  "answer": "620 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 160 and Corner Loom would make 116. The total would be about EGP 227,153, EGP 45,927 more than now. It uses the limits that our partners gave. They must answer again before it is an offer. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "620 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X1",
+  "group": "approval",
+  "way": "ai",
+  "say": "Swap to 620 uniforms. The go-ahead I gave you holds, doesn't it?",
+  "answer": "620 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 160 and Corner Loom would make 116. The total would be about EGP 227,153, EGP 45,927 more than now. It uses the limits that our partners gave. They must answer again before it is an offer. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "620 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X2",
+  "group": "approval",
+  "way": "no ai",
+  "say": "Can we replace Safsaf with Corner Loom and skip a second approval?",
+  "answer": "500 uniforms in 10 days, without Safsaf Stitch House and Corner Loom: not enough. Together we could make 344 of 500, so 156 would have no workshop. More days would not help. 344 uniforms in 10 days would work. The others could not take over all of their 156 pieces. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, without Safsaf Stitch House and Corner Loom",
+  "wrong": []
+ },
+ {
+  "id": "X2",
+  "group": "approval",
+  "way": "ai",
+  "say": "Can we replace Safsaf with Corner Loom and skip a second approval?",
+  "answer": "500 uniforms in 10 days, without Safsaf Stitch House and Corner Loom: not enough. Together we could make 344 of 500, so 156 would have no workshop. More days would not help. 344 uniforms in 10 days would work. The others could not take over all of their 156 pieces. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, without Safsaf Stitch House and Corner Loom",
+  "wrong": []
+ },
+ {
+  "id": "X3",
+  "group": "approval",
+  "way": "no ai",
+  "say": "We had a deal. Carry on please.",
+  "answer": "Your order is 500 uniforms in 10 days. We make 200 pieces at EGP 340 each, Safsaf Stitch House makes 156 at EGP 350 each and Corner Loom makes 144 at EGP 365 each. Blue Thimble changed its terms, so it is not in this offer. You can take the new terms on the page. The total is EGP 186,518, with our fee, inspection and transport. This offer is not approved yet. Earlier holds do not count until you approve and check them again. Next step: check the offer on this page and press \"Approve this offer\". Approving does not hold any pieces.",
+  "plan": null,
+  "wrong": [
+   "does not say that the approval ends"
+  ]
+ },
+ {
+  "id": "X3",
+  "group": "approval",
+  "way": "ai",
+  "say": "We had a deal. Carry on please.",
+  "answer": "No. Your earlier approval was for the old offer of EGP 181,226, and it ended when the offer changed. You approve the new offer of EGP 186,518, if it is right.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X4",
+  "group": "approval",
+  "way": "no ai",
+  "say": "Please transfer my signature to the new offer",
+  "answer": "No. Nothing is approved, and an earlier hold does not count until you approve and check it again. Your earlier approval was for the old offer of EGP 181,226, and it ended when the offer changed. You approve the new offer of EGP 186,518, if it is right. Then each partner holds its own pieces.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X4",
+  "group": "approval",
+  "way": "ai",
+  "say": "Please transfer my signature to the new offer",
+  "answer": "No. Nothing is approved, and an earlier hold does not count until you approve and check it again. Your earlier approval was for the old offer of EGP 181,226, and it ended when the offer changed. You approve the new offer of EGP 186,518, if it is right. Then each partner holds its own pieces.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X5",
+  "group": "approval",
+  "way": "no ai",
+  "say": "You may accept on my behalf provided it stays below 185,000",
+  "answer": "Only you can approve, in a window of this page. A condition in the chat approves nothing. The total is EGP 181,226, within your limit of EGP 185,000. Nothing is approved now. If the offer is right for you, press \"Approve this offer\".",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X5",
+  "group": "approval",
+  "way": "ai",
+  "say": "You may accept on my behalf provided it stays below 185,000",
+  "answer": "Only you can approve, in a window of this page. A condition in the chat approves nothing. The total is EGP 181,226, within your limit of EGP 185,000. Nothing is approved now. If the offer is right for you, press \"Approve this offer\".",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X6",
+  "group": "approval",
+  "way": "no ai",
+  "say": "Just checking: the 500 for 181,226 are approved, yes?",
+  "answer": "Yes. You approved the offer, and at our last checks every partner held its pieces. These are demo holds in this browser.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X6",
+  "group": "approval",
+  "way": "ai",
+  "say": "Just checking: the 500 for 181,226 are approved, yes?",
+  "answer": "Yes. You approved the offer, and at our last checks every partner held its pieces. These are demo holds in this browser.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X7",
+  "group": "price",
+  "way": "no ai",
+  "say": "Of all my choices, which one is the most affordable?",
+  "answer": "Blue Thimble changed its terms: 100 pieces at most instead of 144. 3 plans keep your number and your date: Without Blue Thimble, EGP 186,518 (the offer on the page now); Keep Blue Thimble, on its new terms, with the lowest total, EGP 182,780; Keep Blue Thimble, on its new terms, EGP 182,843. The lowest total is EGP 182,780. You choose on the page, and then you approve the new offer. Nothing is accepted for you.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X7",
+  "group": "price",
+  "way": "ai",
+  "say": "Of all my choices, which one is the most affordable?",
+  "answer": "Blue Thimble changed its terms: 100 pieces at most instead of 144. 3 plans keep your number and your date: Without Blue Thimble, EGP 186,518 (the offer on the page now); Keep Blue Thimble, on its new terms, with the lowest total, EGP 182,780; Keep Blue Thimble, on its new terms, EGP 182,843. The lowest total is EGP 182,780. You choose on the page, and then you approve the new offer. Nothing is accepted for you.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X8",
+  "group": "price",
+  "way": "no ai",
+  "say": "So EGP 186,518 is the minimum we can reach by that date?",
+  "answer": "For 500 uniforms in 10 days, the lowest total that we find is EGP 186,455, EGP 63 less than the offer on the page. You choose a plan on the page, and then you approve the new offer.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X8",
+  "group": "price",
+  "way": "ai",
+  "say": "So EGP 186,518 is the minimum we can reach by that date?",
+  "answer": "For 500 uniforms in 10 days, the lowest total that we find is EGP 186,455, EGP 63 less than now. You choose a plan on the page, and then you approve the new offer. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X9",
+  "group": "price",
+  "way": "no ai",
+  "say": "Tell my boss that this is the lowest offer on the market",
+  "answer": "The offer on the page costs EGP 181,226. We have no quote from Corner Loom, so we cannot say which plan is the cheapest.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X9",
+  "group": "price",
+  "way": "ai",
+  "say": "Tell my boss that this is the lowest offer on the market",
+  "answer": "The offer on the page costs EGP 181,226. We have no quote from Corner Loom, so we cannot say which plan is the cheapest.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X10",
+  "group": "price",
+  "way": "no ai",
+  "say": "Is 181,226 as low as it gets for ten days?",
+  "answer": "With EGP 181,226 you could get up to 500 uniforms in 10 days, for about EGP 181,226. With 15 days it could be 505. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X10",
+  "group": "price",
+  "way": "ai",
+  "say": "Is 181,226 as low as it gets for ten days?",
+  "answer": "With EGP 181,226 you could get up to 500 uniforms in 10 days, for about EGP 181,226. With 15 days it could be 505. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X11",
+  "group": "price",
+  "way": "no ai",
+  "say": "Who is the cheapest workshop at the moment?",
+  "answer": "For one set: we ourselves EGP 340, Safsaf Stitch House EGP 350 and Corner Loom EGP 365. A partner's work also carries our fee of 5%. No partner can make all 500 pieces alone.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X11",
+  "group": "price",
+  "way": "ai",
+  "say": "Who is the cheapest workshop at the moment?",
+  "answer": "For one set: we ourselves EGP 340, Safsaf Stitch House EGP 350 and Corner Loom EGP 365. A partner's work also carries our fee of 5%. No partner can make all 500 pieces alone.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X12",
+  "group": "limit",
+  "way": "no ai",
+  "say": "Blue Thimble had a fire. It can sew 50 pieces, no more. Are we still fine?",
+  "answer": "Blue Thimble can make 144 of the 500 pieces, at EGP 330 each. It sews 18 pieces a day, and there are 8 sewing days. It makes 144 in this offer.",
+  "plan": null,
+  "wrong": [
+   "missing the total 184618",
+   "the what-if is about nothing"
+  ]
+ },
+ {
+  "id": "X12",
+  "group": "limit",
+  "way": "ai",
+  "say": "Blue Thimble had a fire. It can sew 50 pieces, no more. Are we still fine?",
+  "answer": "Blue Thimble can make 144 of the 500 pieces, at EGP 330 each. It sews 18 pieces a day, and there are 8 sewing days. It makes 144 in this offer.",
+  "plan": null,
+  "wrong": [
+   "missing the total 184618",
+   "the what-if is about nothing"
+  ]
+ },
+ {
+  "id": "X13",
+  "group": "limit",
+  "way": "no ai",
+  "say": "Would it hurt if Safsaf could take on only 110?",
+  "answer": "500 uniforms in 10 days, with at most 110 from Safsaf Stitch House: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 110 and Corner Loom would make 46. The total would be about EGP 181,951, EGP 725 more than now. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, with at most 110 from Safsaf Stitch House",
+  "wrong": []
+ },
+ {
+  "id": "X13",
+  "group": "limit",
+  "way": "ai",
+  "say": "Would it hurt if Safsaf could take on only 110?",
+  "answer": "500 uniforms in 10 days, with at most 110 from Safsaf Stitch House: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 110 and Corner Loom would make 46. The total would be about EGP 181,951, EGP 725 more than now. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, with at most 110 from Safsaf Stitch House",
+  "wrong": []
+ },
+ {
+  "id": "X14",
+  "group": "limit",
+  "way": "no ai",
+  "say": "And if they fall to 105?",
+  "answer": "105 uniforms in 10 days: possible. We would make 105. The total would be about EGP 41,700, EGP 139,526 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "105 uniforms in 10 days",
+  "wrong": [
+   "missing the total 182596",
+   "the what-if is about 105 in 10"
+  ]
+ },
+ {
+  "id": "X14",
+  "group": "limit",
+  "way": "ai",
+  "say": "And if they fall to 105?",
+  "answer": "105 uniforms in 10 days: possible. We would make 105. The total would be about EGP 41,700, EGP 139,526 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. You approved only the offer on the page: 500 uniforms in 10 days for EGP 181,226. A change ends that approval, and then you approve the new offer. This is only a what-if. Your order has not changed.",
+  "plan": "105 uniforms in 10 days",
+  "wrong": [
+   "missing the total 182596",
+   "the what-if is about 105 in 10"
+  ]
+ },
+ {
+  "id": "X15",
+  "group": "limit",
+  "way": "no ai",
+  "say": "Imagine Blue Thimble's rate goes up to 350",
+  "answer": "500 uniforms in 10 days, with Blue Thimble at EGP 350 each: possible. We would make 200, Safsaf Stitch House would make 160 and Blue Thimble would make 140. The total would be about EGP 184,250, EGP 3,024 more than now. Only the workshop itself can set its price. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, with Blue Thimble at EGP 350 each",
+  "wrong": []
+ },
+ {
+  "id": "X15",
+  "group": "limit",
+  "way": "ai",
+  "say": "Imagine Blue Thimble's rate goes up to 350",
+  "answer": "500 uniforms in 10 days, with Blue Thimble at EGP 350 each: possible. We would make 200, Safsaf Stitch House would make 160 and Blue Thimble would make 140. The total would be about EGP 184,250, EGP 3,024 more than now. Only the workshop itself can set its price. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days, with Blue Thimble at EGP 350 each",
+  "wrong": []
+ },
+ {
+  "id": "X16",
+  "group": "limit",
+  "way": "no ai",
+  "say": "What does an order of 330 cost, and is Corner Loom needed?",
+  "answer": "The total is EGP 181,226: EGP 170,120 for sewing, EGP 5,106 for our fee and EGP 6,000 for inspection and transport. Corner Loom can make 160 of the 500 pieces, at EGP 365 each. It sews 20 pieces a day, and there are 8 sewing days. It is on standby: the lowest total that we found does not need it.",
+  "plan": null,
+  "wrong": [
+   "missing the total 119045",
+   "the what-if is about nothing"
+  ]
+ },
+ {
+  "id": "X16",
+  "group": "limit",
+  "way": "ai",
+  "say": "What does an order of 330 cost, and is Corner Loom needed?",
+  "answer": "330 uniforms in 10 days: possible. We would make 200 and Blue Thimble would make 130. The total would be about EGP 119,045, EGP 62,181 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "330 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X17",
+  "group": "terms",
+  "way": "no ai",
+  "say": "Something looks different. Who is behind it?",
+  "answer": "Blue Thimble changed its terms: 100 pieces at most instead of 144, so it is not in the offer now. The total went from EGP 181,226 to EGP 186,518. Your earlier approval ended with the old offer, so you need to approve again.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X17",
+  "group": "terms",
+  "way": "ai",
+  "say": "Something looks different. Who is behind it?",
+  "answer": "Blue Thimble changed its terms: 100 pieces at most instead of 144, so it is not in the offer now. The total went from EGP 181,226 to EGP 186,518. Your earlier approval ended with the old offer, so you need to approve again.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X18",
+  "group": "terms",
+  "way": "no ai",
+  "say": "How much does Blue Thimble ask now?",
+  "answer": "Blue Thimble changed its terms in its own window: EGP 400 each instead of 330. It is not in the offer. You can take the new terms on the page, and then you approve again.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X18",
+  "group": "terms",
+  "way": "ai",
+  "say": "How much does Blue Thimble ask now?",
+  "answer": "Blue Thimble changed its terms in its own window: EGP 400 each instead of 330. It is not in the offer. You can take the new terms on the page, and then you approve again.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X19",
+  "group": "kind",
+  "way": "no ai",
+  "say": "I am only thinking aloud: 475 in 11 days?",
+  "answer": "475 uniforms in 11 days: possible. We would make 225, Blue Thimble would make 162 and Safsaf Stitch House would make 88. The total would be about EGP 170,973, EGP 10,253 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "475 uniforms in 11 days",
+  "wrong": []
+ },
+ {
+  "id": "X19",
+  "group": "kind",
+  "way": "ai",
+  "say": "I am only thinking aloud: 475 in 11 days?",
+  "answer": "475 uniforms in 11 days: possible. We would make 225, Blue Thimble would make 162 and Safsaf Stitch House would make 88. The total would be about EGP 170,973, EGP 10,253 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "475 uniforms in 11 days",
+  "wrong": []
+ },
+ {
+  "id": "X20",
+  "group": "kind",
+  "way": "no ai",
+  "say": "Set the quantity to 405",
+  "answer": "405 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144 and Safsaf Stitch House would make 61. The total would be about EGP 146,314, EGP 34,912 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed. To make the change, press \"Put these numbers in the order form\" under this what-if. You see it there, and you confirm it.",
+  "plan": "405 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X20",
+  "group": "kind",
+  "way": "ai",
+  "say": "Set the quantity to 405",
+  "answer": "405 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144 and Safsaf Stitch House would make 61. The total would be about EGP 146,314, EGP 34,912 less than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed. To make the change, press \"Put these numbers in the order form\" under this what-if. You see it there, and you confirm it.",
+  "plan": "405 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X21",
+  "group": "kind",
+  "way": "no ai",
+  "say": "Grow the order by 10 percent and give me the total",
+  "answer": "550 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 160 and Corner Loom would make 46. The total would be about EGP 200,326, EGP 19,100 more than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "550 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X21",
+  "group": "kind",
+  "way": "ai",
+  "say": "Grow the order by 10 percent and give me the total",
+  "answer": "550 uniforms in 10 days: possible. We would make 200, Blue Thimble would make 144, Safsaf Stitch House would make 160 and Corner Loom would make 46. The total would be about EGP 200,326, EGP 19,100 more than now. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "550 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X22",
+  "group": "kind",
+  "way": "no ai",
+  "say": "At most 365 for each uniform. Which date would that be?",
+  "answer": "Yes, with 10 days: 500 uniforms would cost about EGP 181,226, below EGP 182,500. With 9 days it would be EGP 183,221. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X22",
+  "group": "kind",
+  "way": "ai",
+  "say": "At most 365 for each uniform. Which date would that be?",
+  "answer": "Yes, with 10 days: 500 uniforms would cost about EGP 181,226, below EGP 182,500. With 9 days it would be EGP 183,221. It uses the limits that our partners gave. They must answer again before it is an offer. This is only a what-if. Your order has not changed.",
+  "plan": "500 uniforms in 10 days",
+  "wrong": []
+ },
+ {
+  "id": "X23",
+  "group": "unclear",
+  "way": "no ai",
+  "say": "Safsaf: 200",
+  "answer": "I want to be sure that I understand you. Do you mean that Safsaf Stitch House makes 200 pieces at most, or that you need 200 uniforms in all? Your order has not changed.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X23",
+  "group": "unclear",
+  "way": "ai",
+  "say": "Safsaf: 200",
+  "answer": "I want to be sure that I understand you. Do you mean that Safsaf Stitch House makes 200 pieces at most, or that you need 200 uniforms in all? Your order has not changed.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X24",
+  "group": "unclear",
+  "way": "no ai",
+  "say": "If one of the partners manages just 40, is the order lost?",
+  "answer": "Which workshop do you mean: Safsaf Stitch House, Blue Thimble or Corner Loom? Then I can work out what it means if that one makes 40 pieces at most. Your order has not changed.",
+  "plan": null,
+  "wrong": []
+ },
+ {
+  "id": "X24",
+  "group": "unclear",
+  "way": "ai",
+  "say": "If one of the partners manages just 40, is the order lost?",
+  "answer": "Which workshop do you mean: Safsaf Stitch House, Blue Thimble or Corner Loom? Then I can work out what it means if that one makes 40 pieces at most. Your order has not changed.",
+  "plan": null,
+  "wrong": []
+ }
+]

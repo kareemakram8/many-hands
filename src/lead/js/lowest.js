@@ -54,18 +54,20 @@ const SAYS = /\b(cheapest|lowest|least expensive|best price|minimum (price|total
 const OPEN = /\b(cannot|can.t|could not|do not|don.t) (say|know|tell|promise)\b|\b(may|might|could) (not )?be\b|\bnot (the|necessarily the|always the) (cheapest|lowest)\b|\bif\b|\?\s*$/i, PLAN = /\b(totals?|offers?|plans?|options?|split|order|overall|altogether|way|costs? the least|least (money|extra|you can pay)|now|possible)\b/i, OTHER = /\b(?:uses?|using|with|takes?) (?:every|all|each|both|no|one|two)\b|\b(without|going with|waiting|longer|later|more days|drop\w*|another)\b/i;
 const big = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\b\d{5,}\b/g) ?? []).map(Number), small = (text) => (String(text).match(/\b\d{2,4}\b/g) ?? []).map(Number);
 // One sentence of an agent that calls something the cheapest, and that our numbers do not show. low: from lowestNow. also: totals that a plan of our own just proved.
-export function falseLowest(parts, view, low, also = []) {
+export function falseLowest(parts, view, low, also = [], question = "") {
+  // "That is the cheapest", about a plan in the question: our proof is only about the offer on the page.
+  const elsewhere = OTHER.test(question) || small(question).some((value) => ![view.job.pieces, view.job.days].includes(value)) || /\b(\d+) days?\b/i.test(question) && !new RegExp(`\\b${view.job.days} days?\\b`).test(question);
   return parts.find((part) => {
     if (!SAYS.test(part) || OPEN.test(part)) return false;
     const named = view.partners.filter((partner) => part.includes(partner.name) || part.includes(partner.name.split(" ")[0])), sums = big(part);
     if (!low?.complete) return true;
     if (sums.length) return !sums.some((sum) => sum === low.total || also.includes(sum));
-    if (!PLAN.test(part) || (named.length === 1 && !/\btotals?\b/i.test(part))) { // one set at one workshop
+    if ((!PLAN.test(part) && (named.length > 0 || /\b(sets?|pieces?|uniforms?|each|workshops?|partners?|prices?|one)\b/i.test(part))) || (named.length === 1 && !/\btotals?\b/i.test(part))) { // one set at one workshop
       const prices = [view.leadPrice, ...view.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.pricePerPiece)].filter(Boolean), least = Math.min(...prices);
       if (/\bwithout\b/i.test(part)) return true;
       if (named.length) return !named.some((partner) => partner.pricePerPiece === Math.min(...prices.slice(view.leadPrice ? 1 : 0)));
       const said = small(part).filter((value) => value > 100); return said.length > 0 && !said.includes(least) && !said.includes(Math.min(...prices.slice(1)));
     }
-    return !low.here || OTHER.test(part) || named.length > 0;
+    return !low.here || OTHER.test(part) || named.length > 0 || elsewhere;
   }) ?? null;
 }

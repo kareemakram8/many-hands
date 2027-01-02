@@ -62,8 +62,8 @@ export async function play(item, way) {
   return { id: item.id, group: item.group, way, say: item.say, answer: seen.answer, plan: seen.plan?.scenario ?? null, wrong: judge(item, seen, d, before) };
 }
 export const run = async (list) => { const all = []; for (const item of list) for (const way of ["no ai", "ai"]) all.push(await play(item, way)); return all; };
-if (process.argv[1]?.endsWith("correction-audit.mjs") && process.argv.includes("--last")) {
-  const { LAST } = await import("./correction-last.mjs"), all = await run(LAST); for (const way of ["no ai", "ai"]) console.log(`third set, ${way}: ${all.filter((item) => item.way === way && !item.wrong.length).length} of ${LAST.length}`);
+if (process.argv[1]?.endsWith("correction-audit.mjs") && (process.argv.includes("--last") || process.argv.includes("--blind"))) {
+  const blind = process.argv.includes("--blind"), LAST = blind ? (await import("./correction-blind.mjs")).BLIND : (await import("./correction-last.mjs")).LAST, all = await run(LAST); for (const way of ["no ai", "ai"]) console.log(`${blind ? "fourth" : "third"} set, ${way}: ${all.filter((item) => item.way === way && !item.wrong.length).length} of ${LAST.length}`);
   if (process.argv.includes("--show")) for (const item of all.filter((one) => one.wrong.length)) console.log(`- ${item.id} [${item.way}] ${item.say}\n    ${item.wrong.join(" | ")}\n    ${item.answer.slice(0, 300)}`);
   const file = process.argv.find((name) => name.endsWith(".json")); if (file) writeFileSync(file, `${JSON.stringify(all, null, 1)}\n`);
 } else if (process.argv[1]?.endsWith("correction-audit.mjs")) {

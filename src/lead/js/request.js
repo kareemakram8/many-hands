@@ -9,6 +9,7 @@ import { amountsIn } from "./words.js";
 import { cleanPlans, saidIn } from "./understand.js";
 import { digits } from "./garments.js";
 import { ofWorkshop, readWorkshop } from "./one-workshop.js";
+import { MY_YES } from "./approval.js";
 const SAME_MONEY = /\b(price|cost|costs|money|total|bill|budget)\b[^.?!]*\b(not|never|n['’]t|no)\b[^.?!]*\b(go up|rise|increase|more|higher|change)\b|\b(can(no|['’])t|cannot|not) (spend|pay|afford)[^.?!]* more\b|\b(same|no more|no extra|without (more|extra)|without (paying|spending) (more|extra)) ?(money|price|cost|budget|total)?\b(?=[^a-z]*$|[^.?!]*\b(money|price|cost|budget|total)\b)/i;
 const SOONER = /\b(sooner|earlier|faster|quicker|less time|hurry|speed (it|this) up)\b/i, LESS = /\b(cheaper|cheapest|less money|costs? less|lower (the )?(price|cost|total)|save money)\b/i;
 const SAME_DAY = /\bwithout (being late|(a |any )?delay\w*|waiting|moving the (date|deadline))\b|\b(same|keep the|keep my) (date|day|deadline)\b|\bnot be late\b/i;
@@ -32,6 +33,8 @@ export function fromWords(question, view, { workshop, plan }) {
   if (LESS.test(words) && SAME_DAY.test(words)) return { goal: "cheapest_same_day" };
   if (several) return { compare: several };
   const each = eachOf(words, view); if (each) return each;
+  // "Does my approval cover 13 days?" The approval and another number: that other order is worked out too.
+  if (view.approved && MY_YES.test(words)) { const other = readScenario(`What if ${words.replace(/\bapprov\w*/gi, " ")}`, view, { last: workshop }); if (other && ((other.pieces >= 20 && other.pieces !== view.job.pieces) || (other.days && other.days !== view.job.days) || other.without.length)) return other; }
   const goal = readGoal(question, view), scenario = readScenario(question, view, { last: workshop, trial: plan }), amounts = amountsIn(question);
   // "Sorry, I meant 165,000": another sum for the plan that we just spoke about.
   const sum = MEANT.test(words) && plan?.form?.budget ? numbersIn(question).find((value) => value >= 10000) : null;
@@ -82,11 +85,11 @@ function eachOf(words, view) {
 
 // "Make it 470", "move the deadline to 12 days", "add 30 pieces": the buyer orders a change of the order. Only the
 // sentence that says so is read. { pieces, days }, or null. Nothing is changed by this: our window asks first.
-const POLITE = "(?:please|ok(?:ay)?|so|and|now|then|but|just|wait|no|yes|actually|sorry|well|can you|could you|i want you to|let['’]?s)", CHANGE = new RegExp(`^\\W*(?:${POLITE}\\b[,.! ]*)*(?:(?:make|set|change|update|move|switch|raise|cut|reduce|increase|lower|extend|shorten|bring|push|take) (?:it|that|this|(?:the|our|my) (?:whole )?(?:order|number|quantity|deadline|date|delivery)|up|down)\\b|add \\d|cut \\d|(?:give (?:me|us)|keep)\\b|(?:i|we)(?: only| just| now)? (?:need|want)\\b|it has to be\\b)`, "i");
+const POLITE = "(?:please|ok(?:ay)?|so|and|now|then|but|just|wait|no|yes|actually|sorry|well|can you|could you|i want you to|let['’]?s)", CHANGE = new RegExp(`^\\W*(?:${POLITE}\\b[,.! ]*)*(?:(?:make|set|change|update|move|switch|raise|cut|reduce|increase|lower|extend|shorten|bring|push|take) (?:it|that|this|(?:the|our|my) (?:whole )?(?:order|number|quantity|deadline|date|delivery)|up|down)\\b|(?:bump|scale) (?:it|this|that|the order) (?:up|down)|go (?:for|with|to|up to|down to)\\b|add \\d|cut \\d|(?:give (?:me|us)|keep)\\b|(?:i|we)(?: only| just| now)? (?:need|want)\\b|it has to be\\b)`, "i");
 export function fromChange(question, view) {
   const names = new RegExp(`\\b(?:${view.partners.map((partner) => partner.name.split(" ")[0]).join("|")})\\b`, "i"), form = {};
   for (const part of digits(question).split(/[.;!?]+(?=\s|$)|,\s+|\s+(?:but|and)\s+/i)) {
-    if (!/\d/.test(part) || !CHANGE.test(part) || names.test(part) || /\bEGP\b|\bpounds?\b|%|\b(price|budget|total|cost)\b/i.test(part)) continue;
+    if (!/\d/.test(part) || !CHANGE.test(part) || names.test(part) || /\bEGP\b|\bpounds?\b|%|\b(price|budget|total|cost)\b/i.test(part.replace(/\bin total\b/i, ""))) continue;
     const read = readScenario(`What if ${part}`, view); if (!read || (read.days && read.days <= KEPT)) continue;
     if (read.pieces) form.pieces = read.pieces; if (read.days) form.days = read.days;
   }

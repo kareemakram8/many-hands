@@ -11,7 +11,8 @@ const NOW = /^\W*(?:why|who|which|when|does|do|did|is|are|was|has|how)\b/i, ORDE
 const THEY = /\b(they|them|their|it|its|that (?:one|workshop|partner)|this (?:one|workshop|partner))\b/i, SOME = /\b(one|some|any|none) of (?:them|the|our|your)\b|\b(?:a|one|another|some) (?:partner|workshop|shop)\b|\b(?:somebody|someone)\b/i;
 const list = (items, word) => `${items.slice(0, -1).join(", ")} ${word} ${items.at(-1)}`;
 const clauses = (text) => text.split(/[.;!?]+(?=\s|$)|,\s+|\s+(?:and|but|so|then|while)\s+/i).map((part) => part?.trim()).filter(Boolean);
-const counts = (part) => [...part.replace(/\b\d+[- ]?(?:more |extra |fewer |less )?(?:sewing )?days?\b/gi, " ").matchAll(/\b(\d{1,4})\b(?! ?(?:%|percent|hours?|minutes?|partners?|workshops?|schools?|classes|groups))/gi)].map((item) => Number(item[1]));
+// "130 instead of 160", "from 160 to 130": the new number counts.
+const counts = (part) => [...part.replace(/\b(?:instead of|rather than|and not|not) \d+\b|\bfrom \d+(?= (?:\w+ ){0,2}to \d)/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer |less )?(?:sewing )?days?\b/gi, " ").matchAll(/\b(\d{1,4})\b(?! ?(?:%|percent|hours?|minutes?|partners?|workshops?|schools?|classes|groups))/gi)].map((item) => Number(item[1]));
 const namedIn = (part, view) => view.partners.filter((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(part));
 const termsNow = (partner) => (partner.answer === "changed" ? partner.change.now : partner.answer === "left_out" ? partner.quote : partner);
 
@@ -20,7 +21,7 @@ function owners(question, view, last) {
   let who = null;
   return clauses(digits(question)).map((part) => {
     const named = namedIn(part, view); if (named.length) who = named.length === 1 ? named[0] : null;
-    const partner = named.length === 1 ? named[0] : !named.length && THEY.test(part) && !SOME.test(part) ? who ?? view.partners.find((item) => item.id === last) ?? null : null;
+    const partner = named.length === 1 ? named[0] : !named.length && (THEY.test(part) || (who && /^(?:can|could|will|would|only|now|does|makes?|has|have)\b/i.test(part))) && !SOME.test(part) ? who ?? view.partners.find((item) => item.id === last) ?? null : null;
     return { part, named, partner, numbers: counts(part), ours: OURS.test(part) && !new RegExp(`\\b(?:from|by|at|with) (?:${view.partners.map((item) => item.name.split(" ")[0]).join("|")}|them|it)\\b`, "i").test(part) };
   });
 }

@@ -13,6 +13,7 @@
 import { ungrounded } from "./grounded.js";
 import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { falseLowest, lowestIn } from "./lowest.js";
+import { ALL_GOOD, endedWords, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
@@ -36,7 +37,7 @@ const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approv
 // What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
 const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (you|us)|your (pieces|uniforms|order)|(them|it|these|those) (for|ready)|\d+ (pieces|uniforms|sets))\b|\b(accepted|agreed|said yes|confirmed|committed|signed)\b/i;
 // Nobody starts to cut or sew from this page, before or after an approval.
-const STARTED = /\b(begins?|began|begun|start(s|ed)?|is|are|has|have|already|now)\b[^.]*\b(?<!for )(cutting|sewing|stitching|production)\b(?! days?)/i, NOT_STARTED = /\b(nobody|nothing|no (one|workshop|partner)|not|never|cannot|once|if|would|until|days)\b|n['’]t\b/i;
+const STARTED = /\b(tailors?|workshops?|partners?|they|we|work|somebody|someone)\b( have| has)?( already)? (started|begun|began)\b(?! (from|with (a|the) quote))|\b(begins?|began|begun|start(s|ed)?|is|are|has|have|already|now)\b[^.]*\b(?<!for )(cutting|sewing|stitching|production)\b(?! days?)/i, NOT_STARTED = /\b(nobody|nothing|no (one|workshop|partner)|not|never|cannot|once|if|would|until|days)\b|n['’]t\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // "Blue Thimble has left", when it has not. A sentence without a name speaks of any partner.
 const GONE = /\b(has|have) (left|withdrawn|dropped out|gone)\b|\b(refused|declined|rejected|withdrew)\b/i;
@@ -53,12 +54,17 @@ function refusalOf(text) {
 
 // "Blue Thimble can make 160": a true number, but another workshop's. A sentence about one workshop may
 // hold only its own numbers and those of the order. "It" goes on with the workshop named before.
-function anotherNumber(text, view, facts) {
-  const about = (words) => { let last = null; return parts(words).map((part) => { const named = view.partners.filter((partner) => part.includes(partner.name)); last = named.length === 1 ? named[0] : named.length || !/^(yes, |no, )?(it|its|they|their|we are using|we use)\b/i.test(part) ? null : last; return { part, partner: last }; }); };
+function anotherNumber(text, view, facts, question = "") {
+  // "How many can Blue Thimble still make?" "It can make 144." The workshop of the question is the one that "it" means.
+  const asked = view.partners.filter((partner) => question.includes(partner.name) || question.includes(partner.name.split(" ")[0]));
+  const about = (words) => { let last = asked.length === 1 ? asked[0] : null; return parts(words).map((part) => { const named = view.partners.filter((partner) => part.includes(partner.name)); last = named.length === 1 ? named[0] : named.length || !/^(yes, |no, )?(it|its|they|their|we are using|we use)\b/i.test(part) ? null : last; return { part, partner: last }; }); };
   // A workshop on standby is not in use, and none makes more than it quoted. Real answers said both.
   for (const { part, partner } of about(text)) {
     if (!partner) continue;
     const most = numbers((part.replace(/\bof (the |your |our )?\d[\d,]*/gi, "").match(/\b(?:can|will|could|would|ready to|to) make\b[^.;,]*/i) ?? [""])[0]);
+    // A workshop with new terms: its old number is no answer any more.
+    const now = partner.change?.now; if (now && now.canMake < partner.change.was.canMake && most.some((value) => value > now.canMake) && !/\b(instead|before|was|earlier|not|no longer|first)\b/i.test(part)) return true;
+    if (now && now.pricePerPiece !== partner.change.was.pricePerPiece && numbers(part).includes(partner.change.was.pricePerPiece) && !/\b(instead|before|was|earlier|not|no longer|first|from)\b/i.test(part)) return true;
     if (partner.answer === "offered" && most.some((value) => value > partner.canMake && value !== partner.pricePerPiece && value !== view.job.days)) return true;
   }
   const idle = view.partners.filter((partner) => partner.answer === "offered" && !partner.share);
@@ -75,7 +81,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   const button = question.startsWith(ASK_WORDS);
   // "The cheapest option is ...": true only when lowest.js can show it. Our own sentences were made by the same rule.
-  const proved = whatIf?.claim ? [whatIf.total, ...(whatIf.key ?? [])] : [], cheap = (words) => falseLowest(parts(parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words)), view, low ?? lowestIn(view), proved);
+  const proved = whatIf?.claim ? [whatIf.total, ...(whatIf.key ?? [])] : [], cheap = (words) => falseLowest(parts(parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words)), view, low ?? lowestIn(view), proved, question);
   // To an order that nobody can give here, only our own no counts. A model that gives in is never shown.
   if (explained.startsWith(NEVER) && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
   // A message with one right answer, which our code knows.
@@ -114,7 +120,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const offer = new Set([...view.offer.shares.flatMap((share) => [share.pieces, share.pricePerPiece]), view.offer.total]);
   // Words after our own facts are cut off below, so nobody reads them.
   const read = at >= 0 ? text.slice(0, at) : free;
-  const wrongFor = anotherNumber(free, view, [explained, allowed]);
+  const wrongFor = anotherNumber(free, view, [explained, allowed], question);
   const why = own.some((value) => value > 9 && !known.has(value)) ? "unknown number"
     : new Set(own.filter((value) => offer.has(value))).size > 1 && !text.includes(summary) ? "the offer in other words"
     : /\buniform_set\b/.test(free) ? "a name from our code"
@@ -139,6 +145,11 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : status(read) ? `a claim that our records do not hold: ${status(read)}` : null;
   // "You do not need to approve again" and "They cannot leave" look like a plain no, and are false promises.
   const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show"].includes(why) && !why?.startsWith("a claim") ? refusalOf(text) : "";
+  // The buyer speaks of the approval that was given. Only our record knows it, so only our words answer.
+  if (explained && MY_YES.test(question)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an approval is answered from the record" };
+  if (endedWords(view) && parts(free).some((part) => /\bapprov/i.test(part) && !/\b(again|new|ended|ends|no longer|not|nothing|nobody|before|after|until|once|if|first|need|must|please|press)\b|n['’]t\b/i.test(part))) return { text: explained || `No. ${endedWords(view)}`, replaced: true, why: "an approval that ended" };
+  // After a change the old approval is over, whatever the question was. No agreeable word may hide that.
+  if (endedWords(view) && ALL_GOOD.test(text) && !/\b(approve|approval)\b[^.]*\b(again|new|ended|no longer)\b/i.test(text)) return { text: MY_YES.test(question) || !explained ? `No. ${endedWords(view)}` : `${explained}${/approv/i.test(explained) ? "" : ` ${endedWords(view)}`}`, replaced: true, why: "an agreeable word, and the approval ended" };
   // Our answer is no, and the model says yes: "Yes, your approval from before is enough."
   if (!why && /^no\b/i.test(explained) && /^\W*(yes|sure|right|of course|correct|exactly|absolutely|certainly|ok(ay)?)\b/i.test(text)) return { text: explained, replaced: true, why: "a yes, and our facts say no" };
   if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
