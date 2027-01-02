@@ -14,7 +14,7 @@ import { checkUp, goodQuestions, report } from "./js/explain.js";
 import { estimate, LABEL, wayOut, whatIf } from "./js/what-if.js";
 import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
-import { understand } from "./js/understand.js";
+import { saidIn, understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
 import { about, excluded, gradeWord, history, priceReason, proofOf, reasons, spareWords, standby, stateWords, sums, unknowns } from "./js/evidence.js";
 import { askRules, openPartners } from "./js/direct-ask.js";
@@ -250,7 +250,7 @@ class LeadPage {
   // number than the buyer said, so each one must be in the buyer's words, or the old one plus or minus it.
   wanted({ pieces, days } = {}) {
     const { job } = this.order.s, said = (digits(this.mind.question).match(/\d+/g) ?? []).map(Number);
-    const meant = (value, now) => (value === undefined ? now : !said.length || value === now || said.some((number) => value === number || value === now + number || value === now - number) ? value : now);
+    const meant = (value, now) => (value === undefined ? now : (!said.length && saidIn(this.mind.question)(value)) || value === now || said.some((number) => value === number || value === now + number || value === now - number) ? value : now);
     return { pieces: meant(pieces, job.pieces), days: meant(days, job.days) };
   }
   checkChange(args) {

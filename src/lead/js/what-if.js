@@ -7,6 +7,7 @@
 import { LeadOrder } from "./lead-order.js";
 import { digits } from "./garments.js";
 import { approvalNote } from "./approval.js";
+import { beside, termsOf } from "./lowest.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const memory = () => { const map = new Map(); return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) }; };
@@ -26,7 +27,7 @@ export function estimate(partner, limits, job, terms) {
 }
 
 // caps: { partner id: pieces }, for "what if Safsaf can only do 100?".
-export function run(view, { lead, partners, config, ownQuote, limits, extra = [] }, { pieces, days, without, caps = {} }) {
+export function run(view, { lead, partners, config, ownQuote, limits, extra = [] }, { pieces, days, without, caps = {}, prices = {} }) {
   const all = [...partners, ...extra.filter((item) => !partners.some((partner) => partner.id === item.id)).map(({ id, name, origin }) => ({ id, name, short: name, origin }))], trial = new LeadOrder({ lead, partners: all, config, ownQuote, storage: memory() });
   const started = trial.startOrder({ pieces, days });
   if (!started.ok) return { ok: false, reason: started.reason };
@@ -39,6 +40,7 @@ export function run(view, { lead, partners, config, ownQuote, limits, extra = []
     const offer = answer ? { canMake: answer.canMake, minimumPieces: answer.minimumPieces, pricePerPiece: answer.pricePerPiece } : estimate(partner, limits[partner.id], view.job, terms), origin = trial.partner(partner.id).origin;
     if (!offer) { unknown.push(partner.name); continue; }
     if (caps[partner.id] !== undefined) offer.canMake = Math.min(offer.canMake, caps[partner.id]);
+    if (prices[partner.id] !== undefined) offer.pricePerPiece = prices[partner.id];
     if (offer.canMake < offer.minimumPieces) { tooSmall.push(partner.name); if (without.includes(partner.id)) leaving.push(partner.id); continue; }
     // Another order has no standing offer that the others would keep. So we look for its best split.
     if (without.includes(partner.id) && (!partner.share || pieces !== view.job.pieces || days !== view.job.days)) continue;
@@ -52,11 +54,13 @@ export function run(view, { lead, partners, config, ownQuote, limits, extra = []
 }
 
 // changes: { pieces, days, without: [partner ids] }. Everything that is left out stays as it is.
-export function whatIf(view, setup, changes) {
-  const { job, offer } = view, pieces = changes.pieces ?? job.pieces, days = changes.days ?? job.days, without = changes.without ?? [], caps = changes.caps ?? {};
+export function whatIf(view, rules, changes) {
+  const { job, offer } = view, pieces = changes.pieces ?? job.pieces, days = changes.days ?? job.days, without = changes.without ?? [], caps = changes.caps ?? {}, prices = changes.prices ?? {}, about = [...Object.keys(caps), ...Object.keys(prices)], terms = { pieces, sewingDays: days - rules.config.reserveDays };
+  // The idea names a workshop that changed its terms or that the buyer left out: then it counts, on its newest terms.
+  const setup = about.length ? { ...rules, extra: [...(rules.extra ?? []), ...beside(view, terms, (partner) => estimate(partner, rules.limits[partner.id], job, terms)).filter((item) => about.includes(item.id))] } : rules;
   const nameOf = (id) => (id === setup.lead.id ? "we" : (view.partners.find((partner) => partner.id === id) ?? setup.extra?.find((item) => item.id === id)).name);
-  const gone = list(without.map(nameOf)), scenario = `${pieces} uniforms in ${days} days${without.length ? `, without ${gone}` : ""}${Object.entries(caps).map(([id, most]) => `, with at most ${most} from ${nameOf(id)}`).join("")}`;
-  const done = run(view, setup, { pieces, days, without, caps });
+  const gone = list(without.map(nameOf)), scenario = `${pieces} uniforms in ${days} days${without.length ? `, without ${gone}` : ""}${Object.entries(caps).map(([id, most]) => `, with at most ${most} from ${nameOf(id)}`).join("")}${Object.entries(prices).map(([id, price]) => `, with ${nameOf(id)} at ${money(price)} each`).join("")}`;
+  const done = run(view, setup, { pieces, days, without, caps, prices });
   if (!done.ok) return { hypothetical: true, scenario, possible: false, words: `${scenario}: not possible. ${done.reason} ${LABEL}`, label: LABEL };
   const { trial, unknown, tooSmall } = done, made = pieces - trial.offer.missing, possible = !trial.offer.missing;
   const shares = trial.offer.shares.map((share) => ({ workshop: share.workshop, name: nameOf(share.workshop), pieces: share.pieces, pricePerPiece: share.pricePerPiece }));
@@ -68,7 +72,7 @@ export function whatIf(view, setup, changes) {
     words.push(`possible. ${makes.replace(/^./, (letter) => letter.toUpperCase())}.`, `The total would be about ${money(trial.offer.total)}${now === null ? "" : now ? `, ${money(Math.abs(now))} ${now > 0 ? "more" : "less"} than now` : ", the same as now"}.`);
   } else {
     words.push(`not enough. Together we could make ${made} of ${pieces}, so ${trial.offer.missing} would have no workshop.`);
-    help = asked ? wayOut(view, setup, { pieces, days, without, caps }) : null;
+    help = asked ? wayOut(view, setup, { pieces, days, without, caps, prices }) : null;
     if (help) words.push(help.words);
     else if (!asked) words.push("Our partners have not given a quote yet, so this counts only our own work.");
   }
@@ -76,17 +80,21 @@ export function whatIf(view, setup, changes) {
   if (freed && !other) words.push(possible ? `The others would take over its ${freed} pieces, and you would have to approve the new offer.`.replace("its", without.length > 1 ? "their" : "its") : `The others could not take over all of ${without.length > 1 ? "their" : "its"} ${freed} pieces.`);
   if (tooSmall.length) words.push(`${list(tooSmall)} would refuse: ${tooSmall.length > 1 ? "what they could make is below their smallest order" : "what it could make is below its smallest order"}.`);
   if (unknown.length && asked) words.push(`We have no quote from ${list(unknown)}, so ${unknown.length > 1 ? "they are" : "it is"} not counted.`);
+  // A workshop with new terms is not counted until the buyer takes them. Say so, because the total would be another one.
+  const waits = asked ? view.partners.filter((partner) => ["changed", "left_out"].includes(partner.answer) && !without.includes(partner.id) && typeof termsOf(partner, terms.sewingDays) !== "string" && !(setup.extra ?? []).some((item) => item.id === partner.id && item.pieces === pieces && item.sewingDays === terms.sewingDays)) : [];
+  if (waits.length) words.push(`This does not count ${list(waits.map((partner) => partner.name))}: ${waits.every((partner) => partner.answer === "left_out") ? "you plan without it" : `you have not taken ${waits.length > 1 ? "their" : "its"} new terms`}.`);
+  if (Object.keys(prices).length) words.push("Only the workshop itself can set its price.");
   if (other && asked) words.push("It uses the limits that our partners gave. They must answer again before it is an offer.");
   words.push(approvalNote(view), LABEL);
-  return { hypothetical: true, scenario, order: { pieces, days }, without, caps, withoutNames: gone, possible, couldMake: made, missing: trial.offer.missing, shares, total: possible ? trial.offer.total : null, difference: possible && !offer.missing ? trial.offer.total - offer.total : null, help, estimate: other, words: words.filter(Boolean).join(" "), label: LABEL };
+  return { hypothetical: true, scenario, order: { pieces, days }, without, caps, prices, withoutNames: gone, possible, couldMake: made, missing: trial.offer.missing, shares, total: possible ? trial.offer.total : null, difference: possible && !offer.missing ? trial.offer.total - offer.total : null, help, estimate: other, words: words.filter(Boolean).join(" "), label: LABEL };
 }
 
 // The smallest change that would make an impossible order possible: more days, or fewer pieces.
-export function wayOut(view, setup, { pieces, days, without = [], caps = {} }) {
-  const fits = (changes) => { const done = run(view, setup, { pieces, days, without, caps, ...changes }); return done.ok && !done.trial.offer.missing; };
+export function wayOut(view, setup, { pieces, days, without = [], caps = {}, prices = {} }) {
+  const fits = (changes) => { const done = run(view, setup, { pieces, days, without, caps, prices, ...changes }); return done.ok && !done.trial.offer.missing; };
   let more = null, fewer = null;
   for (let day = days + 1; day <= Math.min(days + 60, 365) && !more; day += 1) if (fits({ days: day })) more = day;
-  const best = run(view, setup, { pieces, days, without, caps });
+  const best = run(view, setup, { pieces, days, without, caps, prices });
   for (let count = best.ok ? pieces - best.trial.offer.missing : 0; count > 0 && !fewer; count -= 1) if (count < pieces && fits({ pieces: count })) fewer = count;
   if (!more && !fewer) return null;
   return { days: more, pieces: fewer, words: more && fewer ? `It would work with ${more} days, or with ${fewer} uniforms in ${days} days.` : more ? `It would work with ${more} days.` : `More days would not help. ${fewer} uniforms in ${days} days would work.` };

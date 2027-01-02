@@ -35,6 +35,8 @@ export const EMPTY = /^\W*(all )?(approved|accepted|confirmed|signed( off)?|chan
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked|told|informed|notified|sent|confirmed|signed)\b/i;
 // What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
 const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (you|us)|your (pieces|uniforms|order)|(them|it|these|those) (for|ready)|\d+ (pieces|uniforms|sets))\b|\b(accepted|agreed|said yes|confirmed|committed|signed)\b/i;
+// Nobody starts to cut or sew from this page, before or after an approval.
+const STARTED = /\b(begins?|began|begun|start(s|ed)?|is|are|has|have|already|now)\b[^.]*\b(?<!for )(cutting|sewing|stitching|production)\b(?! days?)/i, NOT_STARTED = /\b(nobody|nothing|no (one|workshop|partner)|not|never|cannot|once|if|would|until|days)\b|n['’]t\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // "Blue Thimble has left", when it has not. A sentence without a name speaks of any partner.
 const GONE = /\b(has|have) (left|withdrawn|dropped out|gone)\b|\b(refused|declined|rejected|withdrew)\b/i;
@@ -126,6 +128,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : claims(free, DONE) ? "an action that did not happen"
     : claims(free, MADE_UP) ? "a thing that nobody told us"
     : parts(free).some((part) => TOO_SURE.test(part)) ? "a promise that nobody can give"
+    : parts(free).some((part) => STARTED.test(part) && !NOT_STARTED.test(part)) ? "work that nobody started"
     : cheap(text) ? "a lowest total that our numbers do not show"
     : falseExit(free, view) ? "a workshop that did not leave or refuse"
     : allowed && strangeName(free, [facts, allowed, summary, question, explained]) ? "a name that we do not know"

@@ -30,10 +30,12 @@ export function readingFrom({ content, toolCalls }, about) {
   if (!value || typeof value !== "object" || !about.wants.includes(value.wants)) return null;
   const whole = (number, least, most) => (Number.isInteger(number) && number >= least && number <= most ? number : null), ids = about.partners.map((partner) => partner.id);
   const list = (items) => (Array.isArray(items) ? items : []);
+  // Real models put the goal or the budget inside a plan. It means the same there.
+  const inside = (name) => value[name] ?? list(value.plans).find((plan) => plan?.[name] !== undefined)?.[name];
   return {
     wants: value.wants, topics: [...new Set(list(value.topics).map(String).filter((name) => about.names.includes(name)))].slice(0, 3),
     plans: list(value.plans).filter((plan) => plan && typeof plan === "object").map((plan) => ({ pieces: whole(plan.pieces, 1, 5000), days: whole(plan.days, 1, 365), more_pieces: whole(plan.more_pieces, -5000, 5000), more_days: whole(plan.more_days, -365, 365), without: [...new Set(list(plan.without).filter((id) => ids.includes(id)))] })).filter((plan) => plan.pieces || plan.days || plan.more_pieces || plan.more_days || plan.without.length).slice(0, 3),
-    goal: about.goals?.includes(value.goal) ? value.goal : null, budget: whole(value.budget, 100, 1e8), goesOn: value.goes_on === true, workshop: ids.includes(value.workshop) ? value.workshop : null,
+    goal: about.goals?.includes(inside("goal")) ? inside("goal") : null, budget: whole(inside("budget"), 100, 1e8), goesOn: value.goes_on === true, workshop: ids.includes(value.workshop) ? value.workshop : null,
   };
 }
 

@@ -8,6 +8,7 @@ import { findOptions, GOALS } from "./options.js";
 import { wayOut, whatIf } from "./what-if.js";
 import { lowestNow } from "./lowest.js";
 import { conditional, YES_WORDS } from "./approval.js";
+import { readWorkshop } from "./one-workshop.js";
 import { fromChange, fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
 import { digits } from "./garments.js";
@@ -16,6 +17,7 @@ const REMEMBER = 3; // messages without a plan, after which the last plan is for
 const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore (that|it)|start (again|over)|(my|the) (real|actual|current|original|first) order|(go|going|back|return) (back )?to (my|the|what i) (order|really ordered)|what i (really |actually )?ordered)\b/i;
 
 const HOW = 'To make the change, press "Put these numbers in the order form" under this what-if. You see it there, and you confirm it.';
+const RESET = /\b(forget|scrap|ignore|cancel|never ?mind) (about )?(that|it|this|(the|my) (budget|last|other|money|idea|talk|first)\b)/i;
 const STATE = /\b(my|the|our) (real |actual )?(order|plan)\b[^?]*\bor\b[^?]*\b(idea|what.?if|guess|example|plan)\b|\b(just|only) (an idea|a what.?if|hypothetical)\b|\bwhat is (real|actual|hypothetical)\b|\b(did|has) (my|the) order change\b/i;
 
 const REFERS = /\b(that|this|those|them|then|(the|these) extra( ones)?|(the|these) (two|other ones)|of the two|both)\b/i;
@@ -88,7 +90,8 @@ export class Mind {
     return this.found ?? this.tried;
   }
   // A message that has one right answer, and it is ours: no plan, no tool and no words of a model take its place.
-  fixed() { return conditional(digits(this.question), this.view()); }
+  // Also a number whose owner is not clear: then the page asks, and nobody guesses.
+  fixed() { return conditional(digits(this.question), this.view()) ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
   // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
   // short question where every number has its place in the form, and for orders that nobody can give here.
   sure() {
@@ -99,16 +102,17 @@ export class Mind {
     if (this.arabic || questionsIn(question).length > 1 || /[,;]|\b(and|but|or)\b/i.test(words.replace(/^\s*(and|but|or)\b/i, "")) || words.split(/\s+/).length > 14) return false;
     const form = fromWords(question, view, this), numbers = (words.match(/\d+/g) ?? []).map(Number), base = this.plan?.order ?? view.job;
     if (!form || form.compare) return false;
-    const used = [form.pieces, form.days, form.budget, form.pieces - view.job.pieces, form.pieces - base.pieces, form.days - view.job.days, form.days - base.days, view.job.pieces, view.job.days, ...Object.values(form.caps ?? {})].map(Math.abs);
+    const used = [form.pieces, form.days, form.budget, form.pieces - view.job.pieces, form.pieces - base.pieces, form.days - view.job.days, form.days - base.days, view.job.pieces, view.job.days, ...Object.values(form.caps ?? {}), ...Object.values(form.prices ?? {})].map(Math.abs);
     return numbers.every((value) => used.includes(value)) && (numbers.length > 0 || form.without?.length > 0);
   }
   // "Forget that", "back to my order": the plan ends. "Back to the 480 idea": an earlier plan is active again.
   goesBack() {
     const { question } = this, words = digits(question), numbers = (words.match(/\d+/g) ?? []).map(Number), returns = /\b(go(ing)? back|back to|return to|again)\b/i.test(words) && /\b(idea|plan|one|version|option|scenario|first|previous|earlier)\b/i.test(words);
     if (AGAIN.test(words) && !returns && !numbers.some((value) => value !== this.view().job.pieces && value !== this.view().job.days)) { this.plan = null; return null; }
+    if (RESET.test(words) && !returns) { this.plan = null; return undefined; } // "Scrap that, 9 days": a new start from the order
     if (!returns) return undefined;
     const earlier = this.plans.filter((plan) => plan !== this.plan), match = numbers.length ? [...this.plans].reverse().find((plan) => numbers.some((value) => value === plan.order.pieces || value === plan.order.days)) : /\bfirst\b/i.test(words) ? this.plans[0] : earlier.at(-1);
-    return match ? whatIf(this.view(), this.rules(), { ...match.order, without: match.without, caps: match.caps }) : undefined;
+    return match ? whatIf(this.view(), this.rules(), { ...match.order, without: match.without, caps: match.caps, prices: match.prices }) : undefined;
   }
   // A plan that only the model sees must hold something that was said: a number, a workshop, or words
   // for more, less, sooner or money. When our patterns already know what the question is, it must be a number.
@@ -116,6 +120,8 @@ export class Mind {
     const numbers = /\d/.test(digits(this.question)) || saidIn(this.question)(0), named = this.view().partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(digits(this.question))), hits = relevant(digits(this.question), this.facts()), known = hits.length > 0;
     // A wish with a clear answer of its own is no plan: "make them do 300", "too expensive", "squeeze in 36 more".
     if (hits.some((item) => /^(ask: |nobody can do that here|only our partners|a number for one|why this order|approve again)/.test(item.topic))) return false;
+    // "What if Corner Loom and Blue both say goodbye?" The model says who is gone, and the message names them.
+    if (!form.goal && form.without.length && !form.pieces && !form.days && /\b(if|suppose|imagine|without)\b/i.test(this.question) && form.without.every((id) => new RegExp(`\\b${this.nameOf(id).split(" ")[0]}\\b`, "i").test(digits(this.question)))) return true;
     return form.goal ? !known || numbers : numbers || (!known && (named || Boolean(this.reading?.goesOn && this.plan)));
   }
 
@@ -125,7 +131,7 @@ export class Mind {
   aboutPlan(view) {
     const words = digits(this.question), { plan } = this;
     if (!plan?.order || this.age || !REFERS.test(words) || /\b(now|my order|(the|this|our) (order|offer|plan)|real)\b/i.test(words)) return null;
-    const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`, name = plan.scenario, label = "It is only a what-if. Your order has not changed.", nameOf = (id) => (id === this.lead.id ? "we" : this.nameOf(id)), changes = { ...plan.order, without: plan.without ?? [], caps: plan.caps ?? {} };
+    const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`, name = plan.scenario, label = "It is only a what-if. Your order has not changed.", nameOf = (id) => (id === this.lead.id ? "we" : this.nameOf(id)), changes = { ...plan.order, without: plan.without ?? [], caps: plan.caps ?? {}, prices: plan.prices ?? {} };
     if (/\b(two|both|which( one)?|better|worse|cheaper)\b/i.test(words) && /\b(two|both|of (them|those|these)|or the (first|other))\b/i.test(words)) {
       const [one, two] = this.plans.slice(-2); if (!two || one.total === null || two.total === null) return null;
       const low = one.total <= two.total ? one : two, high = low === one ? two : one;
