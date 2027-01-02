@@ -6,7 +6,7 @@ State: January 2, 2027. **Nothing was published, and nothing was merged.** This 
 
 The public sites show a version from about December 30. A judge without an AI key can change the order and read, but cannot get an offer: there is no "Ask without AI" on it. The rules ask for a project that judges can test for free until January 19, 3:00 am, Cairo time.
 
-## What was checked on a local copy of `ae69c1d`
+## What was checked on a local copy of `a4d3edb`
 
 `node tests/judge-walk.mjs KIT NODE_MODULES`: a fresh private session, no key, every address outside this computer blocked. **34 of 34.**
 
@@ -40,12 +40,12 @@ Not checked: the public internet, a real phone, a person who does not know the p
 
 | | Commit |
 | --- | --- |
-| Product to publish | `ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1`. Every later commit on `validation/offline-trust` changes only tests, papers, a preview setting and the workflow of the real-AI run |
+| Product to publish | `a4d3edb66c18f870a560b147e62af5499e4f1614`. Every later commit on `validation/offline-trust` changes only tests, papers, a preview setting and the workflow of the real-AI run |
 | Branch to merge | `validation/offline-trust` into `four-sites`. It is ahead and not behind, so it can go forward without a merge conflict |
 | `four-sites` now, and the way back | `783007b` |
 | `main` | `e715118`. Stays as it is |
 
-The version before these repairs, `795a5bc`, stays in the history.
+The version that the real AI was asked with in Step 1, `ae69c1d`, and the one before it, `795a5bc`, stay in the history. No real AI has seen `a4d3edb`.
 
 **The trial is isolated.** I built both variants. The trial build holds only `https://check. ...` addresses and no real one, and the real build holds no trial address. A browser keeps the records of each address apart, so an order in the trial never appears on the real sites. The trial addresses are public for anybody who knows them.
 

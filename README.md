@@ -83,6 +83,8 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/without-ai.mjs KIT MODULES
     node tests/trust-page.mjs KIT MODULES
     node tests/correction-page.mjs KIT MODULES
+    node tests/scope-page.mjs KIT MODULES
+    node tests/board-page.mjs KIT MODULES
     node tests/night-network.mjs KIT MODULES
     node tests/judge-walk.mjs KIT MODULES
     bash tests/outside-all.sh KIT MODULES
@@ -102,6 +104,8 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `recovery-page` and `recovery` | A partner leaves, makes less, raises its price, needs more time or goes silent. Plans with exact sums, a new approval, and old holds given back |
 | `trust-page` and `trust` | Who said what, the history before and after, and every right of every site |
 | `correction-page` | An approval does not go with a change, "lowest" is proved, and a workshop's limit is not the order: the mistakes of a real-AI run, with a scripted AI |
+| `scope-page`, and `scope` (in `*.test.mjs`) | An approval belongs to one named offer, and never to a what-if. With the words of the real failure V1 |
+| `board-page` | What a partner's agent invents, such as a button, is not on the partner board |
 | `judge-walk` | The whole order in a private browser session: no key, nothing saved before, and every address outside this computer blocked |
 | `defects` (in `*.test.mjs`) | Eight known errors of our own code, in many other words, and messages that must stay right |
 | `night-network` | One partner's website is missing, broken, offline or never answers. The others go on, and the page says what happened |

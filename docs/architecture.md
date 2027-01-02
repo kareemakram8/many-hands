@@ -109,6 +109,7 @@ Nothing is shared between browsers, so a hold here is a demo record.
 | `src/lead/js/what-if.js`, `options.js` | Other orders, with the same rules |
 | `src/lead/js/request.js`, `mind.js` | What a message means, and what the talk was about |
 | `src/lead/js/approval.js` | An approval belongs to one offer. No answer may say anything else |
+| `src/lead/js/scope.js` | Which offer does a message mean: the one on the page, a what-if, or not clear? Every approval and hold is named with its offer |
 | `src/lead/js/lowest.js` | The only place that decides if a total may be called the lowest |
 | `src/lead/js/asks.js`, `size.js` | What a length of time, a price for one, a new size of the order or a yes belongs to. For these questions only our own sentences are shown |
 | `src/lead/js/one-workshop.js` | Whose number is it: the order's, or one workshop's? If it is not clear, the page asks |

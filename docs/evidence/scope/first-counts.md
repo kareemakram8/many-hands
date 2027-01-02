@@ -64,7 +64,7 @@ Written and counted before each repair.
 | The buyer names the very offer that is approved (`SAME`) | 2 of 11 | 11 of 11 |
 | An order to change, after a what-if, must reach its window (`ORDERS`). **My own repair of V1 had broken this.** The tested version `ae69c1d` was right | 7 of 20 | 20 of 20 |
 | Another subject keeps its own answer (`OTHER`). **Also broken by my repair**, and right in `ae69c1d` (11 of 11) | 2 of 11 | 12 of 12, with one case more |
-| 5,760 mixed talks with a bare yes | 3,896 | 5,760 |
+| Mixed talks with a yes in unknown words | Shown to the buyer: 772 of the first 1,440, then 1,544 of 5,760 with more ways to say yes | 0 of 5,760 |
 
 The first was found by a longer talk in `scope.test.mjs`, the second by `scope-page.mjs` in the real pages, the third by saying 802 practice messages to both versions after a what-if and reading the differences. The rule tests were green each time.
 

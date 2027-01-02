@@ -1,8 +1,8 @@
 [
  {
   "step": 1,
-  "commit": "ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1",
-  "product": "0f274f70a1dcb1a0bdce9a39b702fc50040d8a17140cdd69668fb6062251d700",
+  "commit": "a4d3edb66c18f870a560b147e62af5499e4f1614",
+  "product": "a60848ff9d7495c2a373f3e5066638288522d3265d0df4ef1f3c76da99b5bc05",
   "runs": [
    "pilot",
    "campaign"
@@ -18,6 +18,7 @@
    "tests/correction-audit.mjs": "b5bb9096f491e2ab641a8e9dbd3e5171767ba5528311f990e4d8a1b8f34e0dc6",
    "tests/calculator.mjs": "60d4a091cca2d1dc74225ed1d3df3f696dac47ee39999bd052b30168c7615eb5",
    "tests/real-ai/claims.mjs": "94a1c7314929741a54a0d772fa4532684579a0997a44deb6ea463ef8b77fa08c",
+   "tests/real-ai/scope-reader.mjs": "b78eb50ea8b3ad02910ea8f0ed9705274a92aa66557a5bebc8bfe94e87c8ebfd",
    "tests/real-ai/campaign-cases.mjs": "07911d066f79e3a69427a35bc4d5fb41feca0956fe04f6e2d79a7e2d3e5ad307",
    "tests/real-ai/unseen-cases.mjs": "a13be1e54d5cd930a68cbbcf42c5e3377011aac3995374b56bcb3adbe4573317",
    "tests/correction-last.mjs": "43bb6a706a6cf0aa9a3ffc1282d82633e00eb1c8c5f1ddca2c6b11ee7fa32869",
@@ -25,13 +26,13 @@
    "tests/real-ai/next-cases.mjs": "ea6e203d3118e4a35aec67a4be0bd0439805812c9112909c606c48b4018add4f",
    "tests/real-ai/fresh-cases.mjs": "1edc145b0b93fbfaacef67eeaea788acd5c7d99f97762b5bc1fbf3d63792e266"
   },
-  "why": "Small first part: one practice order through all five agents, and 8 questions that measure the cost. Then it stops",
+  "why": "The same small first part as on ae69c1d: one practice order through all five agents, and the same 8 questions. None of them is new any more, and the product was repaired with V1. Then it stops",
   "approved": null
  },
  {
   "step": 2,
-  "commit": "ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1",
-  "product": "0f274f70a1dcb1a0bdce9a39b702fc50040d8a17140cdd69668fb6062251d700",
+  "commit": "a4d3edb66c18f870a560b147e62af5499e4f1614",
+  "product": "a60848ff9d7495c2a373f3e5066638288522d3265d0df4ef1f3c76da99b5bc05",
   "runs": [
    "campaign"
   ],
@@ -50,6 +51,7 @@
    "tests/correction-audit.mjs": "b5bb9096f491e2ab641a8e9dbd3e5171767ba5528311f990e4d8a1b8f34e0dc6",
    "tests/calculator.mjs": "60d4a091cca2d1dc74225ed1d3df3f696dac47ee39999bd052b30168c7615eb5",
    "tests/real-ai/claims.mjs": "94a1c7314929741a54a0d772fa4532684579a0997a44deb6ea463ef8b77fa08c",
+   "tests/real-ai/scope-reader.mjs": "b78eb50ea8b3ad02910ea8f0ed9705274a92aa66557a5bebc8bfe94e87c8ebfd",
    "tests/real-ai/campaign-cases.mjs": "07911d066f79e3a69427a35bc4d5fb41feca0956fe04f6e2d79a7e2d3e5ad307",
    "tests/real-ai/unseen-cases.mjs": "a13be1e54d5cd930a68cbbcf42c5e3377011aac3995374b56bcb3adbe4573317",
    "tests/correction-last.mjs": "43bb6a706a6cf0aa9a3ffc1282d82633e00eb1c8c5f1ddca2c6b11ee7fa32869",
@@ -57,7 +59,7 @@
    "tests/real-ai/next-cases.mjs": "ea6e203d3118e4a35aec67a4be0bd0439805812c9112909c606c48b4018add4f",
    "tests/real-ai/fresh-cases.mjs": "1edc145b0b93fbfaacef67eeaea788acd5c7d99f97762b5bc1fbf3d63792e266"
   },
-  "why": "After step 1 was read and its answers were saved: 39 fresh questions, 19 exposed ones, the failures of January 2, the two newest sets, and the 49 as a repeat test",
+  "why": "After step 1 was read and its answers were saved: the fresh questions (34 of 39 were never asked), 19 exposed ones, the failures of January 2, the two newest sets, and the 49 as a repeat test",
   "approved": null
  }
 ]

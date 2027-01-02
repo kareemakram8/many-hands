@@ -10,7 +10,7 @@ import { join } from "node:path";
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), read = (name) => readFileSync(join(ROOT, name), "utf8"), print = (name) => createHash("sha256").update(readFileSync(join(ROOT, name))).digest("hex");
 const { BOOK, batch } = await import("./real-ai/campaign.mjs"), next = await import("./real-ai/next-cases.mjs"), fresh = await import("./real-ai/fresh-cases.mjs"), { judge } = await import("./real-ai/talk-cases.mjs"), evaluate = await import("./real-ai/evaluate.mjs");
 
-test("product questions, old results and both evaluators are as they were frozen", () => { const freeze = JSON.parse(read("docs/version-freeze.json")); for (const part of ["firstEvaluator", "secondEvaluator", "newReader", "questions", "history"]) for (const [name, hash] of Object.entries(freeze[part])) assert.equal(print(name), hash, name); });
+test("product questions, old results and both evaluators are as they were frozen", () => { const freeze = JSON.parse(read("docs/version-freeze.json")); for (const part of ["firstEvaluator", "secondEvaluator", "newReader", "scopeReader", "questions", "history"]) for (const [name, hash] of Object.entries(freeze[part])) assert.equal(print(name), hash, name); });
 test("the workflow asks nothing without an approval, and the prepared requests have none", () => {
   const line = read(".github/workflows/real-ai.yml").match(/run: node -e '(const fs=[^']+)'/)[1], folder = mkdtempSync(join(tmpdir(), "request-")); mkdirSync(join(folder, "asked/tests/real-ai"), { recursive: true });
   const ask = (request) => { writeFileSync(join(folder, "asked/tests/real-ai/start.json"), JSON.stringify(request)); return spawnSync(process.execPath, ["-e", line], { cwd: folder, encoding: "utf8" }); };

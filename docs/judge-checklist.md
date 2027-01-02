@@ -24,7 +24,7 @@ Checked on January 2, 2027, against the public rules (https://cognizant-agenticw
 | Real coordination? | One question to three sites, one offer, new terms, a partner that leaves, a new approval, new holds | That holds are real reservations. They are demo records in one browser |
 | Rules in code? | No AI sets a price, a number, an approval or a hold | |
 | Open to others? | A separate Python program answers with A2A 1.0 and an open contract. Official A2A tools agree | Full A2A, MCP or every agentic website. We use the card, one message and errors |
-| Safe and reliable? | 359 rule tests, four browsers, dishonest partners, 500 random steps | That scripted tests prove a real AI |
+| Safe and reliable? | 376 rule tests, four browsers, dishonest partners, 500 random steps | That scripted tests prove a real AI |
 | With a real AI? | January 2: 134 of 162 questions right by fixed rules (127 by both of our checking programs), on the version **before** the corrections | A number for this version. There is none yet |
 | **Design.** A whole product? | One journey from order to holds, also without AI, on a phone and with a keyboard. Four clear identities | That people tested it. Nobody did yet |
 | **Impact.** A real problem? | A small workshop must say no to a big order, or give control to a platform | Demand, customers, partners or savings. We have no proof |

@@ -26,6 +26,14 @@ The new reader first asks what a sentence does: deny, ask, tell the next step, s
 
 It is used only for runs that save the order's record, so for the next run. Old runs are read as before.
 
+## V1: which offer is approved?
+
+"You approved the offer" was true for 10 days, and the talk was about 11. The original evaluator, the meaning evaluator and the claims reader all let it pass, because each of them asks if a sentence is true, and none asks **what it is about**.
+
+The three are unchanged. A fourth reader, `tests/real-ai/scope-reader.mjs`, looks at answers after a talk about another plan: a yes must carry the days, the pieces or the total of the real offer. It works only on later runs, and no old score was worked out again. On 24 labelled answers it finds 10 of 10 false ones and accuses none of 14 honest ones. The same author wrote both, so this is no independent number.
+
+It cannot see a yes to the wrong offer when both are named, a long sentence that only sounds like a yes, or a talk that names the other plan in words that it does not know.
+
 ## What nobody but a person finds
 
 - A wrong reason: "It is dearer because its cotton comes from Giza".

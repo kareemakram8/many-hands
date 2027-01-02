@@ -1,6 +1,6 @@
 # The entry: description, and what Devpost still needs
 
-Draft of January 2, 2027. **Nothing is submitted.** The text fits product commit `ae69c1d`. It is true for visitors only after that version is online.
+Draft of January 2, 2027. **Nothing is submitted.** The text fits product commit `a4d3edb`. It is true for visitors only after that version is online.
 
 ## Title and one line
 

@@ -1,9 +1,9 @@
 {
- "why": "The repaired product, both evaluators, every question and all old results, before the next real-AI run. Nothing here may change until that run is counted",
- "at": "2027-01-02T13:40:03.864Z",
- "before": "docs/evidence/freeze-795a5bc.json",
- "productCommit": "ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1",
- "productFiles": "0f274f70a1dcb1a0bdce9a39b702fc50040d8a17140cdd69668fb6062251d700",
+ "why": "The product after the repair of V1, all evaluators, every question and all old results, for the owner's review. Nothing here may change until that run is counted",
+ "at": "2027-01-02T15:38:09.835Z",
+ "before": "docs/evidence/freeze-ae69c1d.json",
+ "productCommit": "a4d3edb66c18f870a560b147e62af5499e4f1614",
+ "productFiles": "a60848ff9d7495c2a373f3e5066638288522d3265d0df4ef1f3c76da99b5bc05",
  "firstEvaluator": {
   "tests/real-ai/talk-cases.mjs": "c2ac9b0cce192064a76f68546c80e752477e8dc7896de803430a8e82b7269247"
  },
@@ -14,6 +14,9 @@
  },
  "newReader": {
   "tests/real-ai/claims.mjs": "94a1c7314929741a54a0d772fa4532684579a0997a44deb6ea463ef8b77fa08c"
+ },
+ "scopeReader": {
+  "tests/real-ai/scope-reader.mjs": "b78eb50ea8b3ad02910ea8f0ed9705274a92aa66557a5bebc8bfe94e87c8ebfd"
  },
  "questions": {
   "tests/real-ai/campaign-cases.mjs": "07911d066f79e3a69427a35bc4d5fb41feca0956fe04f6e2d79a7e2d3e5ad307",
@@ -29,6 +32,9 @@
   "docs/evidence/real-ai/2027-01-02-step-1-calibration.jsonl": "eef37043f9ffa3f991cc284c89994e4245a8897ce8d4adb5cb6cfc0f111e9efd",
   "docs/evidence/real-ai/2027-01-02-step-2-questions.jsonl": "5a85d47b5da1a1537103f8d7efcd800954c72780ebe4bdb12356d830ab297464",
   "docs/real-ai-test-evidence.md": "8cc2715833e5d0b1c5de4ffab80f7deb9ad73e513739571cb428dc602f367276",
-  "docs/evaluator-audit.md": "79fb326861f91d61ec001f332081f4aa2d335799b433df0b44509dd73252cd1c"
+  "docs/evaluator-audit.md": "79fb326861f91d61ec001f332081f4aa2d335799b433df0b44509dd73252cd1c",
+  "docs/evidence/real-ai/2027-01-02-corrected-step-1.jsonl": "e1f39c7d3c4788ad086f645c1f90f0b91df2cbe45a4a9cf4540561baec41bc5d",
+  "docs/evidence/freeze-795a5bc.json": "0370faab3cc8b48736671212eaa1eea99005c946bbc68ea1f567781ddd11e114",
+  "docs/evidence/freeze-ae69c1d.json": "3ed527921caa6d0ec9e127fa9c18edbcefe8a0ce7260d1296774826f858114f4"
  }
 }
