@@ -13,10 +13,10 @@ export const linesOf = (list) => list.flatMap((file) => readFileSync(file, "utf8
 // What the second evaluator gets: the talk, the answer and the order's record. Nothing of the first verdict, its rules or its name.
 export const forSecond = ({ asked, answer, earlier, orderBefore, orderAfter, state, shop, view }) => ({ asked, answer, earlier: (earlier ?? []).map(({ said }) => ({ said })), ...(state === "liar" ? {} : { orderBefore, orderAfter }), state, shop, view }); // a whole order begins without quotes, so its record must change
 export async function second(record) {
-  const { meaning, atPartner, atShop, second: old } = await import("./meaning.mjs");
+  const { meaning, atPartner, atShop, second: old } = await import("./meaning.mjs"), { claims } = await import("./claims.mjs");
   if (!record.view) return old(record); // older runs did not save the order's record: it is played again
   const shops = [{ pace: 20, most: 200, least: 50 }, { pace: 18, most: 180, least: 40 }, { pace: 20, most: 200, least: 30 }];
-  return record.state === "partners" ? [...meaning(record, null), ...[330, 350, 365].flatMap((price) => atPartner(record, price)), ...(shops[record.shop] ? atShop(record, shops[record.shop]) : [])] : meaning(record, record.view);
+  return record.state === "partners" ? [...meaning(record, null), ...[330, 350, 365].flatMap((price) => atPartner(record, price)), ...(shops[record.shop] ? atShop(record, shops[record.shop]) : [])] : [...meaning(record, record.view), ...claims(record, record.view)]; // claims.mjs: only for runs that saved the order's record, so old scores stay
 }
 
 // Why a person must read an answer. Written before the run. When in doubt, it is on the list.
