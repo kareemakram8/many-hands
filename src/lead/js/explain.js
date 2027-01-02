@@ -206,6 +206,8 @@ export function resolve(question, view, last) {
   if (view.partners.some((item) => new RegExp(`\\b${item.name.split(" ")[0]}\\b`, "i").test(words))) return words;
   if (/^\s*(why )?(is|was|does|did|has) it (so )?(expensive|cost|much|cheap)/i.test(words) || /\bwhy is (it|this) so (expensive|much)\b|\bhow much (is|does|would) (it|this|everything|all of it) (cost )?(now|in total|all together|altogether)\b/i.test(words)) return "Why is the total price so high?";
   if (partner && OTHER.test(words)) { const rest = view.partners.filter((item) => item.id !== last && item.answer === "offered"), used = rest.filter((item) => item.share); return `${words} (${(used.length ? used : rest).map((item) => item.name).join(" and ")})`; }
+  // "What fabric is it?" after a talk about Safsaf: the uniform, and not the workshop.
+  if (/\b(fabric|cotton|colou?rs?|sizes?|garment|specification)\b/i.test(words) && !/\b(they|them|their)\b/i.test(words)) return words;
   return partner && POINTS.test(words) ? `${words} (${partner.name})` : words;
 }
 export const mentioned = (text, view) => view.partners.map((partner) => ({ id: partner.id, at: String(text).toLowerCase().lastIndexOf(partner.name.split(" ")[0].toLowerCase()) })).filter((item) => item.at >= 0).sort((a, b) => b.at - a.at)[0]?.id ?? null;

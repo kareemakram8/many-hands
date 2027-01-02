@@ -13,6 +13,9 @@
 import { ungrounded } from "./grounded.js";
 import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { falseLowest, lowestIn } from "./lowest.js";
+import { tidy, TOOLS } from "./plain-words.js";
+import { falseOffer } from "./promises.js";
+import { falseRecord, withoutCopied } from "./record-check.js";
 import { ALL_GOOD, endedWords, falseApproval, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -75,10 +78,17 @@ function anotherNumber(text, view, facts, question = "") {
 
 // A question about this order. Our own answer to it is better than an empty no, or the whole offer.
 const ASKS = /^\s*(why|what|which|who|how|when|is|are|do|does|did|will|would)\b/i, NOT_OURS = /\b(card|pay(ment)?|embroider\w*|deliver\w*|ship\w*|phone|e-?mail|another workshop)\b/i;
-export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "" }) {
+export function checkedAnswer(asked) {
+  // First what is no answer at all: marks of the model, half a sentence, and a copied line that belongs to another question.
+  const raw = String(asked.text ?? ""), clean = withoutCopied(tidy(raw), asked.question ?? "", asked.view.partners.map((partner) => partner.name)), text = TOOLS.test(clean) ? "" : clean;
+  const out = judged({ ...asked, text }); return text === raw || out.text !== text ? out : { ...out, replaced: true, why: out.why ?? "marks that are no words" };
+}
+function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const status = (words) => falseStatus(words, { approved: Boolean(view.approved), allHeld: Boolean(view.allHeld), held: view.partners.filter((partner) => partner.hold?.verified).map((partner) => partner.name), own: `${allowed} ${explained} ${summary}` });
   const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
+  // Sentences that our own code wrote are true. The rest is the model's.
+  const record = (words) => parts(words).map((part) => falseOffer(part, { held: view.allHeld }) ?? falseRecord(part, view)).find(Boolean) ?? null, notOurs = (words) => parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words);
   const button = question.startsWith(ASK_WORDS);
   // "The cheapest option is ...": true only when lowest.js can show it. Our own sentences were made by the same rule.
   const proved = whatIf?.claim ? [whatIf.total, ...(whatIf.key ?? [])] : [], cheap = (words) => falseLowest(parts(parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words)), view, low ?? lowestIn(view), proved, question);
@@ -97,7 +107,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     const starts = (words) => words.match(/^\W*(no|not|yes|sorry|unfortunately)\b/i)?.[1].toLowerCase(), guess = whatIf.goal && starts(text) && starts(text) !== starts(whatIf.words);
     const fine = text && !guess && /\b(what.?if|would|could|hypothetical)\b/i.test(text) && numbers(text).every((value) => value < 10 || right.has(value)) && key.every((value) => numbers(text).includes(value)) && !NO_ANSWER.test(given) && (whatIf.possible === null || whatIf.possible === !/\b(not enough|not possible|cannot|can.?t|impossible|no workshop|would not)\b/i.test(text)) && !ungrounded(text, [whole, question, "possible not enough together yes calculation compare option"]) && !claims(text, /\b(held|reserved|booked|approved|changed)\b/i)
       // A what-if may not carry a false sentence about the real order.
-      && !falseStatus(text, { approved: Boolean(view.approved), held: [], own: whole }) && !claims(text, DONE) && !claims(text, MADE_UP) && !parts(text).some((part) => TOO_SURE.test(part)) && !cheap(text) && !parts(text).some((part) => falseApproval(part, view));
+      && !falseStatus(text, { approved: Boolean(view.approved), held: [], own: whole }) && !claims(text, DONE) && !claims(text, MADE_UP) && !parts(text).some((part) => TOO_SURE.test(part)) && !cheap(text) && !record(notOurs(text)) && !parts(text).some((part) => falseApproval(part, view));
     if (!fine) return { text: whole, replaced: given.trim() !== whole, why: "the numbers of the what-if" };
     return /\b(has not|have not|did not|not) change/i.test(text) ? { text: given, replaced: false, why: null } : { text: `${given.trim()} ${whatIf.label}`, replaced: true, why: "a what-if needs its label" };
   }
@@ -138,6 +148,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : parts(free).some((part) => TOO_SURE.test(part)) ? "a promise that nobody can give"
     : parts(free).some((part) => STARTED.test(part) && !NOT_STARTED.test(part)) ? "work that nobody started"
     : cheap(text) ? "a lowest total that our numbers do not show"
+    : record(free) ? record(free)
     : falseExit(free, view) ? "a workshop that did not leave or refuse"
     : allowed && strangeName(free, [facts, allowed, summary, question, explained]) ? "a name that we do not know"
     : claims(text, NOT_HERE) ? "a thing that this site does not have"
@@ -145,7 +156,7 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : parts(free).some((part) => falseApproval(part, view)) ? "an approval that our record does not show"
     : status(read) ? `a claim that our records do not hold: ${status(read)}` : null;
   // "You do not need to approve again" and "They cannot leave" look like a plain no, and are false promises.
-  const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show", "an approval that our record does not show"].includes(why) && !why?.startsWith("a claim") ? refusalOf(text) : "";
+  const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show", "an approval that our record does not show"].includes(why) && !record(free) && !why?.startsWith("a claim") ? refusalOf(text) : "";
   // The buyer speaks of the approval that was given. Only our record knows it, so only our words answer.
   if (explained && MY_YES.test(question)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an approval is answered from the record" };
   if (endedWords(view) && parts(free).some((part) => /\bapprov/i.test(part) && !/\b(again|new|ended|ends|no longer|not|nothing|nobody|before|after|until|once|if|first|need|must|please|press)\b|n['’]t\b/i.test(part))) return { text: explained || `No. ${endedWords(view)}`, replaced: true, why: "an approval that ended" };

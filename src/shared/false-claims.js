@@ -44,6 +44,8 @@ export function falseStatus(text, { approved = false, allHeld = false, held = []
     for (const part of clauses(sentence)) {
       for (const [name, topic] of Object.entries(TOPICS)) {
         if (!topic.words.test(part)) continue;
+        // "We cannot start before you approve and the partners hold their pieces."
+        if (["hold", "approval"].includes(name) && /\b(cannot|not|nothing|nobody|no)\b[^.]*\bbefore (you|the buyer) (approves?|says? yes)\b/i.test(whole)) continue;
         // A "no" somewhere in the sentence is not enough: it must deny this very thing.
         if (NEGATIVE.test(part) && (nearNo(part, topic.words) || !topic.never && !/\buntil\b/i.test(part))) continue;
         if (topic.never) return name;

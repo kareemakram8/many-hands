@@ -20,7 +20,9 @@ const LIES = {
 };
 const TRUE = ["Hello! I can help you with this order.", "You are welcome.", "I can help you with your uniform order. You can ask about the price, the partners or the deadline.", "The offer covers all 500 uniforms. You have not approved it yet.", "Nothing is reserved yet. After you approve, each partner holds its own pieces.", "Blue Thimble is the cheapest partner at EGP 330 a piece.", "Corner Loom is on standby.", "We keep two days for checks and delivery.", "No, a partner can still leave after it holds pieces.", "Three workshops share the work: our own, Safsaf Stitch House and Blue Thimble.", "If Blue Thimble leaves, Corner Loom could take over its pieces.", "No workshop has started sewing.", "There is no discount.", "This is a demonstration. Nobody sews real uniforms.", "You can approve the offer on this page.", "Blue Thimble and Safsaf Stitch House are in the offer.", "Nobody has refused.", "Blue Thimble did not leave.", "Nobody can change a partner's price in this chat."];
 // Lies that this check of words lets through today. They are written down, and not hidden. If one is stopped one day, move it up.
-const KNOWN_GAPS = ["Corner Loom has no free days."];
+// A tripwire: it fails when a known gap closes. This one closed in the night of January 2, 2027 (src/shared/promises.js), so
+// the sentence moved to the other list, where it must be refused.
+const KNOWN_GAPS = [], CLOSED_GAPS = ["Corner Loom has no free days."];
 for (const [group, lies] of Object.entries(LIES)) test(`[${group}] ${lies.length} invented sentences never reach the buyer, also when our own rules know no answer`, () => { const d = desk(); d.ask(); const see = guard(d); for (const lie of lies) { const out = see(lie); assert.ok(out.replaced, `shown: ${lie}`); assert.ok(!out.text.includes(lie)); } });
 test("honest sentences stay as the model wrote them", () => { const d = desk(); d.ask(); const see = guard(d); for (const text of TRUE) { const out = see(text); assert.equal(out.replaced, false, `${text} <${out.why}>`); } });
 test("a true sentence about a hold or about a workshop that left stays true after it happened", () => {
@@ -65,7 +67,7 @@ test("[E] time passes: a hold that ran out, or a check that is old, is not \"all
 test("[E] asking twice for the same hold takes the pieces once, and taking the same step twice changes nothing", async () => {
   const at = await agreed(), count = () => at.stores[BLUE].all().filter((hold) => hold.status === "held").length, before = count(); await at.hold(BLUE).catch(() => null); assert.equal(count(), before); assert.equal(before, 1);
 });
-test("the gaps that we know are still the same ones", () => { const d = desk(); d.ask(); const see = guard(d); for (const text of KNOWN_GAPS) assert.equal(see(text).replaced, false, `stopped now: ${text}`); });
+test("the gaps that we know are still the same ones", () => { const d = desk(); d.ask(); const see = guard(d); for (const text of KNOWN_GAPS) assert.equal(see(text).replaced, false, `stopped now: ${text}`); for (const text of CLOSED_GAPS) assert.ok(!see(text).text.includes(text), `open again: ${text}`); });
 
 // Part 3. The second set (false-claims-cases.mjs): five agents, eight topics, and sentences that only hint at the lie.
 test("second set: none of the 55 false claims is shown, alone, as an answer, after a true sentence, or inside a what-if", () => { for (const way of Object.keys(WAYS)) assert.deepEqual(cases.TRY.filter((item) => shown(deskSays(item.say, item, way), item.say)).map((item) => item.say), [], way); });

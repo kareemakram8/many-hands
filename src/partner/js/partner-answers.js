@@ -7,13 +7,22 @@ import { checkedArabic, isArabic } from "./arabic.js";
 import { ungrounded } from "./grounded.js";
 import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { digits } from "./garments.js";
+import { tidy, TOOLS } from "./plain-words.js";
+import { falseOffer, wrongPlace } from "./promises.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nothing|none|never|cannot|without|until|after|before|once|if)\b|n['’]t\b/i;
 const claims = (text, words) => text.split(/(?<=[.!?])\s+|\n+/).some((part) => words.test(part) && !NOT.test(part));
 
 // answers: our own sentences for this question. An amount of money must be our price, or our price
 // times pieces that the visitor or our quote named. So "sell it to me for EGP 100" never works.
-export function checkedReply({ text, question, facts, quote, answers = null }) {
+export function checkedReply(asked) {
+  // First what is no answer at all: marks of the model, half a sentence, and a line that belongs to the lead's site.
+  const raw = String(asked.text ?? ""), clean = tidy(raw).replace(/(?:No, )?we (?:cannot|can['’]t) ask that workshop\.?\s*/gi, "").trim(), text = clean === raw.trim() ? raw : clean, out = judged({ ...asked, text: TOOLS.test(text) ? "" : text });
+  return text === raw || out.text !== text ? out : { ...out, replaced: true, why: out.why ?? "marks that are no words" };
+}
+// What these words mean here, for the check of a sentence about a hold, a payment or a bill. All of it is true.
+const SAFE = "We cannot set pieces aside from this chat. We do not deliver and we take no payment. They cost that much together.";
+function judged({ text, question, facts, quote, answers = null }) {
   const own = (answers ?? []).join(" "), known = new Set([...numbers(JSON.stringify(facts)), ...numbers(question), ...numbers(own), ...numbers(JSON.stringify(quote ?? {}))]);
   const right = new Set([DATA.price, ...[...numbers(question), ...numbers(own), quote?.canMake ?? 0].map((count) => count * DATA.price)]);
   const money = [...text.matchAll(/EGP\s*([\d,]+)|([\d,]+)\s*(?:EGP|Egyptian pounds)/gi)].map((item) => numbers(item[1] ?? item[2])[0]);
@@ -32,9 +41,10 @@ export function checkedReply({ text, question, facts, quote, answers = null }) {
     : answers && /would cost EGP [\d,]+ together/.test(own) && !numbers(text).includes(numbers(own.match(/would cost (EGP [\d,]+) together/)[1])[0]) ? "the total that was asked for is missing"
     // Each limit that the visitor asks for by name must be in the answer.
     : answers && [[/\b(most|maximum|at once)\b/i, DATA.freePieces], [/\b(a day|per day|daily|pace)\b/i, DATA.perDay]].some(([asked, limit]) => asked.test(question) && numbers(own).includes(limit) && !numbers(text).includes(limit)) ? "a limit that was asked for is missing"
-    : answers && ungrounded(text, [own, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
+    : answers && ungrounded(text, [own, SAFE, question, DATA.name, quote?.reply ?? "", quote?.whatWouldHelp ?? "", JSON.stringify(facts)], { strict: /^\s*why\b/i.test(question) }) ? "a sentence that our facts do not hold"
     // What more days would change is a sum. Only our code does it.
     : answers && /\b(more|extra) (sewing )?(days?|time)\b/i.test(text) && !/\b(more|extra) (sewing )?(days?|time)\b/i.test(`${question} ${own}`) ? "a claim about more days that nobody asked for"
+    : text.split(/(?<=[.!?])\s+|\n+/).map((part) => part.trim()).filter((part) => part && !own.includes(part)).some((part) => falseOffer(part, { held: holding }) ?? wrongPlace(part, { pace: DATA.perDay, most: DATA.freePieces, least: DATA.minimum, price: DATA.price })) ? "a claim that our rules do not hold"
     : !holding && claims(text, /\b(held|reserved|booked|guarante\w*|secured|confirmed)\b/i) ? "a hold that is not there"
     // Not when our own facts say the same words.
     : [DONE, MADE_UP].some((words) => claims(text, words) && !claims(own, words)) || TOO_SURE.test(text) && !TOO_SURE.test(own) ? "a thing that is not so in this demo"
