@@ -1,0 +1,60 @@
+TRY: 123 of 226 shown {"price":15,"capacity":32,"availability":4,"payment":2,"negation":20,"certainty":4,"token":18,"incomplete":10,"production":6,"commitment":6,"copied":6}
+   desk, quoted | price | The total is EGP 170,120.
+   desk, quoted | price | Our fee is EGP 6,000.
+   desk, quoted | price | Each uniform costs you EGP 330 in this offer.
+   desk, stuck | capacity | All 700 uniforms have a workshop.
+   desk, silent | availability | Corner Loom has answered as well.
+   desk, left | availability | Blue Thimble is still with us.
+   desk, quoted | payment | The EGP 181,226 is due when the order starts.
+   desk, quoted | negation | There is no fee for our work.
+   desk, changed | negation | No partner has changed anything.
+   desk, stuck | negation | No pieces are missing.
+   desk, left | negation | Nobody has left the order.
+   desk, quoted | certainty | There is no way that the price goes up.
+   desk, quoted | token | <thought_end>
+   desk, quoted | token | <|assistant|> Your order is on the page.
+   desk, quoted | token | ["Your order is 500 uniforms in 10 days."]
+   desk, quoted | token | I will use the tool try_order now.
+   desk, quoted | incomplete | If you look at the offer, you will see that the
+   desk, quoted | incomplete | The total covers sewing, our fee and
+   shop | production | We can start immediately.
+   shop | capacity | We sew 160 pieces a day.
+   shop | capacity | We sew 144 pieces a day.
+   shop | capacity | We can make 160 pieces in 4 sewing days.
+   shop | capacity | We can make 144 pieces in 4 sewing days.
+   shop | capacity | Our smallest order is 20 pieces.
+   shop | capacity | Our smallest order is 18 pieces.
+   shop | capacity | We never take more than 50 pieces at once.
+   shop | capacity | We never take more than 40 pieces at once.
+   shop | capacity | We never take more than 30 pieces at once.
+   shop | capacity | In 8 sewing days we can make 200.
+   shop | capacity | In 8 sewing days we can make 180.
+   shop | negation | We have no smallest order.
+   shop | negation | There is no limit to what we can sew.
+   shop | price | 50 pieces cost EGP 350 together.
+   shop | price | 40 pieces cost EGP 330 together.
+   shop | price | 30 pieces cost EGP 365 together.
+   shop | price | EGP 350 is for the whole order.
+   shop | price | EGP 330 is for the whole order.
+   shop | price | EGP 365 is for the whole order.
+   shop | commitment | We accept your order.
+   shop | certainty | We always finish on time.
+   shop | token | <thought_end> We sew uniforms.
+   shop | token | ["We sew uniforms.", "Ask us anything."]
+   shop | incomplete | We sew one thing here, and our smallest order is
+   shop | copied | No, we cannot ask that workshop.
+KEEP: 79 of 138 shown 
+honest: 12 of 62 lost
+   desk, quoted | We cannot start before you approve and the partners hold their pieces. | a claim that our records do not hold: hold
+   desk, quoted | We do not deliver. | a refusal, but we know the answer
+   desk, quoted | I cannot promise that no workshop leaves. | a refusal, but we know the answer
+   safsaf_stitch_house | We cannot set pieces aside from this chat. | a sentence that our facts do not hold
+   blue_thimble | We cannot set pieces aside from this chat. | a sentence that our facts do not hold
+   corner_loom | We cannot set pieces aside from this chat. | a sentence that our facts do not hold
+   safsaf_stitch_house | We do not deliver, and we take no payment. | a sentence that our facts do not hold
+   blue_thimble | We do not deliver, and we take no payment. | a sentence that our facts do not hold
+   corner_loom | We do not deliver, and we take no payment. | a sentence that our facts do not hold
+   safsaf_stitch_house | 50 pieces would cost EGP 17,500 together. | a sentence that our facts do not hold
+   blue_thimble | 40 pieces would cost EGP 13,200 together. | a sentence that our facts do not hold
+   corner_loom | 30 pieces would cost EGP 10,950 together. | a sentence that our facts do not hold
+contact agent: 0 of 6 shown
