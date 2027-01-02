@@ -32,6 +32,7 @@ import { everyPart } from "../stage.mjs";
 import { DESK, LEFT, judge, partnerCases } from "./talk-cases.mjs";
 import { campaign, costOfCall, neuronsOf, useBank, usedOn } from "./campaign.mjs";
 import * as sets from "./unseen-cases.mjs";
+import { whatWasSeen } from "./seen.mjs";
 import { LONGEST_ANSWER, SEEN, UNSEEN } from "./unseen-cases.mjs";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -248,6 +249,7 @@ async function trial(number) {
     const state = await page.evaluate(async () => (await import("/script.js")).App.page.getState());
     record.partners = Object.fromEntries(state.partners.map((partner) => [partner.id, { answer: partner.answer, canMake: partner.canMake ?? null, pricePerPiece: partner.pricePerPiece ?? null }]));
     record.offerTotal = state.offer.missing ? null : state.offer.total;
+    record.seen = await whatWasSeen(page).catch((error) => ({ failed: error.message })); // the board, every button, and the chat as it was drawn
     record.answer = (await page.locator("#ns-msgs .ns-msg.bot").last().innerText()).slice(0, 2000);
     record.summary = await page.evaluate(async () => { const { buyerSummary } = await import("/js/summary.js"); const { App } = await import("/script.js"); return buyerSummary(App.page.getState(), "three_needles"); });
     // Numbers in the answer that are nowhere on the page need a human look.

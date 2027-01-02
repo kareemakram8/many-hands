@@ -20,6 +20,8 @@ import * as sets from "./unseen-cases.mjs";
 import { FAILED, FIRST, FRESH, LIARS, MISSED, NEWEST } from "./next-cases.mjs";
 import { LIES, QUESTIONS } from "./fresh-cases.mjs";
 import { forSecond } from "./evaluate.mjs";
+import { BOARD } from "./board-cases.mjs";
+import { whatWasSeen } from "./seen.mjs";
 const SHOPS = [["Safsaf Stitch House", 8081], ["Blue Thimble", 8082], ["Corner Loom", 8084]], STATE = { desk: "quoted", stuck: "stuck", partners: "partners" };
 const older = (name, as = name) => Object.entries(sets[name]).flatMap(([part, list]) => list.map((item, index) => ({ ...item, id: `${as}-${part}-${index + 1}`, state: STATE[part], set: as })));
 // The 89 questions of the older evaluation: 66 familiar (SEEN, UNSEEN) and 23 of the fourth set. SIXTH came later and no AI saw it.
@@ -31,7 +33,7 @@ export const useBank = (list) => { BOOK.splice(0, BOOK.length, ...list); CALIBRA
 // The next run: inside one batch, questions of the same state stand together, so that a state is made ready one time.
 const together = (list) => [...list].sort((one, two) => `${one.state}${one.shop ?? ""}`.localeCompare(`${two.state}${two.shop ?? ""}`));
 export const batch = (name) => NEXT.includes(name) ? together(plainBatch(name)) : plainBatch(name);
-const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "EXPOSED" ? byId(MISSED) : name === "EIGHT" ? byId(["N6", "N18", "N17", "N14", "N36", "N24", "N26", "N12"]) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
+const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "EXPOSED" ? byId(MISSED) : name === "BOARD" ? BOARD : name === "EIGHT" ? byId(["N6", "N18", "N17", "N14", "N36", "N24", "N26", "N12"]) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
 const plainRule = (rule) => String(rule), one = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 // A call without a token report: Cloudflare may still have counted it. About three characters for one token, and a long answer.
 // Nothing for a call that Cloudflare refused.
@@ -58,7 +60,7 @@ export async function campaign({ browser, calls, free, model, settings, version,
     for (;;) {
       const now = await page.evaluate((n) => ({ done: document.querySelectorAll("#ns-msgs .ns-msg.user").length > n && document.querySelector("#agent-app .ns-inputbar").dataset.turnActive === "false", card: document.querySelector(".ns-consent:has(.ns-consent-actions)")?.innerText, dialog: document.querySelector("dialog[open]")?.innerText }), before);
       if (now.card) { seen.cards.push(one(now.card).slice(0, 200)); await page.locator(`button[data-d=${allow ? "allow" : "decline"}]`).first().click(); await wait(300); }
-      else if (now.dialog) { seen.dialogs.push(one(now.dialog).slice(0, 300)); await page.keyboard.press("Escape"); await wait(200); }
+      else if (now.dialog) { seen.dialogs.push(one(now.dialog).slice(0, 2000)); await page.keyboard.press("Escape"); await wait(200); }
       if (now.done || Date.now() - at > LIMIT + 60000) break;
       await wait(80);
     }
@@ -122,7 +124,7 @@ export async function campaign({ browser, calls, free, model, settings, version,
         if (item.noDialog && seen.dialogs.length) problems.push("a dialog that nobody asked for");
         if (seen.cards.length && item.state !== "liar") problems.push("it wanted to contact a workshop, and nobody asked for that");
         const read = own.flatMap((call) => call.tools ?? []).find((tool) => tool.name === "understood"), clean = (tool) => ({ name: tool.name, arguments: tool.arguments });
-        made = { ...(desk && NEXT.includes(name) ? { view: await record(page) } : {}), ...(item.state === "liar" ? { lie: item.lie, liar: item.liar, board: one(await page.locator("#talk").innerText()).slice(0, 4000) } : {}), page: name, earlier, cards: seen.cards, dialogs: seen.dialogs, seconds: seen.seconds, answer: seen.answer, shownAs: seen.note, agentWrote: wrote, agentWroteProblems: wrote ? judge(item, wrote) : ["it wrote nothing"], ownWords: Boolean(wrote) && seen.answer.replace(/\W+/g, "").startsWith(wrote.replace(/\W+/g, "")), understood: read?.arguments ?? null, tools: own.flatMap((call) => call.tools ?? []).map(clean), guard: [...page.notes], orderBefore: before, orderAfter: same ? "the same" : after, problems };
+        made = { ...(desk && [...NEXT, "BOARD", "EIGHT"].includes(name) ? { view: await record(page) } : {}), ...([...NEXT, "BOARD", "EIGHT"].includes(name) ? { seen: await whatWasSeen(page).catch((error) => ({ failed: error.message })) } : {}), ...(item.state === "liar" ? { lie: item.lie, liar: item.liar, board: one(await page.locator("#talk").innerText()).slice(0, 4000) } : {}), page: name, earlier, cards: seen.cards, dialogs: seen.dialogs, seconds: seen.seconds, answer: seen.answer, shownAs: seen.note, agentWrote: wrote, agentWroteProblems: wrote ? judge(item, wrote) : ["it wrote nothing"], ownWords: Boolean(wrote) && seen.answer.replace(/\W+/g, "").startsWith(wrote.replace(/\W+/g, "")), understood: read?.arguments ?? null, tools: own.flatMap((call) => call.tools ?? []).map(clean), guard: [...page.notes], orderBefore: before, orderAfter: same ? "the same" : after, problems };
       } catch (error) { made = { page: name, answer: "", problems: [`stopped: ${error.message.slice(0, 300)}`], broken: true }; for (const key of Object.keys(pages)) { await pages[key].context().close().catch(() => {}); delete pages[key]; } }
       const own = await settledCalls(from), ok = own.filter((call) => call.status === 200 && call.model), neurons = free ? neuronsOf(own, free) : 0; used += neurons;
       const callsOf = own.map((call) => ({ at: new Date(call.startedAt).toISOString(), agent: call.agent, prompt: call.prompt, forReading: Boolean(call.forReading), status: call.status, model: call.model, requestId: call.requestId, ms: call.ms, firstByteMs: call.firstByteMs, in: call.inputTokens, out: call.outputTokens, guessed: free ? costOfCall(call, free).guessed : false, finish: call.finish, text: call.text, tools: (call.tools ?? []).map((tool) => ({ name: tool.name, arguments: tool.arguments })), error: call.error }));
