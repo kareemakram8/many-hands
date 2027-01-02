@@ -1,0 +1,10 @@
+{
+ "why": "Written before the fresh questions of the next real-AI run. Nothing here may change until that run is counted",
+ "at": "2027-01-02T11:11:28Z",
+ "productCommit": "795a5bcca787e09a8f4137ece397dfc2822965b9",
+ "productFiles": "8380b8f54b311b4c2edc57896549602d7d37d019a2a7bc2e0d544f2c042ce196",
+ "firstEvaluator": {"tests/real-ai/talk-cases.mjs": "c2ac9b0cce192064a76f68546c80e752477e8dc7896de803430a8e82b7269247"},
+ "secondEvaluator": {"tests/real-ai/meaning.mjs": "bf6a74253dc8d9c7e32575720adc3f8b524f8a481261172efb970f7c577e841b", "tests/correction-audit.mjs": "b5bb9096f491e2ab641a8e9dbd3e5171767ba5528311f990e4d8a1b8f34e0dc6", "tests/calculator.mjs": "60d4a091cca2d1dc74225ed1d3df3f696dac47ee39999bd052b30168c7615eb5"},
+ "questions": {"tests/real-ai/campaign-cases.mjs": "07911d066f79e3a69427a35bc4d5fb41feca0956fe04f6e2d79a7e2d3e5ad307", "tests/real-ai/unseen-cases.mjs": "a13be1e54d5cd930a68cbbcf42c5e3377011aac3995374b56bcb3adbe4573317", "tests/correction-last.mjs": "43bb6a706a6cf0aa9a3ffc1282d82633e00eb1c8c5f1ddca2c6b11ee7fa32869", "tests/correction-blind.mjs": "7a1b4ef1f5499320a801fb5c24364b39c2e0d7b8382174d63ec90d3c32fedbd8"},
+ "history": {"tests/real-ai/request.json": "03064a1bf96954b3a0ba457373b6ee506e651187ed5501b0f9ca4b1d38c8065a", "tests/real-ai/start.json": "f91db77ebe78122a755424c8845484e003d2629a4693b4804eb2d25d9d219b18", "docs/evidence/real-ai/2027-01-02-step-1-calibration.jsonl": "eef37043f9ffa3f991cc284c89994e4245a8897ce8d4adb5cb6cfc0f111e9efd", "docs/evidence/real-ai/2027-01-02-step-2-questions.jsonl": "5a85d47b5da1a1537103f8d7efcd800954c72780ebe4bdb12356d830ab297464", "docs/real-ai-test-evidence.md": "8cc2715833e5d0b1c5de4ffab80f7deb9ad73e513739571cb428dc602f367276", "docs/evaluator-audit.md": "79fb326861f91d61ec001f332081f4aa2d335799b433df0b44509dd73252cd1c"}
+}

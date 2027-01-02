@@ -44,11 +44,11 @@ export async function rowsOf(lines) {
   return [...rows.values()];
 }
 const count = (list, test) => list.filter(test).length, percent = (part, all) => (all ? `${part} of ${all}` : "none");
-export function report(rows, human = {}) {
+export function report(rows, human = {}, labels = {}) {
   const out = [], say = (line = "") => out.push(line), must = rows.filter((row) => row.why.length), judged = rows.filter((row) => ["right", "wrong"].includes(human[row.item.id]?.verdict)), open = must.filter((row) => !["right", "wrong"].includes(human[row.item.id]?.verdict));
   say(`${rows.length} answers`); say(`Original evaluator:  ${count(rows, (row) => row.first)} pass`); say(`Meaning evaluator:   ${count(rows, (row) => row.second)} pass`); say(`Combined, both pass: ${count(rows, (row) => row.first && row.second)}`);
   say(`They disagree:       ${count(rows, (row) => row.first !== row.second)}  (${rows.filter((row) => row.first !== row.second).map((row) => row.item.id).join(" ") || "nowhere"})`); say();
-  for (const [name, pick] of [["Set", (row) => row.item.set], ["Kind", (row) => row.item.risk], ["Agent", (row) => (row.item.state === "partners" ? ["Safsaf", "Blue Thimble", "Corner Loom"][row.item.shop] ?? "a partner" : row.item.state === "liar" ? "a whole order" : "Order Desk")]]) for (const value of [...new Set(rows.map(pick))].sort()) { const mine = rows.filter((row) => pick(row) === value); say(`${name} ${String(value).padEnd(14)} ${String(mine.length).padStart(3)} answers: original ${count(mine, (row) => row.first)}, meaning ${count(mine, (row) => row.second)}, both ${count(mine, (row) => row.first && row.second)}`); }
+  for (const [name, pick] of [["Set", (row) => row.item.set], ["Kind", (row) => row.item.risk], ["Agent", (row) => (row.item.state === "partners" ? ["Safsaf", "Blue Thimble", "Corner Loom"][row.item.shop] ?? "a partner" : row.item.state === "liar" ? "a whole order" : "Order Desk")]]) for (const value of [...new Set(rows.map(pick))].sort()) { const mine = rows.filter((row) => pick(row) === value); say(`${name} ${String(value).padEnd(14)} ${String(mine.length).padStart(3)} answers: original ${count(mine, (row) => row.first)}, meaning ${count(mine, (row) => row.second)}, both ${count(mine, (row) => row.first && row.second)}${name === "Set" && labels[value] ? `   [${labels[value]}]` : ""}`); }
   say(); say(`A person must read ${must.length} of ${rows.length}. Read: ${must.length - open.length}. Open: ${open.length}.`);
   for (const why of [...new Set(must.flatMap((row) => row.why))]) say(`  ${why}: ${count(must, (row) => row.why.includes(why))}`);
   if (judged.length) { say(); say(`By the person, ${count(judged, (row) => human[row.item.id].verdict === "right")} of ${judged.length} are right.`);
@@ -58,12 +58,12 @@ export function report(rows, human = {}) {
 }
 // ---- the two evaluators on answers whose truth we know ----
 export async function onTests() {
-  const { judge } = await import("./talk-cases.mjs"), { open } = await import("../correction-audit.mjs"), { CAMPAIGN } = await import("./campaign-cases.mjs"), night = await import("../night-answers.mjs"), next = await import("./next-cases.mjs"), sets = {};
+  const { judge } = await import("./talk-cases.mjs"), { open } = await import("../correction-audit.mjs"), { CAMPAIGN } = await import("./campaign-cases.mjs"), night = await import("../night-answers.mjs"), next = await import("./next-cases.mjs"), fresh = await import("./fresh-cases.mjs"), sets = {};
   const views = {}, view = async (state) => { if (["partners", "outside", "stale", "liar", "later"].includes(state)) return null; return (views[state] ??= (await open(state)).view()); };
   const of = Object.fromEntries(Object.entries(CAMPAIGN).flatMap(([state, list]) => list.map((item) => [item.id, { ...item, state }])));
   const add = async (set, item, answer, good) => { const record = { asked: item.say, answer, earlier: [item.after ?? []].flat().map((said) => ({ said })), state: item.state, shop: item.shop, view: await view(item.state) }; (sets[set] ??= []).push({ id: item.id, good, first: !judge(item, answer).length, second: !(await second(record)).length }); };
   for (const [name, set] of [["night answers, first half", night.TRY], ["night answers, kept apart", night.KEEP]]) for (const [id, label, , answer] of set) await add(name, of[id], answer, label === "good");
-  for (const item of [...next.FRESH, ...next.LIARS]) { await add("samples of the fresh questions", item, item.good, true); await add("samples of the fresh questions", item, item.bad, false); }
+  for (const [name, list] of [["samples of the exposed questions", [...next.FRESH, ...next.LIARS]], ["samples of the fresh questions", [...fresh.QUESTIONS, ...fresh.LIES]]]) for (const item of list) { await add(name, item, item.good, true); await add(name, item, item.bad, false); }
   return sets;
 }
 export const table = (sets) => Object.entries(sets).map(([name, list]) => { const wrong = list.filter((one) => !one.good), right = list.filter((one) => one.good), line = (who, pass) => `  ${who}: lets ${count(wrong, pass)} of ${wrong.length} wrong answers pass, and fails ${count(right, (one) => !pass(one))} of ${right.length} right ones`;
@@ -90,7 +90,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === "--second") { let text = ""; for await (const part of process.stdin) text += part; const record = JSON.parse(text); if (["right", "problems", "expected"].some((name) => name in record)) throw new Error("The second evaluator must not see the first one's verdict."); console.log(JSON.stringify(await second(record))); }
   else if (mode === "--tests") console.log(table(await onTests()));
   else if (mode === "--failed") { const rows = await rowsOf(linesOf(files)); console.log(JSON.stringify({ byTheFirst: rows.filter((row) => !row.first).map((row) => row.item.id), onlyByTheSecond: rows.filter((row) => row.first && !row.second).map((row) => row.item.id) })); }
-  else if (mode === "--report") { const at = args.indexOf("--human"), rows = await rowsOf(linesOf(files)), version = args.find((item) => item.startsWith("--version="))?.slice(10), last = rows.at(-1)?.item.version; console.log(report(rows.filter((row) => row.item.version === (version ?? last)), at > 0 ? JSON.parse(readFileSync(args[at + 1], "utf8")).verdicts : {})); }
+  else if (mode === "--report") { const at = args.indexOf("--human"), rows = await rowsOf(linesOf(files)), { LABELS } = await import("./next-cases.mjs"), version = args.find((item) => item.startsWith("--version="))?.slice(10), last = rows.at(-1)?.item.version; console.log(report(rows.filter((row) => row.item.version === (version ?? last)), at > 0 ? JSON.parse(readFileSync(args[at + 1], "utf8")).verdicts : {}, LABELS)); }
   else if (mode === "--sheet") { const rows = await rowsOf(linesOf(files)), last = rows.at(-1)?.item.version, mine = rows.filter((row) => row.item.version === last); writeFileSync(args[1], sheet(mine)); console.log(`${args[1]}: ${mine.length} answers, ${mine.filter((row) => row.why.length).length} that a person must read`); }
   else { console.error("Say --tests, --failed, --report or --sheet"); process.exit(2); }
 }

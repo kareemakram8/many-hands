@@ -380,7 +380,7 @@ class LeadPage {
     this.renderTape(view, changed);
     $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working) || Boolean(this.direct);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
-    $("#ask-note").textContent = this.needsKey ? "Without AI, each workshop's own rules answer, after you allow it. A talk between our agents and theirs needs an AI key." : "You allow each contact. We send only the order, and nothing is approved or held.";
+    $("#ask-note").textContent = this.needsKey ? "Each workshop's rules answer without AI. The agents' talk needs an AI key." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);

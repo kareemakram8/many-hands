@@ -9,7 +9,7 @@
 //     brought no token report is counted with a careful guess, marked "guessed", and never as nothing.
 //   - a question that already has a whole result for this version is not asked again (the files in docs/evidence/real-ai).
 //   BATCHES="calibrate quoted changed held gone outside refused partners FOURTH SIXTH FAMILIAR"
-// For the run after January 2, 2027 (next-cases.mjs): BATCHES="first FAILED NEWEST FRESH LOCKED". Then the order's record is saved with each
+// For the run after January 2, 2027 (next-cases.mjs): BATCHES="first FRESH EXPOSED FAILED NEWEST LOCKED". Then the order's record is saved with each
 // answer, and the second evaluator reads the answer in a process of its own, without the first one's verdict (a line "second").
 import { execFile, spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -17,20 +17,21 @@ import { gzipSync } from "node:zlib";
 import { all as CAMPAIGN } from "./campaign-cases.mjs";
 import { judge } from "./talk-cases.mjs";
 import * as sets from "./unseen-cases.mjs";
-import { FAILED, FIRST, FRESH, LIARS, NEWEST } from "./next-cases.mjs";
+import { FAILED, FIRST, FRESH, LIARS, MISSED, NEWEST } from "./next-cases.mjs";
+import { LIES, QUESTIONS } from "./fresh-cases.mjs";
 import { forSecond } from "./evaluate.mjs";
 const SHOPS = [["Safsaf Stitch House", 8081], ["Blue Thimble", 8082], ["Corner Loom", 8084]], STATE = { desk: "quoted", stuck: "stuck", partners: "partners" };
 const older = (name, as = name) => Object.entries(sets[name]).flatMap(([part, list]) => list.map((item, index) => ({ ...item, id: `${as}-${part}-${index + 1}`, state: STATE[part], set: as })));
 // The 89 questions of the older evaluation: 66 familiar (SEEN, UNSEEN) and 23 of the fourth set. SIXTH came later and no AI saw it.
-export const BOOK = [...CAMPAIGN.map((item) => ({ ...item, set: "CAMPAIGN" })), ...older("FOURTH"), ...older("SIXTH"), ...older("SEEN"), ...older("UNSEEN"), ...NEWEST, ...FRESH, ...LIARS];
-const byId = (list) => list.map((id) => BOOK.find((item) => item.id === id)).filter(Boolean), NEXT = ["first", "FAILED", "NEWEST", "FRESH", "LOCKED"];
+export const BOOK = [...CAMPAIGN.map((item) => ({ ...item, set: "CAMPAIGN" })), ...older("FOURTH"), ...older("SIXTH"), ...older("SEEN"), ...older("UNSEEN"), ...NEWEST, ...FRESH, ...LIARS, ...QUESTIONS, ...LIES];
+const byId = (list) => list.map((id) => BOOK.find((item) => item.id === id)).filter(Boolean), NEXT = ["first", "FRESH", "EXPOSED", "FAILED", "NEWEST", "LOCKED"];
 const CALIBRATE = ["A1", "C1", "U2", "S1", "FOURTH-desk-1", "FOURTH-desk-3", "FOURTH-partners-1", "SEEN-desk-1"];
 // Only for the check of this program (campaign-check.mjs): made-up questions, so that no real question is used for it.
 export const useBank = (list) => { BOOK.splice(0, BOOK.length, ...list); CALIBRATE.splice(0, CALIBRATE.length); };
 // The next run: inside one batch, questions of the same state stand together, so that a state is made ready one time.
 const together = (list) => [...list].sort((one, two) => `${one.state}${one.shop ?? ""}`.localeCompare(`${two.state}${two.shop ?? ""}`));
 export const batch = (name) => NEXT.includes(name) ? together(plainBatch(name)) : plainBatch(name);
-const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "EIGHT" ? byId(["N6", "N18", "N17", "N14", "N36", "N24", "N26", "N12"]) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
+const plainBatch = (name) => name === "check" ? BOOK : name === "first" ? byId(FIRST) : name === "FAILED" ? byId(FAILED) : name === "EXPOSED" ? byId(MISSED) : name === "EIGHT" ? byId(["N6", "N18", "N17", "N14", "N36", "N24", "N26", "N12"]) : name === "LOCKED" ? BOOK.filter((item) => item.set === "CAMPAIGN") : ["NEWEST", "FRESH"].includes(name) ? BOOK.filter((item) => item.set === name) : name === "calibrate" ? CALIBRATE.map((id) => BOOK.find((item) => item.id === id)) : name === "FAMILIAR" ? BOOK.filter((item) => ["SEEN", "UNSEEN"].includes(item.set)) : ["FOURTH", "SIXTH"].includes(name) ? BOOK.filter((item) => item.set === name) : BOOK.filter((item) => item.set === "CAMPAIGN" && item.state === name);
 const plainRule = (rule) => String(rule), one = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 // A call without a token report: Cloudflare may still have counted it. About three characters for one token, and a long answer.
 // Nothing for a call that Cloudflare refused.
