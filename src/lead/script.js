@@ -132,6 +132,7 @@ class LeadPage {
   trialOf() { return this.mind.planFor() ?? null; }
   low() { return this.mind.low(); }
   fixed() { return this.mind.fixed() ?? ""; }
+  talked() { return this.mind.talked(); }
   // The first step of a message: the AI model says what the person means. Without an answer in time,
   // our own patterns read the words. A plain press on a button needs no reading.
   async understand(client, model, question) { this.mind.reading = this.mind.sure() ? null : await understand(client, model, question, this.mind.about(), this.mind.forReading()); this.mind.found = undefined; }

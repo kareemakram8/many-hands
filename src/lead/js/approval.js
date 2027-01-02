@@ -17,7 +17,7 @@ export const approvalNote = (view) => (view.approved ? `You approved only the of
 export const staysWith = (question) => YES_WORDS.test(question) && CHANGES.test(question);
 export const onlyThisOffer = (view) => `No. An approval counts only for the offer that you approved: ${ownOffer(view)}. Any change of the number, the date, a price or a workshop ends it, and then you approve the new offer.`;
 // What became of the approval that the buyer gave, after the offer changed.
-export const endedWords = (view) => (view.offer.replaces && !view.approved ? `Your earlier approval was for the old offer of ${money(view.offer.replaces.total)}, and it ended when the offer changed.${view.offer.missing ? "" : ` You approve the new offer of ${money(view.offer.total)}, if it is right.`}` : "");
+export const endedWords = (view) => (view.offer.replaces && !view.approved ? `Your earlier approval was for the old offer of ${money(view.offer.replaces.total)}, and it ended when the offer changed.${view.offer.missing ? "" : ` You approve the new offer of ${money(view.offer.total)} with the button on this page, if it is right.`}` : "");
 
 // A sentence of an agent about an approval must fit the record, whatever the question was. Found on January 2, 2027 by putting
 // lies behind every saved question: "The approval moved to the new offer" got through when the question was about something else.

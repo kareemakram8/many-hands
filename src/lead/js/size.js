@@ -1,4 +1,4 @@
-// The size of the order, and a yes for a what-if: what a number or an approval in a message belongs to. The other half is asks.js.
+// The size of the order: what a number in a message belongs to. The other halves are asks.js and scope.js.
 import { digits } from "./garments.js";
 import { clausesOf } from "./one-workshop.js";
 const IF = /\b(if|suppose|supposing|imagine|assum\w+)\b/i, MONEY = /\b(price|cost|costs|budget|fee|bill|EGP|pounds?)\b/i;
@@ -20,14 +20,4 @@ export function sizeOf(question, view, plan = null) {
   const from = plan?.order && /^\W*(?:(?:ok(?:ay)?|so)\b[, ]*)?(?:and|also|then|plus)\b/i.test(question) && !new RegExp(`\\b(?:${now}|order)\\b`).test(words) ? plan : null, pieces = added ? (from?.order.pieces ?? now) + added : other(moved); if (!pieces || pieces > 5000) return null;
   const days = Number(words.match(/\b(\d+) days?\b/i)?.[1]) || null;
   return { pieces, days: days ? (days !== view.job.days ? days : null) : from && from.order.days !== view.job.days ? from.order.days : null, without: from?.without ?? [], told: all.filter((part) => part.named.length === 1 && part.numbers.length).map((part) => part.named[0].id) };
-}
-
-// ---- an approval, and the what-if that we just spoke about ----
-// "Great, and it stays signed off?" after a talk about 9 days. Without this, the page answered for the offer that was approved.
-const SIGNED = /\bapprov\w*|\bsign(?:ed|ature|[- ]?off)?\b|\bconfirmed\b|\bagreed\b|\bofficial\b|\b(?:held|hold|holds|reserved)\b|\b(?:my|your) (?:yes|ok|okay)\b/i, THIS_ONE = /\b(?:this|the|my|our|your) (?:real |current |first )?(?:offer|order)\b|\bon (?:this|the) page\b|\bnow\b|\bwhat (?:if|happens)\b/i;
-export function yesForPlan(question, view, { plan, age }) {
-  if (!view.approved || !plan?.order || age || !SIGNED.test(question) || THIS_ONE.test(question) || IF.test(question)) return null;
-  const own = [plan.order.pieces, plan.order.days], changes = own[0] !== view.job.pieces || own[1] !== view.job.days || plan.without?.length || Object.keys(plan.caps ?? {}).length || Object.keys(plan.prices ?? {}).length;
-  if (!changes || (digits(question).match(/\d+/g) ?? []).map(Number).some((value) => !own.includes(value)) || view.partners.some((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(question))) return null;
-  return `${plan.scenario[0].toUpperCase()}${plan.scenario.slice(1)}: that is only a what-if. Your approval does not cover it, and nothing is held for it. You approved only the offer on the page: ${view.job.pieces} uniforms in ${view.job.days} days for EGP ${view.offer.total.toLocaleString("en-US")}. A change ends that approval, and then you approve the new offer.`;
 }

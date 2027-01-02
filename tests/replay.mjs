@@ -38,7 +38,7 @@ export function desk(at) {
   const say = (message, { reading = null, words = "", tools = [] } = {}) => {
     mind.starts(message); const sure = mind.sure(); mind.reading = sure ? null : reading; mind.found = undefined; use(tools);
     const plan = mind.planFor() ?? null, facts = mind.answers(), explained = facts.join(" "), all = mind.facts().map((item) => item.text).join(" "), summary = buyerSummary(view(), LEAD.id);
-    const checked = checkedAnswer({ text: words, summary, view: view(), question: message, whatIf: plan, explained, allowed: all, low: mind.low?.() ?? null, fixed: mind.fixed?.() ?? "", names: "Safsaf Stitch House, Blue Thimble and Corner Loom" });
+    const checked = checkedAnswer({ text: words, summary, view: view(), question: message, whatIf: plan, explained, allowed: all, low: mind.low?.() ?? null, fixed: mind.fixed?.() ?? "", talked: mind.talked?.() ?? "", names: "Safsaf Stitch House, Blue Thimble and Corner Loom" });
     const seen = { message, sure, reading: mind.reading, form: mind.form, plan, topics: mind.facts().filter((item) => facts.includes(item.text)).map((item) => item.topic), facts, explained, words, why: checked.why, replaced: checked.replaced, answer: checked.text.replace(/\s+/g, " ").trim() };
     mind.ends(checked.text); return seen;
   };

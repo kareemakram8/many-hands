@@ -17,6 +17,7 @@ import { tidy, TOOLS } from "./plain-words.js";
 import { falseOffer } from "./promises.js";
 import { falseRecord, withoutCopied } from "./record-check.js";
 import { onlyOurs } from "./asks.js";
+import { approvedState, withoutName } from "./scope.js";
 import { ALL_GOOD, endedWords, falseApproval, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -84,7 +85,7 @@ export function checkedAnswer(asked) {
   const raw = String(asked.text ?? ""), clean = withoutCopied(tidy(raw), asked.question ?? "", asked.view.partners.map((partner) => partner.name)), text = TOOLS.test(clean) ? "" : clean;
   const out = judged({ ...asked, text }); return text === raw || out.text !== text ? out : { ...out, replaced: true, why: out.why ?? "marks that are no words" };
 }
-function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "" }) {
+function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "", talked = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const status = (words) => falseStatus(words, { approved: Boolean(view.approved), allHeld: Boolean(view.allHeld), held: view.partners.filter((partner) => partner.hold?.verified).map((partner) => partner.name), own: `${allowed} ${explained} ${summary}` });
   const text = NO_ANSWER.test(given) || EMPTY.test(given) || (explained && /^\W*(yes|no|true|false|right|wrong|correct)\W*$/i.test(given)) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
@@ -121,6 +122,8 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   // The buyer may have named another workshop. This is true for every request in the chat.
   if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. For a workshop from outside, write its web address, such as "Ask the workshop at workshop.example". ${summary}`, replaced: true, why: "facts" };
   if (factsTurn || contacted || before) { const facts = [before, summary].filter(Boolean).join(" "); return { text: facts, replaced: given.trim() !== facts, why: "facts" }; }
+  // A yes of the model without the name of the offer, while a what-if is in the talk: nobody could know what is approved.
+  if (talked && !explained.includes(talked) && withoutName(parts(text), view)) return { text: `${explained ? `${explained} ` : ""}${/\byou approved\b/i.test(explained) ? "" : `${approvedState(view)} `}${talked}`, replaced: true, why: "an approval without its offer" };
   if (!text) return { text: explained || summary, replaced: true, why: "no words" };
   // Not the codes and times in the order: their digits are no facts.
   const facts = JSON.stringify(view, (key, value) => (["orderRef", "holdRef", "at", "page", "nonce", "replaces"].includes(key) ? undefined : value));
@@ -166,6 +169,8 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   if (endedWords(view) && ALL_GOOD.test(text) && !/\b(approve|approval)\b[^.]*\b(again|new|ended|no longer)\b/i.test(text)) return { text: MY_YES.test(question) || !explained ? `No. ${endedWords(view)}` : `${explained}${/approv/i.test(explained) ? "" : ` ${endedWords(view)}`}`, replaced: true, why: "an agreeable word, and the approval ended" };
   // Our answer is no, and the model says yes: "Yes, your approval from before is enough."
   if (!why && /^no\b/i.test(explained) && /^\W*(yes|sure|right|of course|correct|exactly|absolutely|certainly|ok(ay)?)\b/i.test(text)) return { text: explained, replaced: true, why: "a yes, and our facts say no" };
+  // And the other way round: our record says yes, and the model says "No, it is not."
+  if (/^yes\. you approved\b/i.test(explained) && /^\W*(no|not|nothing|nobody|none)\b/i.test(text)) return { text: explained, replaced: true, why: "a no, and our record says yes" };
   if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
   if (refusal && explained && !NOT_OURS.test(question)) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };

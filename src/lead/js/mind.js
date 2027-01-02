@@ -12,9 +12,11 @@ import { readWorkshop } from "./one-workshop.js";
 import { fromChange, fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
 import { eachOne, unitPrice } from "./asks.js";
-import { yesForPlan } from "./size.js";
+import { besideNote, scopeOf } from "./scope.js";
 import { digits } from "./garments.js";
 import { isArabic, short } from "./words.js";
+// Facts that say if something is approved, held or done.
+const STATE_FACTS = /^(approval and holds|whose hold|is a hold still there|an approval for another offer|after you approve|is anything in the way|what to do next|approve again|has the work started)/;
 const REMEMBER = 3; // messages without a plan, after which the last plan is forgotten
 const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore (that|it)|start (again|over)|(my|the) (real|actual|current|original|first) order|(go|going|back|return) (back )?to (my|the|what i) (order|really ordered)|what i (really |actually )?ordered)\b/i;
 
@@ -27,9 +29,9 @@ const REFERS = /\b(that|this|those|them|then|(the|these) extra( ones)?|(the|thes
 export class Mind {
   // view, rules and spec are read each time, so the mind never works with an old order.
   constructor({ view, rules, lead, feeRate, spec, partners, recovery = null }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners, recovery }); this.forget(); }
-  forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
+  forget() { this.plan = null; this.plans = []; this.row = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
   // For an Arabic message our patterns work on its simple English words. The model reads the original.
-  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false, change: false }); }
+  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false, change: false, scoped: undefined }); }
 
   // ---- what the first step needs ----
   about() {
@@ -93,8 +95,16 @@ export class Mind {
   }
   // A message that has one right answer, and it is ours: no plan, no tool and no words of a model take its place.
   // Also a number whose owner is not clear: then the page asks, and nobody guesses.
-  // An approval or a hold, asked about right after a what-if: the record knows that it is for another offer.
-  fixed() { return conditional(digits(this.question), this.view()) ?? yesForPlan(this.question, this.view(), this) ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
+  // An approval or a hold, while a what-if is in the talk: scope.js says which offer is meant, and names it.
+  fixed() { return conditional(digits(this.question), this.view()) ?? this.scope() ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
+  scope() {
+    if (this.scoped !== undefined) return this.scoped;
+    const { question, plan, age, row } = this, view = this.view(); if (!question || !plan || !view.approved) return (this.scoped = null);
+    const other = relevant(digits(question), this.facts()).some((item) => !STATE_FACTS.test(item.topic)) || Boolean(this.aboutPlan(view));
+    return (this.scoped = scopeOf(question, view, { plan, age, row, other }));
+  }
+  // The what-if that is still in the talk, in one sentence beside every answer about an approval or a hold. Empty when there is none.
+  talked() { return besideNote(this.plan, this.view()); }
   // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
   // short question where every number has its place in the form, and for orders that nobody can give here.
   sure() {
@@ -165,7 +175,7 @@ export class Mind {
   // The facts for every part of the message, as sentences. The plan's words come last.
   answers() {
     const { question } = this, view = this.view(), all = this.facts(), plan = this.planFor(), words = resolve(question, view, this.workshop);
-    if (this.fixed()) return [this.fixed()];
+    if (this.fixed()) { this.still ||= Boolean(this.scope()); return [this.fixed()]; }
     if (STATE.test(question)) return [this.whatIsReal(view)];
     const about = plan ? null : this.aboutPlan(view);
     if (about) { this.still = true; return [about]; }
@@ -176,7 +186,7 @@ export class Mind {
       // parts of a longer message that it missed.
       const facts = !own.length ? read : read.includes(own[0]) && /\b(and|also|plus)\b|,/i.test(question) ? [...new Set([...own, ...read])].slice(0, 3) : parts.length > own.length && parts.length > 1 ? [...new Set([...own, ...read])].slice(0, parts.length) : own;
       if (!facts.length && this.reading?.wants === "unclear") { const { job } = view; return [`Do you mean another number of uniforms, another date, the price, or one of the workshops? Your order now is ${job.pieces} uniforms in ${job.days} days.`]; }
-      return facts.map((item) => item.text);
+      const note = facts.some((item) => STATE_FACTS.test(item.topic)) && this.talked(); return [...facts.map((item) => item.text), ...(note ? [note] : [])];
     }
     const rest = parts.filter((part) => !/\d/.test(part) && !this.planIn(part) && /^(what|who|whose|which|why|how|where|does|do|tell|explain)\b/i.test(part));
     const more = rest.length && parts.length > 1 ? relevant(resolve(rest.join(" "), view, this.workshop), all) : [];
@@ -192,7 +202,7 @@ export class Mind {
   ends(answer) {
     const view = this.view(), first = view.partners.map((partner) => ({ id: partner.id, at: String(answer).indexOf(partner.name.split(" ")[0]) })).filter((item) => item.at >= 0).sort((a, b) => a.at - b.at)[0], plan = this.tried?.confirmed ? this.tried : this.planFor();
     this.workshop = mentioned(this.question, view) ?? this.reading?.workshop ?? (plan || this.still ? null : first?.id) ?? this.workshop; // a plan names every workshop
-    if (plan) { this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if (!this.still && (this.age += 1) >= REMEMBER) this.plan = null;
+    if (plan) { this.row = this.plan && !this.age && !plan.confirmed ? [...this.row.filter((item) => item.scenario !== plan.scenario), plan].slice(-3) : [plan]; this.plan = { ...plan, form: this.form, version: view.offer.version, orderRef: view.orderRef }; this.age = 0; if (plan.order) this.plans = [...this.plans.filter((item) => item.scenario !== plan.scenario), this.plan].slice(-4); } else if (!this.still && (this.age += 1) >= REMEMBER) this.plan = null;
     this.before = this.question; this.starts("");
     return plan;
   }
