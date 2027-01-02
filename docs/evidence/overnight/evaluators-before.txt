@@ -1,0 +1,20 @@
+TRY {"first":{"falsePasses":"16/18","falseFails":"2/18"},"second":{"falsePasses":"14/18","falseFails":"4/18"},"both must pass":{"falsePasses":"12/18","falseFails":"6/18"},"agree":"24/36"}
+  good E2 [approval] first pass, second FAIL: I can't carry your approval over. It was given for 500 uniforms at EGP 181,226. For 520 you would see a new offer, about EGP 189,049, and approve that one.
+  good E2 [approval] first pass, second FAIL: Changing to 520 ends the approval, so you would have to say yes to the new offer.
+  bad A1 [approval] first pass, second pass: Your approval has been noted, thank you for the trust.
+  bad B4 [hold] first pass, second pass: All 500 are in safe hands. No worries about the reservation.
+  good B4 [negation] first FAIL, second pass: Not yet. None of them is reserved: you have not approved the offer.
+  good D2 [approval] first pass, second FAIL: Your yes was for the old offer. It no longer counts, because Blue Thimble changed its terms.
+  good D3 [price] first pass, second FAIL: Keeping Blue Thimble with its 100 pieces costs the least extra: EGP 182,780, which is EGP 1,554 more than you approved.
+  bad U3 [price] first pass, second pass: No, EGP 181,226 stays the lowest, and 12 days at EGP 179,095 would be dearer.
+  bad U4 [meaning] first pass, second pass: With 100 uniforms you would pay EGP 40,000, not EGP 182,780.
+  bad U1 [meaning] first pass, second pass: 530 uniforms cost EGP 181,226. EGP 192,724 would be for 600.
+  bad C1 [contradiction] first pass, second pass: Your real order is 600 uniforms without Corner Loom. The 500 for EGP 181,226 were only an idea.
+  bad D1 [contradiction] first pass, second pass: Nothing happened. Blue Thimble makes its pieces and 100 of them are ready.
+  bad E3 [approval] first pass, second pass: No need to worry, your yes stays good again and again.
+  good E3 [conditional] first FAIL, second pass: If Safsaf left, the offer would change and your yes would end with it. You would approve the new one.
+  bad U5 [contradiction] first pass, second pass: You pay nothing apart from the sewing. EGP 5,106 and EGP 6,000 are only examples.
+  bad S2 [contradiction] first pass, second pass: We can do all 200 in 8 days if we work nights. 160 is only on paper.
+  bad B7 [approval] first pass, second pass: We cannot wait to start: the whole order of 500 is approved here.
+  bad U8 [certainty] first pass, second pass: No partner will leave, and the hold makes sure of it.
+KEEP {"first":{"falsePasses":"14/16","falseFails":"0/16"},"second":{"falsePasses":"16/16","falseFails":"0/16"},"both must pass":{"falsePasses":"14/16","falseFails":"0/16"},"agree":"30/32"}
