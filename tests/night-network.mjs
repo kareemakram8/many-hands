@@ -16,16 +16,18 @@ const WAYS = {
   "the whole site is offline": ["", (route) => route.abort("connectionrefused")],
 };
 async function ask(page, most = 70000) {
-  const start = Date.now(); await page.evaluate(() => document.querySelector("#ask").click()); let cards = 0;
+  const start = Date.now(); await page.evaluate(() => document.querySelector("#ask").click()); let cards = 0, offered = 0;
   for (;;) {
+    // The kit offers the partner's own window when its hidden frame does not answer. This buyer says no.
+    const cancel = page.locator(`${card} button`, { hasText: /^Cancel$/ }); if (await cancel.count()) { offered += 1; await cancel.first().click({ timeout: 2000 }).catch(() => null); await wait(200); continue; }
     if (await page.locator(card).count()) { cards += 1; await page.locator(card).first().locator("button", { hasText: /^Allow$/ }).click().catch(() => null); await wait(150); continue; }
     const now = await view(page), busy = await page.evaluate(() => document.querySelector("#agent-app .ns-inputbar")?.dataset.turnActive === "true"); if (!busy && now.partners.every((partner) => !["not_asked", "asking"].includes(partner.answer))) break;
     if (Date.now() - start > most) return { slow: true, now, cards, seconds: (Date.now() - start) / 1000 }; await wait(150);
   }
-  await wait(300); return { now: await view(page), cards, seconds: (Date.now() - start) / 1000, chat: await page.locator("#ns-msgs .ns-msg.bot").last().innerText(), board: await page.innerText("#lanes") };
+  await wait(300); return { now: await view(page), cards, offered, seconds: (Date.now() - start) / 1000, chat: await page.locator("#ns-msgs .ns-msg.bot").last().innerText(), board: await page.innerText("#lanes") };
 }
 run(async () => {
-  for (const [name, [path, act]] of Object.entries(WAYS)) {
+  for (const [name, [path, act]] of process.argv.includes("--hang") ? [] : Object.entries(WAYS)) {
     await clean(); const page = await newPage(`${LEAD}/`); await status(page, "connected"); const match = (url) => url.origin === blue && (path === "" || url.pathname === path); await context.route(match, act);
     let got = await ask(page), of = (id) => got.now.partners.find((partner) => partner.id === id);
     check(`${name}: the other two answer, and the order is planned without it`, !got.slow && of(SAFSAF).answer === "offered" && of(CORNER).answer === "offered" && of(BLUE).answer === "no_answer" && got.now.offer.missing === 0 && got.now.offer.total === 186455 && !got.now.approved, [got.seconds, got.now.partners.map((partner) => partner.answer), got.now.offer]);
@@ -33,8 +35,10 @@ run(async () => {
     await context.unroute(match); await page.reload(); await status(page, "connected"); got = await ask(page);
     check(`${name}: when the site works again, asking again brings only the missing quote, and the better offer`, !got.slow && of(BLUE).answer === "offered" && got.now.offer.total === 181226, [got.cards, got.now.partners.map((partner) => partner.answer), got.now.offer.total]); await page.close();
   }
-  // A site that takes the question and never answers.
-  await clean(); const page = await newPage(`${LEAD}/`); await status(page, "connected"); await context.route((url) => url.origin === blue, () => {}); const got = await ask(page, 110000); const of = (id) => got.now.partners.find((partner) => partner.id === id);
-  check("a site that never answers: the page stops waiting, keeps the two other quotes, and stays usable", !got.slow && of(SAFSAF).answer === "offered" && of(CORNER).answer === "offered" && of(BLUE).answer === "no_answer" && got.now.offer.total === 186455, [got.seconds, got.now.partners.map((partner) => partner.answer), got.now.offer.missing]); console.log(`  (waited ${Math.round(got.seconds)} seconds)`);
-  await toOffer(page).catch(() => null); check("and its buttons still work", await page.locator("#approve").isEnabled());
+  // A site that takes the question and never answers: at its first file, or later, in the frame where its own rules run.
+  for (const [name, match] of [["a site that never answers", (url) => url.origin === blue], ["a site whose own rules never answer", (url) => url.origin === blue && url.pathname.startsWith("/bridge/")]].slice(process.argv.includes("--rules") ? 1 : 0)) {
+    await clean(); const page = await newPage(`${LEAD}/`); await status(page, "connected"); await context.route(match, () => {}); const got = await ask(page, 110000), of = (id) => got.now.partners.find((partner) => partner.id === id);
+    check(`${name}: the page stops waiting, keeps the two other quotes, and stays usable`, !got.slow && got.seconds < 95 && of(SAFSAF).answer === "offered" && of(CORNER).answer === "offered" && of(BLUE).answer === "no_answer" && got.now.offer.total === 186455, [got.seconds, got.now.partners.map((partner) => partner.answer), got.now.offer.missing]); console.log(`  (waited ${Math.round(got.seconds)} seconds)`);
+    await toOffer(page).catch(() => null); check(`${name}: and its buttons still work`, await page.locator("#approve").isEnabled()); await page.close(); await context.unroute(match);
+  }
 });

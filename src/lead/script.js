@@ -14,6 +14,7 @@ import { checkUp, goodQuestions, report } from "./js/explain.js";
 import { estimate, LABEL, wayOut, whatIf } from "./js/what-if.js";
 import { compare, findOptions } from "./js/options.js";
 import { Mind } from "./js/mind.js";
+import { limitPartnerFetch } from "./js/partner-fetch.js";
 import { saidIn, understand } from "./js/understand.js";
 import { inWords, otherWays, plansFor } from "./js/recovery.js";
 import { about, excluded, gradeWord, history, priceReason, proofOf, reasons, spareWords, standby, stateWords, sums, unknowns } from "./js/evidence.js";
@@ -35,6 +36,7 @@ class LeadPage {
   constructor() {
     this.order = new LeadOrder({ lead: LEAD, partners: PARTNERS, config: CONFIG, ownQuote: quote });
     outsideOf = (id) => this.order.outside(id);
+    limitPartnerFetch(PARTNERS.map((partner) => partner.origin));
     this.message = "";
     this.talk = new AgentTalk({ order: this.order, onChange: () => this.render() });
     this.mind = new Mind({ view: () => this.getState(), rules: () => this.rules(), lead: DATA, feeRate: CONFIG.feeRate, spec: CONFIG.spec, partners: PARTNERS, recovery: () => { const now = this.recovery(); return inWords(now, now.ways); } });

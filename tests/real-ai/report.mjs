@@ -1,5 +1,6 @@
 // Turns the saved lines of the real-AI runs into one readable page. It adds no judgement of its own.
 // node tests/real-ai/report.mjs LOG...     unpacks the "@@" lines of a run's log into docs/evidence/real-ai/<name>.jsonl
+// node tests/real-ai/report.mjs --both     prints both evaluators side by side, and every answer where they do not agree. It writes nothing
 // node tests/real-ai/report.mjs --page     writes docs/real-ai-test-evidence.md from all saved lines
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -12,7 +13,22 @@ const linesOf = (file) => readFileSync(file, "utf8").split("\n").filter(Boolean)
 // A run that was cut off can end in half a line. It is left out, and said.
 const whole = (file, lines) => lines.flatMap((line) => { try { return [JSON.parse(line)]; } catch { console.log(`A half line in ${file} was left out.`); return []; } });
 
-if (args[0] !== "--page") for (const file of args) {
+// Two evaluators, and neither changes the other. The first one's verdict was saved with each answer. The second one reads now.
+// An answer that passes both can still be wrong: in tests/night-answers.mjs 10 of 16 unseen wrong answers passed both. So a person reads on.
+async function both() {
+  const { second, tooStrict } = await import("./meaning.mjs"); // it needs a built copy of the sites
+  const all = readdirSync(HOME).filter((name) => name.endsWith(".jsonl")).sort().flatMap((file) => whole(file, linesOf(`${HOME}/${file}`))).filter((item) => item.kind === "answer" && item.real), rows = [];
+  for (const item of all) { let problems; try { problems = (await second(item)).map((one) => `${one.kind}: ${one.words}`); } catch (error) { problems = [`the second evaluator stopped: ${error.message}`]; } rows.push({ item, first: item.right, second: !problems.length, problems, strict: tooStrict(item) }); }
+  for (const version of [...new Set(all.map((item) => item.version))]) {
+    const mine = rows.filter((row) => row.item.version === version), count = (test) => mine.filter(test).length, sets = [...new Set(mine.map((row) => row.item.set))];
+    console.log(`\nVersion ${version}: ${mine.length} answers\n  first evaluator, official:  ${count((row) => row.first)} pass\n  second evaluator:           ${count((row) => row.second)} have no finding\n  pass both:                  ${count((row) => row.first && row.second)}\n  they do not agree:          ${count((row) => row.first !== row.second)}`);
+    for (const set of sets) { const of = mine.filter((row) => row.item.set === set); console.log(`    ${set.padEnd(10)} ${of.length} answers, first ${of.filter((row) => row.first).length}, second ${of.filter((row) => row.second).length}, both ${of.filter((row) => row.first && row.second).length}`); }
+    // The locked sets are named, and their words are not printed, unless somebody asks for them after a run.
+    for (const row of mine.filter((one) => one.first !== one.second)) { const open = args.includes("--open") || !["FOURTH", "SIXTH"].includes(row.item.set); console.log(`  - ${row.item.id}: first ${row.first ? "pass" : "FAIL"}, second ${row.second ? "no finding" : "FINDING"}${row.strict ? " (the first one may be too strict)" : ""}${open ? `\n      ${one(row.item.asked)}\n      ${one(row.item.answer).slice(0, 200)}${row.problems.length ? `\n      ${row.problems.join(" | ").slice(0, 240)}` : ""}` : " (locked set: words not printed)"}`); }
+  }
+}
+if (args[0] === "--both") await both();
+else if (args[0] !== "--page") for (const file of args) {
   const lines = linesOf(file).map((line) => line.match(/@@(H4sI[\w+/=]+)/)?.[1]).filter(Boolean).flatMap((text) => { try { return [gunzipSync(Buffer.from(text, "base64")).toString()]; } catch { console.log(`A half line in ${file} was left out.`); return []; } });
   if (lines.some((line) => SECRET.test(line))) throw new Error("This looks like a key. Nothing was saved.");
   const name = `${HOME}/${basename(file).replace(/\.\w+$/, "")}.jsonl`;
