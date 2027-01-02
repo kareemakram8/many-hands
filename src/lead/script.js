@@ -213,6 +213,8 @@ class LeadPage {
     if (this.docked === open) return;
     this.docked = open;
     if (!open) this.talking = false;
+    // The long form for a key does not stay beside an order that goes on without AI.
+    if (!open && this.needsKey) { const settings = document.querySelector("#agent-app .ns-settings"); if (settings) settings.open = false; }
     $("#assistant").classList.toggle("docked", open);
     $("#assistant").classList.toggle("talk", open && Boolean(this.talking));
     document.body.classList.toggle("has-dock", open);
@@ -370,12 +372,15 @@ class LeadPage {
     // The agents could not finish: an error in the chat, or a partner without an answer.
     this.agentsFailed = canAsk(view) && !this.working && (view.partners.some((partner) => partner.answer === "no_answer") || ([...document.querySelectorAll("#ns-msgs .ns-msg.bot")].at(-1)?.textContent ?? "").startsWith("⚠️"));
     $("#ask-direct").hidden = !canAsk(view) || Boolean(this.working) || this.direct || !(this.needsKey || this.agentsFailed); $("#assistant").classList.toggle("no-key", Boolean(this.needsKey));
+    // Without a key the way that works now is the main button, and it stands first, also for the keyboard. With a key all is as before.
+    const first = this.needsKey ? $("#ask-direct") : $("#ask"), other = first === $("#ask") ? $("#ask-direct") : $("#ask");
+    if (first.nextElementSibling !== other) { const had = document.activeElement; other.before(first); if (had === first) had.focus({ preventScroll: true }); }
     if ($("#title").textContent !== headline(view)) $("#title").textContent = headline(view);
     $("#sub").textContent = `${job.days} days: ${job.sewingDays} for sewing, and ${job.days - job.sewingDays} kept for inspection, transport and repairs. Started today, that is ${dateIn(job.days)}.${alone ? " No partner is needed." : ""}`;
     this.renderTape(view, changed);
     $("#ask").hidden = $("#ask-note").hidden = !canAsk(view) || Boolean(this.working) || Boolean(this.direct);
     document.body.dataset.stage = offer.missing ? "gap" : "offer";
-    $("#ask-note").textContent = this.needsKey ? "Our AI agents do this, so it needs an AI key. Our code can also ask without AI." : "You allow each contact. We send only the order, and nothing is approved or held.";
+    $("#ask-note").textContent = this.needsKey ? "Without AI, each workshop's own rules answer, after you allow it. A talk between our agents and theirs needs an AI key." : "You allow each contact. We send only the order, and nothing is approved or held.";
     this.renderJourney(journey(view, this.order.s.log));
     $("#shops").replaceChildren(this.leadRow(view), ...view.partners.map((partner) => this.row(partner, view, changed)));
     this.renderOffer(view, changed);
@@ -390,7 +395,7 @@ class LeadPage {
     // The button that was pressed is gone: go on at the next step, not at the top of the page.
     if (lost?.hidden) { $("#next-title").focus({ preventScroll: true }); $("#next").scrollIntoView({ block: "center" }); }
     $("#change-order").hidden = open === "order";
-    $("#ask").classList.toggle("main-button", offer.missing > 0); $("#ask").classList.toggle("quiet", !offer.missing);
+    for (const [id, main] of [["#ask", !this.needsKey], ["#ask-direct", Boolean(this.needsKey)]]) { $(id).classList.toggle("main-button", offer.missing > 0 && main); $(id).classList.toggle("quiet", !(offer.missing > 0 && main)); }
     this.renderSteps(open);
     this.renderTrial(view);
     this.renderRecovery(view, rescue);
