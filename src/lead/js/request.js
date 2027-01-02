@@ -27,7 +27,7 @@ export function fromWords(said, view, { workshop, plan }) {
   const one = readWorkshop(question, view, workshop);
   if (one?.ask) return null;
   if (one) { const others = /\d|\b(without|leav\w*|drops? out)\b/i.test(one.rest) ? readScenario(`What if ${one.rest.replace(/^\W*(what|and) if\b/i, "")}`, view) : null, days = Number(digits(question).match(/\b(\d+) days?\b/i)?.[1]) || null; return { pieces: others?.pieces ?? null, days: others?.days ?? (days && days !== view.job.days ? days : null), without: (others?.without ?? []).filter((id) => !(id in one.caps) && !(id in one.prices)), caps: one.caps, prices: one.prices }; }
-  const size = sizeOf(question, view); if (size) return size;
+  const size = sizeOf(question, view, plan); if (size) return size;
   const people = groupsIn(question, view) ?? partOf(question, view); if (people) return people;
   const either = eitherOf(question, view); if (either) return either;
   const words = digits(question), several = readCompare(question, view);

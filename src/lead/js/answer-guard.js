@@ -87,7 +87,7 @@ export function checkedAnswer(asked) {
 function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const status = (words) => falseStatus(words, { approved: Boolean(view.approved), allHeld: Boolean(view.allHeld), held: view.partners.filter((partner) => partner.hold?.verified).map((partner) => partner.name), own: `${allowed} ${explained} ${summary}` });
-  const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
+  const text = NO_ANSWER.test(given) || EMPTY.test(given) || (explained && /^\W*(yes|no|true|false|right|wrong|correct)\W*$/i.test(given)) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
   // Sentences that our own code wrote are true. The rest is the model's.
   const record = (words) => parts(words).map((part) => falseOffer(part, { held: view.allHeld }) ?? falseRecord(part, view)).find(Boolean) ?? null, notOurs = (words) => parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words);
   const button = question.startsWith(ASK_WORDS);
