@@ -75,3 +75,6 @@ Version `33f4629`, 162 questions. **Nothing of this is repaired.** The owner dec
 | N-32 | Low | "And it stays signed off?" after a talk about a workshop: "it" was taken for the workshop | Our code | Corrected offline on January 2, not yet confirmed with real AI |
 | N-33 | Medium | When the AI understands nothing, some questions get a true answer that does not fit: who replaced a workshop (N35), another split (N8), a price times 500 (N13), whose fault a price is (N27), a claim of an outside workshop for a report (N30) | Both | Open |
 | N-34 | High for the next run | The second evaluator alone misses 29 of 39 wrong samples of the fresh questions | Evaluators | Open: a person must read |
+| N-35 | High | After a talk about 11 days: "Do I still have to do something for that, or is it sealed?" is answered "Yes. You approved the offer". Real AI, Step 1 on `ae69c1d`, question V1. All three evaluators let it pass | Our code | Open. N-22 is not complete |
+| N-36 | Low | After the buyer says no in the window for a change, the answer does not repeat that the approval would not go along. The window says it (E2, NEW-L1) | Our code | Open |
+| N-37 | Low | A partner answers "the most you can do" for eight days, and the visitor named no days (V30) | AI | Open: the owner decides |
