@@ -62,7 +62,7 @@ Tests, questions and papers are newer than the product: see the last commit of `
 | **Real AI, Step 1** | 8 questions: original 6 of 8, meaning 6 of 8. **V1 is a failure that all evaluators let pass** | `ae69c1d` |
 | **Replay** of the night's saved answers, no AI | 118 of 121 at the order desk. 95 were right on January 2, and none got worse | `a4d3edb` |
 | **Replay** of V1, no AI | Repaired, with the real model's own reading and words | `a4d3edb` |
-| **Code** | 376 of 376 rule tests, 26 of 26 runs of the local regression, 9 further page suites, GitHub: see the last commit | `a4d3edb` |
+| **Code** | 376 of 376 rule tests, 26 of 26 runs of the local regression, 9 further page suites, 24 of 24 GitHub jobs | `a4d3edb` |
 | **Code**, which offer is approved | 64 cases in four ways: 85 of 208 before the repair, 208 after. The half that was kept apart: 70 of 80 **at first sight** | `a4d3edb` |
 | **Code**, the last 20 messages, looked at one time | 33 of 40. No approval was carried over | `a4d3edb` |
 | **Scripted AI**, the whole campaign in the real pages | It tests the tools, and says nothing about a real AI | `a4d3edb` |

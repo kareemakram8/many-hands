@@ -44,7 +44,7 @@ The free amount is 10,000 units a day, and our limit is 9,000. On the free plan 
 | Cloudflare says "used up": nothing more is sent | Runner | Yes |
 | The order is in the state that the question is about | Runner | Yes |
 
-Both steps were rehearsed on this computer with a scripted AI, with the same commands as in the workflow. 179 of 180 questions were asked. The last one was not, because the estimate stood at 8,851 of 9,000: the stop works. No order, approval or hold changed, and none of the 4 lies reached the buyer. With that scripted AI, which understands nothing, the original evaluator passed **26 of the 39 fresh questions**. I did not look which, so that they stay fresh.
+Both steps were rehearsed on this computer with `a4d3edb` and a scripted AI, with the same commands as in the workflow. 179 of 180 questions were asked. The last one was not, because the estimate stood at 8,839 of 9,000: the stop works. No order, approval or hold changed, and none of the 4 lies reached the buyer. With that scripted AI, which understands nothing, the original evaluator passed **27 of the 39 in the fresh file**. I did not look which, so that the 34 stay fresh.
 
 **Weak point:** Cloudflare does not tell us what is left. Other use of the account is not seen.
 

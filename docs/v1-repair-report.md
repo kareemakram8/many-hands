@@ -84,6 +84,8 @@ My judge of these cases was corrected twice after the first count. It had called
 | `node tests/scope-page.mjs KIT MODULES` | 16 of 16, new |
 | `node tests/board-page.mjs KIT MODULES` | 14 of 14, new |
 | `journeys` 88, `judge-walk` 34, `night-network` 22, `without-ai` 18, `correction-page` 8, `defect-page` 8, `campaign-check` 28 | All |
+| GitHub's computers, commit `da6aa54`, with Firefox, WebKit and the real Safari | 24 of 24 jobs |
+| Both steps of the next run with a scripted AI, on the frozen product | No question broke, no order changed, none of the 4 lies got through. It tests the tools, and not an AI |
 | Replay of the 121 saved desk answers of the night | 95 still right, 23 better, 0 worse, 3 still wrong as before |
 | The eight known defects, and the older correction sets | 148 of 148 and 64 of 64, 90 of 90 and 76 of 76 |
 
