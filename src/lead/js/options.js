@@ -3,6 +3,7 @@
 // here sets a price: every plan comes from what-if.js, which runs the rules of lead-order.js.
 import { LABEL, estimate, run, whatIf } from "./what-if.js";
 import { beside, newsOf, noQuote } from "./lowest.js";
+import { approvalNote } from "./approval.js";
 import { digits } from "./garments.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -27,7 +28,7 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
   const { job, offer } = view, wanted = pieces ?? job.pieces, by = days ?? job.days, every = plans(view, setup), plan = (count, day, without = []) => every(count, day, [...new Set([...gone, ...without])]), left = gone.length ? ` without ${list(gone.map((id) => view.partners.find((partner) => partner.id === id).name))}` : "", asked = view.partners.some((partner) => partner.answer === "offered");
   const now = offer.missing || gone.length ? plan(job.pieces, job.days) : { ...plan(job.pieces, job.days), all: true, total: offer.total }, // the offer on the page, also when a cheaper split exists
      notAsked = asked ? "" : "Our partners have not given a quote yet, so this counts only our own work. ";
-  const answer = (best, words, key) => ({ ...(best ? whatIf(view, whole(view, setup, best.pieces, best.days), { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
+  const answer = (best, words, key) => ({ ...(best ? whatIf(view, whole(view, setup, best.pieces, best.days), { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${view.approved ? `${approvalNote(view)} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
   const news = (best) => { const words = newsOf(best.partners, view); return words ? ` ${words}` : ""; }, claimed = (result, claim) => ({ ...result, claim: Boolean(claim) }); // claim: it may be called the lowest
   const against = (total) => (now.total === null || total === now.total ? "" : `, ${money(Math.abs(total - now.total))} ${total > now.total ? "more" : "less"} than now`);
   if (goal === "earliest_date") {
@@ -109,7 +110,7 @@ export function compare(view, setup, scenarios) {
   const all = scenarios.slice(0, 3).map((scenario) => whatIf(view, setup, scenario)), fine = all.filter((item) => item.possible), cheap = [...fine].sort((a, b) => a.total - b.total)[0];
   const words = all.map((item) => `${item.scenario}: ${item.possible ? `about ${money(item.total)}` : `not enough, ${item.missing ?? "some"} pieces would have no workshop`}.`);
   if (fine.length > 1) { const dear = [...fine].sort((a, b) => b.total - a.total)[0]; words.push(cheap.total === dear.total ? "They cost the same, so the earlier date is better." : fine.every((item) => item.order.pieces === cheap.order.pieces) ? `${cheap.order.days} days ${cheap.order.days > dear.order.days ? "costs" : "is earlier and costs"} ${money(dear.total - cheap.total)} less${cheap.order.days > dear.order.days ? `, but you wait ${cheap.order.days - dear.order.days} days more` : ""}.` : `The difference is ${money(dear.total - cheap.total)}.`); }
-  return { ...(cheap ?? all[0]), goal: "compare", possible: null, scenario: all.map((item) => item.scenario).join(" or "), key: all.map((item) => (item.possible ? item.total : item.missing)).filter((value) => value !== null && value !== undefined), words: `${words.join(" ")} ${LABEL}` };
+  return { ...(cheap ?? all[0]), goal: "compare", possible: null, scenario: all.map((item) => item.scenario).join(" or "), key: all.map((item) => (item.possible ? item.total : item.missing)).filter((value) => value !== null && value !== undefined), words: `${words.join(" ")} ${view.approved ? `${approvalNote(view)} ` : ""}${LABEL}` };
 }
 
 // ---- the same goals, read in code from the buyer's own words, as a safety net ----

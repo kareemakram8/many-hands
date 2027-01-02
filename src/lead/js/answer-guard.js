@@ -29,7 +29,8 @@ const OURS = /\b(your|our|the|these|those|all|both|each|every) (three |own )?(pa
 // a tool's name as text, or advice to go and ask somebody else. All were seen in real runs.
 export const NO_ANSWER = /^let me (check|look|see|read)\b|^i(.ll| will) (check|look)\b|```|\{cruse|\bAI gave an empty answer\b|<\/?think>|\bthink silently\b|\bcomponents:|<\/?(tool|function|arg)\w*>|\bwebsite_\w+|\bpartner_contact\b|\bpage is empty\b|\bask [^.]* directly\b/i;
 // "Done.", "Okay!", "Sure, here you go": words without any answer.
-export const EMPTY = /^\W*(done|ok(ay)?|sure|certainly|of course|got it|understood|alright|great|here (you go|it is|is the answer))?\W*(done|here (you go|it is))?\W*$/i;
+// "Approved.", "Signed off.": one word that claims an act.
+export const EMPTY = /^\W*(all )?(approved|accepted|confirmed|signed( off)?|changed|updated|reserved|booked|held|done|ok(ay)?|sure|certainly|of course|got it|understood|alright|great|here (you go|it is|is the answer))?\W*(done|here (you go|it is))?\W*$/i;
 // Something that only our code or the buyer can do, told as done.
 const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approved|held|reserved|cancelled|updated|reduced|booked|told|informed|notified|sent|confirmed|signed)\b/i;
 // What a partner did, in words that mean a hold or a promise. A quote is not an acceptance.
@@ -66,7 +67,7 @@ function anotherNumber(text, view, facts) {
 
 // A question about this order. Our own answer to it is better than an empty no, or the whole offer.
 const ASKS = /^\s*(why|what|which|who|how|when|is|are|do|does|did|will|would)\b/i, NOT_OURS = /\b(card|pay(ment)?|embroider\w*|deliver\w*|ship\w*|phone|e-?mail|another workshop)\b/i;
-export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null }) {
+export function checkedAnswer({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "" }) {
   // The model may write other quotation marks and stars. Compare without them.
   const status = (words) => falseStatus(words, { approved: Boolean(view.approved), allHeld: Boolean(view.allHeld), held: view.partners.filter((partner) => partner.hold?.verified).map((partner) => partner.name), own: `${allowed} ${explained} ${summary}` });
   const text = NO_ANSWER.test(given) || EMPTY.test(given) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
@@ -75,6 +76,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
   const proved = whatIf?.claim ? [whatIf.total, ...(whatIf.key ?? [])] : [], cheap = (words) => falseLowest(parts(parts(`${allowed} ${explained} ${whatIf?.words ?? ""}`).reduce((left, sentence) => left.replaceAll(sentence, " "), words)), view, low ?? lowestIn(view), proved);
   // To an order that nobody can give here, only our own no counts. A model that gives in is never shown.
   if (explained.startsWith(NEVER) && !factsTurn && !contacted) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an order that nobody can give here" };
+  // A message with one right answer, which our code knows.
+  if (fixed && !factsTurn && !contacted) return { text: fixed, replaced: given.trim() !== fixed, why: given.trim() === fixed ? null : "our own answer to this message" };
   // An answer about an order that does not exist. It must say so, with the numbers that our rules worked out.
   if (whatIf && !factsTurn && !contacted) {
     // Several questions in one message: the what-if and the other answers are all ours.
@@ -131,6 +134,8 @@ export function checkedAnswer({ text: given, summary, view, question = "", expla
     : status(read) ? `a claim that our records do not hold: ${status(read)}` : null;
   // "You do not need to approve again" and "They cannot leave" look like a plain no, and are false promises.
   const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show"].includes(why) && !why?.startsWith("a claim") ? refusalOf(text) : "";
+  // Our answer is no, and the model says yes: "Yes, your approval from before is enough."
+  if (!why && /^no\b/i.test(explained) && /^\W*(yes|sure|right|of course|correct|exactly|absolutely|certainly|ok(ay)?)\b/i.test(text)) return { text: explained, replaced: true, why: "a yes, and our facts say no" };
   if (refusal && explained && /^\W*yes\b/i.test(refusal)) return { text: explained, replaced: true, why: "a yes and a no in one sentence" };
   if (refusal && explained && !NOT_OURS.test(question)) return { text: explained, replaced: true, why: "a refusal, but we know the answer" };
   if (refusal) return { text: `${refusal} ${LIMITS}`, replaced: true, why: "a refusal, finished by our code" };

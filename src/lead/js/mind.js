@@ -7,13 +7,15 @@ import { byTopic, explanations, mentioned, questionsIn, relevant, resolve, topic
 import { findOptions, GOALS } from "./options.js";
 import { wayOut, whatIf } from "./what-if.js";
 import { lowestNow } from "./lowest.js";
-import { fromReading, fromWords, join, solve } from "./request.js";
+import { conditional, YES_WORDS } from "./approval.js";
+import { fromChange, fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
 import { digits } from "./garments.js";
 import { isArabic, short } from "./words.js";
 const REMEMBER = 3; // messages without a plan, after which the last plan is forgotten
 const AGAIN = /\b(forget (that|it|this)|never ?mind|scrap (that|it|this)|ignore (that|it)|start (again|over)|(my|the) (real|actual|current|original|first) order|(go|going|back|return) (back )?to (my|the|what i) (order|really ordered)|what i (really |actually )?ordered)\b/i;
 
+const HOW = 'To make the change, press "Put these numbers in the order form" under this what-if. You see it there, and you confirm it.';
 const STATE = /\b(my|the|our) (real |actual )?(order|plan)\b[^?]*\bor\b[^?]*\b(idea|what.?if|guess|example|plan)\b|\b(just|only) (an idea|a what.?if|hypothetical)\b|\bwhat is (real|actual|hypothetical)\b|\b(did|has) (my|the) order change\b/i;
 
 const REFERS = /\b(that|this|those|them|then|(the|these) extra( ones)?|(the|these) (two|other ones)|of the two|both)\b/i;
@@ -23,7 +25,7 @@ export class Mind {
   constructor({ view, rules, lead, feeRate, spec, partners, recovery = null }) { Object.assign(this, { view, rules, lead, feeRate, spec, partners, recovery }); this.forget(); }
   forget() { this.plan = null; this.plans = []; this.workshop = null; this.age = 0; this.before = ""; this.starts(""); }
   // For an Arabic message our patterns work on its simple English words. The model reads the original.
-  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false }); }
+  starts(message, reading = null) { const question = short(message); Object.assign(this, { question: isArabic(question) ? digits(question) : question, arabic: isArabic(question), reading, picked: [], tried: null, found: undefined, form: null, still: false, change: false }); }
 
   // ---- what the first step needs ----
   about() {
@@ -70,20 +72,28 @@ export class Mind {
   // model fills the empty ones. In a real test of 124 messages each of the two alone was right 93 and 102
   // times, and together in this order 121 times.
   planFor() {
+    if (this.fixed()) return null;
     if (this.found !== undefined) return this.found ?? this.tried;
     const { question } = this, view = this.view(), back = this.goesBack();
     if (back !== undefined) return (this.found = back);
     const parts = questionsIn(question), part = fromWords(question, view, this) ? question : parts.find((item) => fromWords(item, view, this)) ?? question, words = fromWords(part, view, this), reading = !words && this.aboutPlan(view) ? null : fromReading(question, this.reading, view, this);
     this.form = words ? join(words, reading, question, view) : reading && this.fits(reading) ? reading : null;
+    // "Make it 470": an order to change, and not an idea. Our window asks for it. If no window opened, the buyer reads what it would mean.
+    const change = fromChange(question, view); this.change = Boolean(change) && relevant(digits(question), this.facts())[0]?.topic !== "nobody can do that here";
+    if (this.change && !words) this.form = { ...(reading?.without?.length ? { without: reading.without } : {}), ...change };
     // "What are my options?" after a workshop left or changed: the plans on the page, and not a general list.
     if (this.form?.goal === "my_choices" && this.recovery?.()) this.form = null;
     this.found = solve(this.form, question, view, this.rules(), this);
+    if (this.found?.order && this.change) this.found = { ...this.found, words: `${this.found.words} ${HOW}`, change: true };
     return this.found ?? this.tried;
   }
+  // A message that has one right answer, and it is ours: no plan, no tool and no words of a model take its place.
+  fixed() { return conditional(digits(this.question), this.view()); }
   // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
   // short question where every number has its place in the form, and for orders that nobody can give here.
   sure() {
     const { question } = this, view = this.view(), words = digits(question);
+    if (this.fixed()) return true;
     if (relevant(words, this.facts())[0]?.topic === "nobody can do that here") return true;
     if (!/\d/.test(words) && !fromWords(question, view, this) && questionsIn(question).length < 2 && this.aboutPlan(view)) return true;
     if (this.arabic || questionsIn(question).length > 1 || /[,;]|\b(and|but|or)\b/i.test(words.replace(/^\s*(and|but|or)\b/i, "")) || words.split(/\s+/).length > 14) return false;
@@ -145,6 +155,7 @@ export class Mind {
   // The facts for every part of the message, as sentences. The plan's words come last.
   answers() {
     const { question } = this, view = this.view(), all = this.facts(), plan = this.planFor(), words = resolve(question, view, this.workshop);
+    if (this.fixed()) return [this.fixed()];
     if (STATE.test(question)) return [this.whatIsReal(view)];
     const about = plan ? null : this.aboutPlan(view);
     if (about) { this.still = true; return [about]; }
@@ -159,7 +170,9 @@ export class Mind {
     }
     const rest = parts.filter((part) => !/\d/.test(part) && !this.planIn(part) && /^(what|who|whose|which|why|how|where|does|do|tell|explain)\b/i.test(part));
     const more = rest.length && parts.length > 1 ? relevant(resolve(rest.join(" "), view, this.workshop), all) : [];
-    return [...new Set([...more.map((item) => item.text).slice(0, 2), plan.words])];
+    // The buyer speaks of an approval, and there is none now: say so, before any plan.
+    const yes = YES_WORDS.test(question) && !view.approved ? all.filter((item) => item.topic === "approval and holds").map((item) => item.text) : [];
+    return [...new Set([...yes, ...more.map((item) => item.text).slice(0, 2), plan.words])];
   }
 
   // After the answer: what the talk is about now.

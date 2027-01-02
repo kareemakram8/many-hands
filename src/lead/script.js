@@ -129,6 +129,7 @@ class LeadPage {
   explain(question) { return question === null ? this.mind.facts().map((item) => item.text).join(" ") : this.mind.answers().join(" "); }
   trialOf() { return this.mind.planFor() ?? null; }
   low() { return this.mind.low(); }
+  fixed() { return this.mind.fixed() ?? ""; }
   // The first step of a message: the AI model says what the person means. Without an answer in time,
   // our own patterns read the words. A plain press on a button needs no reading.
   async understand(client, model, question) { this.mind.reading = this.mind.sure() ? null : await understand(client, model, question, this.mind.about(), this.mind.forReading()); this.mind.found = undefined; }
@@ -191,13 +192,14 @@ class LeadPage {
   partnerLine() { const { pieces, sewingDays, specVersion } = this.order.askTerms(); return `${pieces} uniform_set, ${sewingDays} sewing days, ${specVersion}`; }
   forAgents() {
     const view = this.getState(), { mind } = this, plan = mind.question ? mind.planFor() : null, answers = mind.question ? mind.answers() : [];
-    return { ...(plan ? { whatIf: plan.words } : {}), answers: answers.length ? answers : mind.facts().filter((item) => ["is anything in the way", "what to do next"].includes(item.topic)).map((item) => item.text),
+    return { ...(plan && !plan.change ? { whatIf: plan.words } : {}), answers: answers.length ? answers : mind.facts().filter((item) => ["is anything in the way", "what to do next"].includes(item.topic)).map((item) => item.text),
       check: checkUp(view).map((item) => `${item.name}: ${item.ok ? "yes" : `no. ${item.why}`}`), partnerReport: report(view).words, lineForPartners: this.partnerLine() };
   }
   turnStarts(question) { this.mind.starts(question); this.proposal = null; this.happened = ""; }
   // After the turn the page remembers what the talk was about, for "Can they make more?" and "And in 12 days?"
   // how: where the words of the answer came from. The chat shows it under the answer.
-  turnEnds(question, answer, outside = false, how = "") { this.answerNote = HOW[outside ? "outside" : how] ?? ""; if (outside) { if (this.trial?.order) this.mind.plan = this.trial; return this.render(); } const plan = this.mind.ends(answer), { offer, orderRef } = this.getState(); this.trial = plan ? { ...plan, version: offer.version, orderRef } : null; this.render(); }
+  turnEnds(question, answer, outside = false, how = "") { this.answerNote = HOW[outside ? "outside" : how] ?? ""; if (outside) { if (this.trial?.order) this.mind.plan = this.trial; return this.render(); } if (this.mind.change && (this.happened || this.proposal)) this.mind.found = null; // our window already asked about this change
+    const plan = this.mind.ends(answer), { offer, orderRef } = this.getState(); this.trial = plan ? { ...plan, version: offer.version, orderRef } : null; this.render(); }
   // An order change in the chat ends in one of three ways, and the buyer reads which.
   whatHappened() {
     // Too few days never reach our dialog: the tool itself refuses them. The buyer still reads why.

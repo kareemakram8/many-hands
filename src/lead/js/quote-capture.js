@@ -22,7 +22,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
   const run = actions.execute.bind(actions);
   actions.execute = async (plan, confirm, invocationId) => {
     const own = location.origin;
-    if (never && plan.some(({ entry }) => entry.effect !== "read" || new URL(entry.base).origin !== own)) throw new Error("Nothing ran. Nobody can give this order in the chat. Say so.");
+    if (never && plan.some(({ entry }) => entry.effect !== "read" || new URL(entry.base).origin !== own)) throw new Error("Nothing ran. This message changes nothing and opens nothing here. Answer it with the facts of the order.");
     for (const { entry } of plan) {
       if (new URL(entry.base).origin !== own && !(entry.name === "get_quote" && entry.effect === "read")) throw new Error("Nothing ran. Holds and withdrawals are done with the buttons on the page.");
     }
@@ -68,7 +68,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
     const asked = String(args[0]), start = order.view();
     retry = new Set(asked.startsWith(ASK_WORDS) ? start.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id) : []);
     page?.turnStarts(asked);
-    never = Boolean(page) && !asked.startsWith(ASK_WORDS) && explain(asked).startsWith(NEVER);
+    never = Boolean(page) && !asked.startsWith(ASK_WORDS) && (explain(asked).startsWith(NEVER) || Boolean(page.fixed?.()));
     try {
       const before = [...(engine.history ?? [])];
       // A workshop from outside, by its web address or name: code answers, and no agent and no AI takes part.
@@ -111,7 +111,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       order.turnEnded();
       const view = order.view(), trial = page?.trialOf() ?? null, arabic = isArabic(asked), summary = summarize(view);
       // Our English check cannot judge Arabic words, so they have their own.
-      const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, low: page?.low() ?? null, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, low: page?.low() ?? null, fixed: page?.fixed() ?? "", names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

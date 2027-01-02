@@ -28,8 +28,10 @@ function fromArabic(text) {
 // Our patterns read at most this much of one message. A very long text made the page wait for a minute.
 export const MOST_READ = 800;
 export const short = (text) => String(text).replace(/\s{2,}/g, " ").slice(0, MOST_READ);
+// "190 thousand" and "2 hundred": the digits stand before the word, so the word alone is no number.
+const thousands = (text) => text.replace(/\b(\d+(?:\.\d+)?) ?(hundred|thousand)\b/gi, (_, count, word) => String(Math.round(count * (/^h/i.test(word) ? 100 : 1000))));
 // The message as simple English words with digits. English messages only change their number words.
-export const plain = (text) => wordNumbers(isArabic(text) ? fromArabic(String(text)) : plainArabic(String(text)))
+export const plain = (text) => wordNumbers(thousands(isArabic(text) ? fromArabic(String(text)) : plainArabic(String(text))))
   // "a day less", "2 days sooner", "slips by a day": a number of days, more or fewer.
   .replace(/\b(?:lose|lost|losing|drop|cut) (a|one|\d{1,3}) days?\b/gi, (_, count) => `have ${Number(count) || 1} fewer days`).replace(/\b(a|an|one|\d{1,3}) days? (?:less|fewer|earlier|sooner)\b/gi, (_, count) => `${Number(count) || 1} fewer days`).replace(/\b(a|an|one|\d{1,3}) days? (?:more|later|longer|extra)\b|\b(?:slips?|slides?|moves?|late|later|delay\w*) by (a|one|\d{1,3}) days?\b/gi, (_, count, other) => `${Number(count ?? other) || 1} more days`)
   .replace(/\b(\d{1,3})(?:st|nd|rd|th) day\b/gi, "$1 days").replace(/\b(?:the )?day (?:number )?(\d{1,3})(?:st|nd|rd|th)?\b/gi, "$1 days");

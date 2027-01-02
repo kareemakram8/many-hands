@@ -13,6 +13,7 @@ const SOONER = /\b(sooner|earlier|faster|quicker|less time|hurry|speed (it|this)
 const SAME_DAY = /\bwithout (being late|(a |any )?delay\w*|waiting|moving the (date|deadline))\b|\b(same|keep the|keep my) (date|day|deadline)\b|\bnot be late\b/i;
 const EACH_DAY = /\b(each|every|per) (extra |more |additional |single )?days?\b(?! we| you| they)/i;
 const ITS = /\b(it|that|this|them|those)\b|^\s*(and|but|only|just|then|also)\b/i; // the message goes on from the plan
+const KEPT = 2; // with so few days the order form itself says why it is not possible
 const MEANT = /^\s*(no|wait|sorry|actually|rather|i (meant|mean))\b/i;
 const numbersIn = (text) => (digits(text).match(/\d+/g) ?? []).map(Number);
 
@@ -38,6 +39,19 @@ export function fromWords(question, view, { workshop, plan }) {
   // "Only 170,000 to spend on it" goes on from the plan: the same pieces and days.
   if (form.budget && plan?.order && !form.pieces && !form.days && ITS.test(question)) { if (plan.order.pieces !== view.job.pieces) form.pieces = plan.order.pieces; form.days = plan.order.days; if (!form.without?.length) form.without = plan.without; }
   return Object.values(form).some((value) => (Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : value)) ? form : null;
+}
+
+// "Make it 470", "move the deadline to 12 days", "add 30 pieces": the buyer orders a change of the order. Only the
+// sentence that says so is read. { pieces, days }, or null. Nothing is changed by this: our window asks first.
+const POLITE = "(?:please|ok(?:ay)?|so|and|now|then|but|just|wait|no|yes|actually|sorry|well|can you|could you|i want you to|let['’]?s)", CHANGE = new RegExp(`^\\W*(?:${POLITE}\\b[,.! ]*)*(?:(?:make|set|change|update|move|switch|raise|cut|reduce|increase|lower|extend|shorten|bring|push|take) (?:it|that|this|(?:the|our|my) (?:whole )?(?:order|number|quantity|deadline|date|delivery)|up|down)\\b|add \\d|cut \\d|(?:give (?:me|us)|keep)\\b|(?:i|we)(?: only| just| now)? (?:need|want)\\b|it has to be\\b)`, "i");
+export function fromChange(question, view) {
+  const names = new RegExp(`\\b(?:${view.partners.map((partner) => partner.name.split(" ")[0]).join("|")})\\b`, "i"), form = {};
+  for (const part of digits(question).split(/[.;!?]+(?=\s|$)|,\s+|\s+(?:but|and)\s+/i)) {
+    if (!/\d/.test(part) || !CHANGE.test(part) || names.test(part) || /\bEGP\b|\bpounds?\b|%|\b(price|budget|total|cost)\b/i.test(part)) continue;
+    const read = readScenario(`What if ${part}`, view); if (!read || (read.days && read.days <= KEPT)) continue;
+    if (read.pieces) form.pieces = read.pieces; if (read.days) form.days = read.days;
+  }
+  return (form.pieces && form.pieces !== view.job.pieces) || (form.days && form.days !== view.job.days) ? form : null;
 }
 
 // The model's reading as the same form. A number that the person did not say never gets in.

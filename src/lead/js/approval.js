@@ -1,0 +1,26 @@
+// An approval belongs to one offer, and to nothing else. lead-order.js ends it with every change: that is the rule.
+// This file makes sure that no answer says anything else, whatever the message or an agent's words suggest.
+// Real failure, January 2, 2027: "Make it 520 and keep the same approval" got the answer "Yes. You approved the offer".
+const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
+// The buyer's own yes, in the words that people use for it.
+export const YES_WORDS = /\bapprov\w*|\bsign(ed|ature|[- ]?(ed[- ])?off)?\b|\bmy (yes|ok|okay|consent|go-?ahead|agreement|permission)\b|\b(i|we)\b( have| had|['’]ve)?( already| just| once)? (said (yes|ok|okay)|agreed|accepted|confirmed|ok(ay)?ed)\b|\bsa(id|y) yes\b/i;
+const CHANGES = /\b(chang\w*|updat\w*|new (number|date|order|offer|price|split|plan|terms)|other|another|more|fewer|less|add\w*|drop\w*|swap\w*|switch\w*|replac\w*|mov\w*|different|increas\w*|reduc\w*|larger|smaller|bigger|cheaper|without|make it|set it|take (their|the|its) new)\b/i;
+
+// For every plan that is not the offer on the page, while an approval counts.
+export const ownOffer = (view) => `${view.job.pieces} uniforms in ${view.job.days} days for ${money(view.offer.total)}`;
+export const approvalNote = (view) => (view.approved ? `You approved only the offer on the page: ${ownOffer(view)}. A change ends that approval, and then you approve the new offer.` : "");
+// "Keep my approval", with a change that we could not read as a plan.
+export const staysWith = (question) => YES_WORDS.test(question) && CHANGES.test(question);
+export const onlyThisOffer = (view) => `No. An approval counts only for the offer that you approved: ${ownOffer(view)}. Any change of the number, the date, a price or a workshop ends it, and then you approve the new offer.`;
+// What became of the approval that the buyer gave, after the offer changed.
+export const endedWords = (view) => (view.offer.replaces && !view.approved ? `Your earlier approval was for the old offer of ${money(view.offer.replaces.total)}, and it ended when the offer changed.${view.offer.missing ? "" : ` You approve the new offer of ${money(view.offer.total)}, if it is right.`}` : "");
+
+// "Approve it if it is under 150,000": a condition is no approval, also when it is true. Null for every other message.
+const ORDERS_IT = /\b(approve|accept|confirm|sign|go ahead|say yes)\b/i, LIMIT = /\b(?:under|below|less than|at most|within|up to|not (?:more|over|above)(?: than)?|no more than|stays? (?:under|below|within))\b[^\d.?!]{0,20}(\d{4,7})\b/i, ASKS_ONLY = /^\s*(do|does|did|will|would|is|are|was|why|how|who|what|when|which|has|have)\b/i;
+// words: the message with its numbers as digits.
+export function conditional(words, view) {
+  const sum = Number(words.match(LIMIT)?.[1]) || 0;
+  if (!sum || !ORDERS_IT.test(words) || ASKS_ONLY.test(words)) return null;
+  const { offer } = view, side = offer.total <= sum ? "within" : "above";
+  return `Only you can approve, in a window of this page. A condition in the chat approves nothing. ${offer.missing ? `There is no offer for all ${view.job.pieces} uniforms yet.` : `The total is ${money(offer.total)}, ${side} your limit of ${money(sum)}.`} ${view.approved ? "You approved this offer before." : `Nothing is approved now.${offer.missing || side === "above" ? "" : ' If the offer is right for you, press "Approve this offer".'}`}`;
+}

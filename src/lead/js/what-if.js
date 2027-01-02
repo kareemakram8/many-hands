@@ -6,6 +6,7 @@
 // result is an estimate, and the partners must answer again before it can be an offer.
 import { LeadOrder } from "./lead-order.js";
 import { digits } from "./garments.js";
+import { approvalNote } from "./approval.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const memory = () => { const map = new Map(); return { getItem: (key) => map.get(key) ?? null, setItem: (key, value) => map.set(key, value) }; };
@@ -76,8 +77,8 @@ export function whatIf(view, setup, changes) {
   if (tooSmall.length) words.push(`${list(tooSmall)} would refuse: ${tooSmall.length > 1 ? "what they could make is below their smallest order" : "what it could make is below its smallest order"}.`);
   if (unknown.length && asked) words.push(`We have no quote from ${list(unknown)}, so ${unknown.length > 1 ? "they are" : "it is"} not counted.`);
   if (other && asked) words.push("It uses the limits that our partners gave. They must answer again before it is an offer.");
-  words.push(LABEL);
-  return { hypothetical: true, scenario, order: { pieces, days }, without, caps, withoutNames: gone, possible, couldMake: made, missing: trial.offer.missing, shares, total: possible ? trial.offer.total : null, difference: possible && !offer.missing ? trial.offer.total - offer.total : null, help, estimate: other, words: words.join(" "), label: LABEL };
+  words.push(approvalNote(view), LABEL);
+  return { hypothetical: true, scenario, order: { pieces, days }, without, caps, withoutNames: gone, possible, couldMake: made, missing: trial.offer.missing, shares, total: possible ? trial.offer.total : null, difference: possible && !offer.missing ? trial.offer.total - offer.total : null, help, estimate: other, words: words.filter(Boolean).join(" "), label: LABEL };
 }
 
 // The smallest change that would make an impossible order possible: more days, or fewer pieces.
