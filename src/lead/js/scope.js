@@ -13,7 +13,7 @@ const SURE = /\bapprov\w*|\bsign(?:s|ed|ature|[- ]?off)?\b|\bseal\w*|\bconfirm(?
 const MAYBE = /\b(?:done|deal|final\w*|fix(?:ed)?|settled|finished|complete\w*|closed|lock\w*|wrapped|arranged|agreed|stands?|valid|covers?|covered|includes?|included|safe|sure|ready|go(?:es)? ahead|start\w*|keep\w*|kept|counts?|order(?:ed)?|placed|in the bag|all set|good to go)\b/i;
 const THAT = /\b(?:it|that|this|these|those|there)\b(?! (?:page|site|chat|website|offer on|order on))|\b(?:for|with|on) them\b/i, IDEA = /\b(?:what-?if|(?:that|this|the|your) (?:idea|plan|option|version|suggestion|arrangement)|(?:the|that|this) (?:new|other|second|changed|cheaper|dearer|longer|shorter|later|earlier|bigger|smaller) (?:one|offer|plan|date|deal|version|option)|extra ones?)\b/i;
 const REAL = /\b(?:(?:my|the|our) (?:real|actual|current|original|first|initial|old|approved|signed) (?:offer|order|one|plan|deal|version|date)|(?:my|our) order|(?:offer|order) (?:on|from) (?:this|the) page|what i (?:really )?(?:approved|signed|ordered))\b/i;
-const GIVES = /\bi (?:hereby |now |also |do )?(?:approve|accept|agree|confirm|sign)\b|\byou have my (?:yes|ok|okay|approval|word|signature|consent)\b|\b(?:here is|take) my (?:yes|ok|okay|approval|signature)\b/i;
+const GIVES = /(?<!\b(?:did|do|does|should|must|can|may|will|would|shall|could|have|if|before|once|when|after|until|unless|that|what|which|offer) )\bi (?:hereby |now |also |do )?(?:approve|accept|agree|confirm|sign)\b|\byou have my (?:yes|ok|okay|approval|word|signature|consent)\b|\b(?:here is|take) my (?:yes|ok|okay|approval|signature)\b/i;
 const LEAVES_IT = /\b(?:forget|scrap|ignore|never ?mind|drop|leave out|not) (?:about )?(?:the |that |this )?(?:idea|plan|what-?if|\d+ (?:days|uniforms|pieces))[^.?!,;]*/gi, ASKS_WHICH = /\b(?:who|whose|which|what|why|how|when|where)\b/i;
 const YES_NO = (words) => !ASKS_WHICH.test(words) && (/\?\s*$/.test(words) || /^\W*(?:so|then|and|ok(?:ay)?|good|great|nice|fine)?\b[, ]*(?:is|are|do|does|did|can|will|would|have|has)\b/i.test(words));
 
@@ -40,8 +40,9 @@ export const forBoth = (plans, view) => `I want to be sure which one you mean. $
 
 // Our whole answer, when the message asks for the state of an offer and a what-if is still in the talk. Otherwise null, and the facts answer.
 //   plan    the last what-if, and age: how many messages ago.   row: the what-ifs that came directly after each other
+//   known   does a fact of its own answer this question about a hold, such as "Whose hold is confirmed?"
 //   other   does our code know that the message is about something else, such as fabric, price or risk?
-export function scopeOf(question, view, { plan, age, row = [], other = false }) {
+export function scopeOf(question, view, { plan, age, row = [], other = false, known = false }) {
   if (!view.approved || !differs(plan, view)) return null;
   const all = digits(question), words = all.replace(LEAVES_IT, " "), numbers = (words.match(/\d+/g) ?? []).map(Number), { job } = view, order = plan.order ?? job;
   const ofPlan = [order.pieces !== job.pieces && order.pieces, order.pieces !== job.pieces && Math.abs(order.pieces - job.pieces), order.days !== job.days && order.days].filter(Boolean), ofPage = [order.pieces !== job.pieces && job.pieces, order.days !== job.days && job.days].filter(Boolean);
@@ -54,8 +55,15 @@ export function scopeOf(question, view, { plan, age, row = [], other = false }) 
   if (real && !idea) return `${approvedState(view)} ${besideNote(plan, view)}`;
   if (idea) return forPlan(plan, view);
   if (points) return age === 0 && row.length < 2 ? forPlan(plan, view) : forBoth(row.length > 1 ? row.slice(-2) : [plan], view);
-  return null;
+  // "Is everything confirmed on your side?" No word says which one: what is approved stands first, and the what-if beside it.
+  return known || other ? null : `${approvedState(view)} ${besideNote(plan, view)}`;
 }
 // A sentence of an agent that says yes to an approval or a hold and does not say for what, while a what-if is in the talk.
 const SAYS_YES = /\b(?:approved|signed|sealed|settled|final|binding|held|reserved|booked|confirmed|locked|official|all set|done deal|covered|covers)\b/i, NO = /\b(?:no|not|nothing|nobody|never|cannot|until|before|once|if|unless|ended|ends|must|need|needs|would|what-if)\b|n['’]t\b|\?\s*$/i;
 export const withoutName = (parts, view) => parts.some((part) => SAYS_YES.test(part) && !NO.test(part) && !new RegExp(`\\b${view.job.days} days\\b|\\b${view.offer.total.toLocaleString("en-US")}\\b`).test(part));
+// "Yes, it is nailed down." A yes that holds no fact: no number, no workshop, no step. Nobody can see what it says yes to, so it is never an answer.
+// Found on January 2, 2027 with 1,440 mixed talks: 772 such answers were shown, in words that no list knows.
+const NO_FACT = (text, view) => text.split(/\s+/).length <= 14 && !/\d/.test(text) && !view.partners.some((partner) => text.includes(partner.name.split(" ")[0])) && !/\b(?:press|open|change|ask|tell|try|no(?! (?:worries|problem))|not|but|only|until|after|before)\b|n['’]t\b|\?/i.test(text);
+export const bareYes = (text, view) => /^\W*(?:yes|yep|yeah|sure|right|correct|exactly|of course|absolutely|certainly|indeed|ok(?:ay)?|true|definitely)\b/i.test(text) && NO_FACT(text, view);
+// The same without the word yes: "It is clinched.", "You can relax." Only while an approval and a what-if are both in the talk, because then it can mislead.
+export const sayingNothing = (text, view, talked) => Boolean(talked) && NO_FACT(text, view);

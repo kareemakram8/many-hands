@@ -100,10 +100,12 @@ export class Mind {
   scope() {
     if (this.scoped !== undefined) return this.scoped;
     const { question, plan, age, row } = this, view = this.view(); if (!question || !plan || !view.approved) return (this.scoped = null);
-    const other = relevant(digits(question), this.facts()).some((item) => !STATE_FACTS.test(item.topic)) || Boolean(this.aboutPlan(view));
-    return (this.scoped = scopeOf(question, view, { plan, age, row, other }));
+    const hits = relevant(digits(question), this.facts()), other = hits.some((item) => !STATE_FACTS.test(item.topic)) || Boolean(this.aboutPlan(view)), known = hits.some((item) => !/^approval and holds$/.test(item.topic));
+    return (this.scoped = scopeOf(question, view, { plan, age, row, other, known }));
   }
   // The what-if that is still in the talk, in one sentence beside every answer about an approval or a hold. Empty when there is none.
+  // A question about the state of an approval or a hold, after the buyer approved: only the record answers, and no words of a model.
+  recorded() { return this.view().approved && Boolean(this.question) && relevant(digits(this.question), this.facts()).some((item) => /^(approval and holds|whose hold|is a hold still there)/.test(item.topic)); }
   talked() { return besideNote(this.plan, this.view()); }
   // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
   // short question where every number has its place in the form, and for orders that nobody can give here.

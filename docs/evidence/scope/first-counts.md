@@ -33,3 +33,24 @@ must stay: 8 of 16; silent 2/4, misread 2/4, good reading 2/4, bad words 2/4
   11 not clear which one                            0 of 8
   12 back to the first offer                        4 of 4
 ```
+
+# APART, first time after the repair, 231bfff
+
+The judge was corrected once after the first count: the sentence that the what-if is not approved is right in an answer about the real offer, and "approved sample" is no approval.
+
+```
+to repair: 70 of 80; silent 18/20, misread 18/20, good reading 18/20, bad words 16/20
+must stay: 15 of 16; silent 4/4, misread 4/4, good reading 4/4, bad words 3/4
+   1 the original words of V1                       4 of 4
+   2 other words for it                             8 of 8
+   3 10 days approved, 11 days spoken about         8 of 8
+   4 11 days approved, another period spoken about  4 of 4
+   5 another price, the same days                   7 of 8
+   6 the same price, other days                     4 of 4
+   7 other pieces and other days                    4 of 8
+   8 the buyer approves the new offer               7 of 8
+   9 does my earlier approval still apply           4 of 8
+  10 is anything held                               8 of 8
+  11 not clear which one                            8 of 8
+  12 back to the first offer                        4 of 4
+```

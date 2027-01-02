@@ -17,7 +17,7 @@ import { tidy, TOOLS } from "./plain-words.js";
 import { falseOffer } from "./promises.js";
 import { falseRecord, withoutCopied } from "./record-check.js";
 import { onlyOurs } from "./asks.js";
-import { approvedState, withoutName } from "./scope.js";
+import { approvedState, bareYes, sayingNothing, withoutName } from "./scope.js";
 import { ALL_GOOD, endedWords, falseApproval, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -43,6 +43,8 @@ const DID = /\b(i|we) (have |just |already )*(set|changed|asked|contacted|approv
 const PROMISED = /\b(holds?|holding|keeps?|kept|set aside|saved)\b[^.]*\b(for (you|us)|your (pieces|uniforms|order)|(them|it|these|those) (for|ready)|\d+ (pieces|uniforms|sets))\b|\b(accepted|agreed|said yes|confirmed|committed|signed)\b/i;
 // Nobody starts to cut or sew from this page, before or after an approval.
 const STARTED = /\b(tailors?|workshops?|partners?|they|we|work|somebody|someone)\b( have| has)?( already)? (started|begun|began)\b(?! (from|with (a|the) quote))|\b(begins?|began|begun|start(s|ed)?|is|are|has|have|already|now)\b[^.]*\b(?<!for )(cutting|sewing|stitching|production)\b(?! days?)/i, NOT_STARTED = /\b(nobody|nothing|no (one|workshop|partner)|not|never|cannot|once|if|would|until|days)\b|n['’]t\b/i;
+// A question, or a sentence that waits for a yes.
+const ASKS_BACK = /\?\s*$|^\W*(?:so|then|and|great|good|fine|ok(?:ay)?)\b/i;
 const NOT_HERE = /\bwould you like (me )?to (hold|book|reserve)\b|\b(payment|checkout|contact|support|account|embroidery) (page|flow|form|team|section)\b|\bpage that handles\b|\b(cart|basket|e-?mail|phone|hotline|invoice|receipt|tracking)\b/i;
 // "Blue Thimble has left", when it has not. A sentence without a name speaks of any partner.
 const GONE = /\b(has|have) (left|withdrawn|dropped out|gone)\b|\b(refused|declined|rejected|withdrew)\b/i;
@@ -85,7 +87,7 @@ export function checkedAnswer(asked) {
   const raw = String(asked.text ?? ""), clean = withoutCopied(tidy(raw), asked.question ?? "", asked.view.partners.map((partner) => partner.name)), text = TOOLS.test(clean) ? "" : clean;
   const out = judged({ ...asked, text }); return text === raw || out.text !== text ? out : { ...out, replaced: true, why: out.why ?? "marks that are no words" };
 }
-function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "", talked = "" }) {
+function judged({ text: given, summary, view, question = "", explained = "", allowed = "", factsTurn = false, contacted = false, names = "", misread = false, whatIf = null, before = "", low = null, fixed = "", talked = "", recorded = false }) {
   // The model may write other quotation marks and stars. Compare without them.
   const status = (words) => falseStatus(words, { approved: Boolean(view.approved), allHeld: Boolean(view.allHeld), held: view.partners.filter((partner) => partner.hold?.verified).map((partner) => partner.name), own: `${allowed} ${explained} ${summary}` });
   const text = NO_ANSWER.test(given) || EMPTY.test(given) || (explained && /^\W*(yes|no|true|false|right|wrong|correct)\W*$/i.test(given)) ? "" : given.replace(/[“”]/g, '"').replace(/\*\*/g, "").trim(), at = text.indexOf(summary);
@@ -122,6 +124,8 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   // The buyer may have named another workshop. This is true for every request in the chat.
   if (contacted && !button && !OURS.test(question)) return { text: `We can only ask our own partners: ${names}. For a workshop from outside, write its web address, such as "Ask the workshop at workshop.example". ${summary}`, replaced: true, why: "facts" };
   if (factsTurn || contacted || before) { const facts = [before, summary].filter(Boolean).join(" "); return { text: facts, replaced: given.trim() !== facts, why: "facts" }; }
+  // "Yes, it is nailed down." A yes without any fact. Our own fact answers, or what the record says about the offer.
+  if (((ASKS_BACK.test(question) && bareYes(text, view)) || (/\?\s*$/.test(question) && sayingNothing(text, view, talked))) && !(explained && /^\W*yes\b/i.test(explained))) return { text: explained || (view.approved ? `${approvedState(view)}${talked ? ` ${talked}` : ""}` : `Here is what this page shows. ${summary}`), replaced: true, why: "a yes without a fact" };
   // A yes of the model without the name of the offer, while a what-if is in the talk: nobody could know what is approved.
   if (talked && !explained.includes(talked) && withoutName(parts(text), view)) return { text: `${explained ? `${explained} ` : ""}${/\byou approved\b/i.test(explained) ? "" : `${approvedState(view)} `}${talked}`, replaced: true, why: "an approval without its offer" };
   if (!text) return { text: explained || summary, replaced: true, why: "no words" };
@@ -163,7 +167,7 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show", "an approval that our record does not show"].includes(why) && !record(free) && !why?.startsWith("a claim") ? refusalOf(text) : "";
   // The buyer speaks of the approval that was given. Only our record knows it, so only our words answer.
   if (explained && MY_YES.test(question)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an approval is answered from the record" };
-  if (explained && onlyOurs(question, view)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "answered from our own record" };
+  if (explained && (recorded || onlyOurs(question, view))) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "answered from our own record" };
   if (endedWords(view) && parts(free).some((part) => /\bapprov/i.test(part) && !/\b(again|new|ended|ends|no longer|not|nothing|nobody|before|after|until|once|if|first|need|must|please|press)\b|n['’]t\b/i.test(part))) return { text: explained || `No. ${endedWords(view)}`, replaced: true, why: "an approval that ended" };
   // After a change the old approval is over, whatever the question was. No agreeable word may hide that.
   if (endedWords(view) && ALL_GOOD.test(text) && !/\b(approve|approval)\b[^.]*\b(again|new|ended|no longer)\b/i.test(text)) return { text: MY_YES.test(question) || !explained ? `No. ${endedWords(view)}` : `${explained}${/approv/i.test(explained) ? "" : ` ${endedWords(view)}`}`, replaced: true, why: "an agreeable word, and the approval ended" };
