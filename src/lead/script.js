@@ -128,6 +128,7 @@ class LeadPage {
   // With a question: the facts that answer it. With null: everything that we can explain.
   explain(question) { return question === null ? this.mind.facts().map((item) => item.text).join(" ") : this.mind.answers().join(" "); }
   trialOf() { return this.mind.planFor() ?? null; }
+  low() { return this.mind.low(); }
   // The first step of a message: the AI model says what the person means. Without an answer in time,
   // our own patterns read the words. A plain press on a button needs no reading.
   async understand(client, model, question) { this.mind.reading = this.mind.sure() ? null : await understand(client, model, question, this.mind.about(), this.mind.forReading()); this.mind.found = undefined; }
@@ -593,7 +594,7 @@ class LeadPage {
     $("#costs tbody").append(each);
     const unused = view.partners.filter((partner) => partner.answer === "offered" && partner.canMake > partner.share).map((partner) => `${nameOf(partner.id)} ${partner.canMake - partner.share}`);
     $("#unallocated").replaceChildren(make("b", "", `If a workshop leaves: spare room for ${offer.unallocated} pieces${unused.length ? ` (${unused.join(", ")})` : ""}`), ` Partners say they could still make these. ${spareWords(view, nameOf)} They are not made, held or reserved. Leaving after sewing starts may delay or stop this order.`);
-    $("#standby").textContent = standby(view, nameOf);
+    $("#standby").textContent = standby(view, nameOf, this.low());
     $("#act-approve").dataset.state = view.approved ? "done" : "now";
     $("#act-hold").dataset.state = view.allHeld ? "done" : view.approved ? "now" : "next";
     $("#act-hold").hidden = !view.partners.some((partner) => partner.share);
@@ -635,7 +636,7 @@ class LeadPage {
   // Who said what. Drawn only while it is open.
   renderProof(view) {
     if (!$("#proof")?.open) return;
-    const lanes = this.talk.lanes(), time = (at) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), rows = view.partners.map((partner) => ({ partner, rows: about(partner, view, { entry: partner.outside ? this.order.outside(partner.id) : null, lane: lanes[partner.id], clock: time }) })), total = sums(view, { lead: LEAD, feeRate: CONFIG.feeRate }), why = reasons(view, { lead: LEAD }), out = excluded(this.order.s.log, (by) => shopOf(by)?.name ?? "A workshop"), open = unknowns(view);
+    const lanes = this.talk.lanes(), time = (at) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }), rows = view.partners.map((partner) => ({ partner, rows: about(partner, view, { entry: partner.outside ? this.order.outside(partner.id) : null, lane: lanes[partner.id], clock: time }) })), total = sums(view, { lead: LEAD, feeRate: CONFIG.feeRate }), why = reasons(view, { lead: LEAD, low: this.low() }), out = excluded(this.order.s.log, (by) => shopOf(by)?.name ?? "A workshop"), open = unknowns(view);
     const made = JSON.stringify([rows, total, why, out, open]); if (made === this.shownProof) return; this.shownProof = made;
     $("#proof-shops").replaceChildren(...rows.map(({ partner, rows: lines }) => { const box = make("section", "proof-shop"), all = make("ul"); box.dataset.shop = partner.id; all.append(...lines.map((line) => { const item = make("li"), what = make("p"); item.dataset.grade = line.grade; if (line.later) item.dataset.later = "yes"; what.append(make("b", "", `${line.what}: `), line.says); item.append(make("span", "grade", gradeWord(line)), what, make("p", "quietly", `From: ${line.from}. ${line.how}`)); return item; })); box.append(make("h3", "", partner.name), all); return box; }));
     $("#proof-sum tbody").replaceChildren(...[...total.lines, { name: "Total", how: total.same ? "the same as in the offer" : "NOT the same as in the offer", amount: total.total }].map((line) => { const row = make("tr", line.name === "Total" ? "total" : ""), name = make("th", "", line.name); name.scope = "row"; name.append(make("small", "", line.how)); row.append(name, make("td", "", money(line.amount))); return row; }));

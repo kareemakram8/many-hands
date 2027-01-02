@@ -21,7 +21,7 @@ export function truth(view) {
     else if (!["offered", "left_out"].includes(partner.answer)) complete = false;
   }
   const terms = (days) => ({ out: [...out, ...Object.entries(notBefore).filter(([, from]) => days < from).map(([id]) => id)], caps, prices });
-  return { complete, at: (pieces, days) => best(pieces, days, terms(days)).total, over: (pieces, from, to) => { let low = null; for (let days = from; days <= to; days += 1) { const { total } = best(pieces, days, terms(days)); if (total !== null && (!low || total < low.total)) low = { days, total }; } return low; } };
+  return { complete, at: (pieces, days) => best(pieces, days, terms(days)).total, over: (pieces, from, until) => { let low = null; const to = Math.min(until, Math.max(from, 14, ...Object.values(notBefore).map((day) => day + 1))); /* from day 12 every workshop is at its own limit */ for (let days = from; days <= to; days += 1) { const { total } = best(pieces, days, terms(days)); if (total !== null && (!low || total < low.total)) low = { days, total }; } return low; } };
 }
 const sums = (text) => [...text.matchAll(/EGP (\d{1,3}(?:,\d{3})+)/g)].map((item) => Number(item[1].replaceAll(",", "")));
 // Is there a sentence that calls a total the lowest, when it is not, or when nobody can know? plan: the what-if that the answer is about.

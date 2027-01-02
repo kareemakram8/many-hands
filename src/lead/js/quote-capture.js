@@ -111,7 +111,7 @@ export function captureQuotes(engine, order, onChange, summarize, { talk = null,
       order.turnEnded();
       const view = order.view(), trial = page?.trialOf() ?? null, arabic = isArabic(asked), summary = summarize(view);
       // Our English check cannot judge Arabic words, so they have their own.
-      const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
+      const checked = arabic ? checkedArabic({ text: result.text ?? "", facts: factsTurn || contacted ? [page?.whatHappened(), summary].filter(Boolean).join(" ") : explain(asked) || summary, plan: factsTurn || contacted ? null : trial, allowed: `${explain(null)} ${summary}`, question: asked }) : checkedAnswer({ text: result.text ?? "", summary, view, question: asked, whatIf: trial, before: page?.whatHappened() ?? "", explained: explain(asked), allowed: explain(null), factsTurn, contacted, misread, low: page?.low() ?? null, names: `${order.partners.slice(0, -1).map((item) => item.name).join(", ")} and ${order.partners.at(-1).name}` });
       if (checked.replaced) {
         console.info("Chat answer replaced by the page's facts:", checked.why);
         result.text = checked.text;

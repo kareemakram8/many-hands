@@ -6,6 +6,7 @@
 import { byTopic, explanations, mentioned, questionsIn, relevant, resolve, topicList, TOPICS } from "./explain.js";
 import { findOptions, GOALS } from "./options.js";
 import { wayOut, whatIf } from "./what-if.js";
+import { lowestNow } from "./lowest.js";
 import { fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
 import { digits } from "./garments.js";
@@ -47,8 +48,10 @@ export class Mind {
   // ---- facts ----
   facts() {
     const view = this.view(), stuck = view.offer.missing && view.partners.some((partner) => partner.answer === "offered"), rules = this.rules();
-    return explanations(view, { lead: this.lead, feeRate: this.feeRate, spec: this.spec, talks: rules.limits, wayOut: stuck ? wayOut(view, rules, view.job)?.words : "", options: { lower: this.lower(view, rules), recovery: this.recovery?.() ?? "" } });
+    return explanations(view, { lead: this.lead, feeRate: this.feeRate, spec: this.spec, talks: rules.limits, wayOut: stuck ? wayOut(view, rules, view.job)?.words : "", options: { lower: this.lower(view, rules), recovery: this.recovery?.() ?? "", guests: rules.extra ?? [] } });
   }
+  // What may be called the lowest total now. The last check of an agent's words needs it.
+  low() { return lowestNow(this.view(), this, this.rules().extra ?? []); }
   // Would more days be cheaper? Worked out once for each offer.
   lower(view, rules) {
     const key = `${view.orderRef}/${view.offer.version}`;

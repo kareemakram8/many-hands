@@ -23,7 +23,7 @@ export function steps(entry, view) {
 // What its quote does to this order, in words that a buyer can check. effect: from LeadOrder.outsideEffect.
 export function effectWords(effect, id, name, pieces) {
   const before = effect.without, after = effect.with, takes = after.shares.find((share) => share.workshop === id)?.pieces ?? 0;
-  if (!takes) return { takes, words: `Its quote is valid, but the best plan does not need it. ${before.missing ? "It cannot make the gap smaller." : `Without it, the total of ${money(before.total)} is already the lowest that we find.`}` };
+  if (!takes) return { takes, words: `Its quote is valid, but the best plan does not need it. ${before.missing ? "It cannot make the gap smaller." : `Without it the total is ${money(before.total)}, and with it the total would not be lower.`}` };
   if (before.missing && after.missing) return { takes, words: `It would make ${takes} pieces. Then ${after.missing} of ${pieces} pieces still have no workshop, instead of ${before.missing}.` };
   if (before.missing) return { takes, words: `It closes the gap. Without it, ${before.missing} of ${pieces} pieces have no workshop. With it, every piece has one, for ${money(after.total)}.` };
   const less = before.total - after.total;

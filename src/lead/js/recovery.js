@@ -4,6 +4,7 @@
 // order itself uses, and "Use this plan" runs the same steps on the order. So a preview can never differ
 // from the offer that follows it. Nothing here accepts terms, asks anybody, or approves.
 import { changeWords } from "./journey.js";
+import { lowestNow } from "./lowest.js";
 import { LABEL, wayOut, whatIf } from "./what-if.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -47,8 +48,10 @@ export function plansFor(order, view = order.view()) {
   const good = plans.filter((plan) => plan.possible).sort((a, b) => a.total - b.total || a.newHolds - b.newHolds || a.steps.length - b.steps.length), now = plans.find((plan) => plan.now), best = good[0] ?? null;
   // The offer on the page first, then the others, cheapest first. A plan that only costs more and needs as many new holds is left out.
   const useful = good.filter((plan) => !plan.now && !(plan.steps.at(-1)?.[0] === "lowestSplit" && good.some((other) => other !== plan && other.total <= plan.total))), bad = good.every((plan) => plan.now) ? plans.filter((plan) => !plan.now && plan.steps.length === 1 && failing.some((item) => item.id === plan.steps[0][1])) : [], shown = [...(now ? [now] : []), ...useful, ...bad].slice(0, MOST_PLANS); // bad: what it would mean to do without the silent one
-  for (const plan of shown) plan.why = [plan === best && good.length > 1 && "Lowest total", plan.possible && good.length > 1 && plan.newHolds === Math.min(...good.map((item) => item.newHolds)) && good.some((item) => item.newHolds > plan.newHolds) && "Fewest new holds"].filter(Boolean);
-  return { troubles: found, plans: shown, best, base };
+  // "Lowest total" only when it is the lowest of every plan that lowest.js can count, and no quote is missing.
+  const low = lowestNow(view, { lead: { id: order.lead.id, minimum: order.offers().find((item) => item.workshop === order.lead.id)?.minimumPieces }, feeRate: order.config.feeRate }, guests.map(({ id, name, quote }) => ({ ...quote, id, name, pieces: view.job.pieces, sewingDays: view.job.sewingDays }))), proved = Boolean(best) && low.complete && low.total === best.total;
+  for (const plan of shown) plan.why = [plan === best && good.length > 1 && (proved ? "Lowest total" : "Lowest of these plans"), plan.possible && good.length > 1 && plan.newHolds === Math.min(...good.map((item) => item.newHolds)) && good.some((item) => item.newHolds > plan.newHolds) && "Fewest new holds"].filter(Boolean);
+  return { troubles: found, plans: shown, best, base, proved };
 }
 function nameOf(steps, view, failing) {
   const name = (id) => view.partners.find((partner) => partner.id === id)?.name, of = (step) => steps.filter(([kind]) => kind === step).map(([, id]) => id);
@@ -75,12 +78,12 @@ export function otherWays(view, setup) {
 }
 
 // The same in sentences, for the agents and for the chat.
-export function inWords({ troubles: found, plans, best }, ways = []) {
+export function inWords({ troubles: found, plans, best, proved }, ways = []) {
   if (!found.length) return "";
   const good = plans.filter((plan) => plan.possible), say = [found.map((item) => item.words).join(" ")];
   if (good.length) say.push(`${good.length === 1 ? "One plan keeps" : `${good.length} plans keep`} your number and your date: ${good.map((plan) => `${plan.name}, ${money(plan.total)}${plan.now ? " (the offer on the page now)" : ""}`).join("; ")}.`);
   else say.push("No plan keeps your number and your date with the workshops that we have now.");
-  if (good.length > 1) say.push(`The lowest total is ${money(best.total)}.`);
+  if (good.length > 1) say.push(`${proved ? "The lowest total is" : "Of these plans, the lowest total is"} ${money(best.total)}.`);
   if (ways.length) say.push(`Another way: ${ways.map((way) => way.words).join(" ")}`);
   else if (!good.length) say.push("More days or fewer uniforms would not help either. You could ask a workshop from outside.");
   say.push("You choose on the page, and then you approve the new offer. Nothing is accepted for you.");

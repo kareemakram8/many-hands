@@ -1,7 +1,8 @@
 // "What is the earliest?", "I have 170,000", "10 days or 14?" The same rules as the real offer try
 // many plans and give the best one for the buyer's goal. Nothing here changes the order, and nothing
 // here sets a price: every plan comes from what-if.js, which runs the rules of lead-order.js.
-import { LABEL, run, whatIf } from "./what-if.js";
+import { LABEL, estimate, run, whatIf } from "./what-if.js";
+import { beside, newsOf, noQuote } from "./lowest.js";
 import { digits } from "./garments.js";
 const money = (amount) => `EGP ${amount.toLocaleString("en-US")}`;
 const list = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -9,11 +10,13 @@ export const GOALS = ["earliest_date", "within_budget", "lower_cost", "fewest_wo
 const LATER = 60; // we look at most this many days ahead
 const ESTIMATE = "It uses the limits that our partners gave. They must answer again before it is an offer.";
 
+// Every plan counts each workshop that the buyer could still use, on its newest terms: see lowest.js.
+const whole = (view, setup, pieces, days) => { const terms = { pieces, sewingDays: days - setup.config.reserveDays }, now = setup.extra ?? []; return { ...setup, extra: [...now, ...beside(view, terms, (partner) => estimate(partner, setup.limits[partner.id], view.job, terms)).filter((item) => !now.some((other) => other.id === item.id && other.pieces === item.pieces && other.sewingDays === item.sewingDays))] }; };
 function plans(view, setup) {
-  const memory = new Map();
+  const memory = new Map(), refused = new Set(view.partners.filter((partner) => partner.answer === "refused").map((partner) => partner.name));
   return (pieces, days, without = []) => {
     const key = `${pieces}/${days}/${without}`;
-    if (!memory.has(key)) { const done = run(view, setup, { pieces, days, without }); memory.set(key, done.ok ? { made: pieces - done.trial.offer.missing, all: !done.trial.offer.missing, total: done.trial.offer.missing ? null : done.trial.offer.total, partners: done.trial.partners.filter((partner) => partner.share) } : { made: 0, all: false, total: null, partners: [] }); }
+    if (!memory.has(key)) { const done = run(view, whole(view, setup, pieces, days), { pieces, days, without }), same = pieces === view.job.pieces && days === view.job.days; memory.set(key, done.ok ? { open: done.unknown.filter((name) => !(same && refused.has(name)) && !without.some((id) => view.partners.find((partner) => partner.id === id)?.name === name)), made: pieces - done.trial.offer.missing, all: !done.trial.offer.missing, total: done.trial.offer.missing ? null : done.trial.offer.total, partners: done.trial.partners.filter((partner) => partner.share) } : { open: [], made: 0, all: false, total: null, partners: [] }); }
     return memory.get(key);
   };
 }
@@ -24,7 +27,8 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
   const { job, offer } = view, wanted = pieces ?? job.pieces, by = days ?? job.days, every = plans(view, setup), plan = (count, day, without = []) => every(count, day, [...new Set([...gone, ...without])]), left = gone.length ? ` without ${list(gone.map((id) => view.partners.find((partner) => partner.id === id).name))}` : "", asked = view.partners.some((partner) => partner.answer === "offered");
   const now = offer.missing || gone.length ? plan(job.pieces, job.days) : { ...plan(job.pieces, job.days), all: true, total: offer.total }, // the offer on the page, also when a cheaper split exists
      notAsked = asked ? "" : "Our partners have not given a quote yet, so this counts only our own work. ";
-  const answer = (best, words, key) => ({ ...(best ? whatIf(view, setup, { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
+  const answer = (best, words, key) => ({ ...(best ? whatIf(view, whole(view, setup, best.pieces, best.days), { without: gone, ...best }) : { hypothetical: true, scenario: `${wanted} uniforms in ${by} days`, possible: false, order: null, without: [] }), goal, key: key.filter((value) => value !== null), words: `${notAsked}${words} ${asked ? `${ESTIMATE} ` : ""}${LABEL}`, label: LABEL, possible: null, scenario: `${best ? `${best.pieces} uniforms in ${best.days} days` : `${wanted} uniforms in ${by} days`}${left}` });
+  const news = (best) => { const words = newsOf(best.partners, view); return words ? ` ${words}` : ""; }, claimed = (result, claim) => ({ ...result, claim: Boolean(claim) }); // claim: it may be called the lowest
   const against = (total) => (now.total === null || total === now.total ? "" : `, ${money(Math.abs(total - now.total))} ${total > now.total ? "more" : "less"} than now`);
   if (goal === "earliest_date") {
     for (let day = 1; day <= by + LATER; day += 1) if (plan(wanted, day).all) { const best = plan(wanted, day); return answer({ pieces: wanted, days: day }, `The earliest for ${wanted} uniforms is ${day} days${day - 1 > setup.config.reserveDays ? `: in ${day - 1} days we could make only ${plan(wanted, day - 1).made}` : ""}. The total would be about ${money(best.total)}${against(best.total)}.`, [day]); }
@@ -41,16 +45,20 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
     if (!first) return answer(null, `No. ${job.days} days is already the earliest for ${money(now.total)}.`, [job.days]);
     return answer({ pieces: fewer, days: first.day }, `Not with all ${job.pieces} uniforms: ${first.total === null ? `${first.day} days is too short for them` : `${first.day} days would cost about ${money(first.total)}${against(first.total)}`}. Less time means that more work goes to the dearer workshops. For ${goal === "less_of_both" ? "less than" : "the same money as"} now, ${money(now.total)}, you could get up to ${fewer} uniforms in ${first.day} days. So you choose: the date, the price or the number.`, [first.day, fewer]);
   }
-  if (goal === "cheapest_same_day") { const here = plan(wanted, by); return answer({ pieces: wanted, days: by }, here.total === null ? `In ${by} days we cannot make ${wanted} uniforms.` : `For ${wanted} uniforms in ${by} days, ${money(here.total)} is already the lowest total that we find. Without moving the date, only fewer uniforms would cost less.`, [here.total ?? wanted]); }
+  if (goal === "cheapest_same_day") {
+    const here = plan(wanted, by), less = now.total !== null && wanted === job.pieces && by === job.days && here.total !== null && here.total < now.total;
+    return claimed(answer({ pieces: wanted, days: by }, here.total === null ? `In ${by} days we cannot make ${wanted} uniforms.` : here.open.length ? `For ${wanted} uniforms in ${by} days, the quotes that we have come to ${money(here.total)}. ${noQuote(here.open)}`
+      : less ? `For ${wanted} uniforms in ${by} days, the lowest total that we find is ${money(here.total)}${against(here.total)}.${news(here)} You choose a plan on the page, and then you approve the new offer.` : `For ${wanted} uniforms in ${by} days, ${money(here.total)} is already the lowest total that we find.${news(here)} Without moving the date, only fewer uniforms would cost less.`, [here.total ?? wanted]), here.total !== null && !here.open.length);
+  }
   // What one more day is worth, day by day, until nothing changes.
   if (goal === "day_by_day") {
-    const rows = []; for (let day = by; day <= Math.min(by + 12, 365) && rows.length < 5; day += 1) { const { total } = plan(wanted, day); if (total !== null) { if (rows.length && rows.at(-1).total === total) break; rows.push({ day, total }); } }
+    const rows = [], gaps = new Set(); for (let day = by; day <= Math.min(by + 12, 365) && rows.length < 5; day += 1) { const { total, open } = plan(wanted, day); for (const name of open) gaps.add(name); if (total !== null) { if (rows.length && rows.at(-1).total === total) break; rows.push({ day, total }); } }
     if (!rows.length) return answer(null, `More days would not be enough for ${wanted} uniforms.`, [wanted]);
-    return answer({ pieces: wanted, days: rows.at(-1).day }, `${wanted} uniforms: ${list(rows.map((row) => `${row.day} days about ${money(row.total)}`))}. After ${rows.at(-1).day} days, waiting saves nothing more.`, rows.map((row) => row.total));
+    return answer({ pieces: wanted, days: rows.at(-1).day }, `${wanted} uniforms: ${list(rows.map((row) => `${row.day} days about ${money(row.total)}`))}. ${gaps.size ? noQuote([...gaps]) : `After ${rows.at(-1).day} days, waiting saves nothing more.`}`, rows.map((row) => row.total));
   }
   // Fastest, cheapest and the order now, side by side.
   if (goal === "my_choices") {
-    const fast = findOptions(view, setup, { goal: "earliest_date", pieces, without: gone }), low = findOptions(view, setup, { goal: "lower_cost", pieces, without: gone }), rows = [["The fastest", fast.order], ["The cheapest", low.order], ["The order now", now.all ? job : null]].filter(([, order]) => order), seen = new Set();
+    const fast = findOptions(view, setup, { goal: "earliest_date", pieces, without: gone }), low = findOptions(view, setup, { goal: "lower_cost", pieces, without: gone }), rows = [["The fastest", fast.order], [low.claim ? "The cheapest" : "With more time", low.order], ["The order now", now.all ? job : null]].filter(([, order]) => order), seen = new Set();
     const said = rows.map(([name, order]) => `${name}: ${order.days} days, about ${money(order === job ? now.total : plan(order.pieces, order.days).total)}.`), key = rows.flatMap(([, order]) => [order.days, plan(order.pieces, order.days).total]).filter((value) => !seen.has(value) && seen.add(value));
     if (!rows.length) return answer(null, `We cannot make ${wanted} uniforms, also with more days.`, [wanted]);
     return answer(low.order ?? fast.order, `${wanted} uniforms${left}. ${said.join(" ")} ${now.all ? "" : `The order now, ${job.pieces} in ${job.days} days, is not possible. `}The price of one set stays the same: only the split between workshops changes.`, key);
@@ -60,10 +68,10 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
   const more = (fixed) => { for (let day = fixed + 1; day <= Math.min(fixed + LATER, 365); day += 1) { const { total } = plan(pieces, day); if (total !== null && total <= budget) return ` With ${day} days it would work, for about ${money(total)}.`; } return " Another date would not help."; };
   // All the uniforms, and not more than this money: is there a day on which it works?
   if (goal === "within_budget" && pieces) {
-    const from = days ?? 1, to = days ?? Math.min(by + LATER, 365); let fit = null, low = null;
-    for (let day = from; day <= to; day += 1) { const { total } = plan(pieces, day); if (total === null) continue; if (!low || total < low.total) low = { day, total }; if (total <= budget && !fit) fit = { day, total }; }
+    const from = days ?? 1, to = days ?? Math.min(by + LATER, 365); let fit = null, low = null; const gaps = new Set();
+    for (let day = from; day <= to; day += 1) { const { total, open } = plan(pieces, day); for (const name of open) gaps.add(name); if (total === null) continue; if (!low || total < low.total) low = { day, total }; if (total <= budget && !fit) fit = { day, total }; }
     if (fit) return answer({ pieces, days: fit.day }, `Yes, with ${fit.day} days${left}: ${pieces} uniforms would cost about ${money(fit.total)}, below ${money(budget)}.${fit.day > 1 && plan(pieces, fit.day - 1).total ? ` With ${fit.day - 1} days it would be ${money(plan(pieces, fit.day - 1).total)}.` : ""}`, [fit.day, fit.total]);
-    if (low) return answer({ pieces, days: low.day }, `No: ${pieces} uniforms${left} for ${money(budget)} is not possible${days ? ` in ${days} days` : ""}. The lowest total is ${money(low.total)}, with ${low.day} days, because each workshop sets its own price. For ${money(budget)} you could get ${mostFor(low.day)} uniforms${days ? ` in ${days} days` : ""}.${days ? more(days) : ""}`, [low.total]);
+    if (low) return answer({ pieces, days: low.day }, `No: ${pieces} uniforms${left} for ${money(budget)} is not possible${days ? ` in ${days} days` : ""}. ${gaps.size ? `With the quotes that we have it is ${money(low.total)}, with ${low.day} days. ${noQuote([...gaps])}` : `The lowest total is ${money(low.total)}, with ${low.day} days, because each workshop sets its own price.`} For ${money(budget)} you could get ${mostFor(low.day)} uniforms${days ? ` in ${days} days` : ""}.${days ? more(days) : ""}`, [low.total]);
     return answer(null, `No: we cannot make ${pieces} uniforms${left}${days ? ` in ${days} days` : ""}.`, [pieces]);
   }
   if (goal === "within_budget") {
@@ -73,11 +81,13 @@ export function findOptions(view, setup, { goal, pieces = null, days = null, bud
     return answer({ pieces: count, days: by }, `With ${money(budget)} you could get up to ${count} uniforms in ${by} days${left}, for about ${money(plan(count, by).total)}.${later > count ? ` With ${by + 5} days it could be ${later}.` : ""}`, [count]);
   }
   if (goal === "lower_cost") {
-    const here = plan(wanted, by); let best = { day: by, total: here.total ?? Infinity };
-    for (let day = by + 1; day <= Math.min(by + LATER, 365); day += 1) { const { total } = plan(wanted, day); if (total !== null && total < best.total) best = { day, total }; }
+    const here = plan(wanted, by), gaps = new Set(here.open); let best = { day: by, total: here.total ?? Infinity };
+    for (let day = by + 1; day <= Math.min(by + LATER, 365); day += 1) { const { total, open } = plan(wanted, day); for (const name of open) gaps.add(name); if (total !== null && total < best.total) best = { day, total }; }
     if (best.total === Infinity) return answer(null, `We cannot make ${wanted} uniforms, also with more days.`, [wanted]);
-    if (best.day === by) return answer({ pieces: wanted, days: by }, `More days would not make it cheaper: ${money(best.total)} is the lowest total for ${wanted} uniforms with these workshops. Only fewer uniforms would cost less.`, [best.total]);
-    return answer({ pieces: wanted, days: best.day }, `With ${best.day} days, ${wanted} uniforms would cost about ${money(best.total)}${against(best.total)}. That is the lowest total we find: waiting longer saves nothing more. No workshop lowers its price; the split changes.`, [best.day, best.total]);
+    // First a better plan for the same date, when the offer on the page is not the lowest. It needs no other date and no other number.
+    const less = now.total !== null && wanted === job.pieces && by === job.days && here.total !== null && here.total < now.total, open = [...gaps], first = !less ? "" : `${here.open.length ? `Without moving the date you could pay ${money(here.total)}` : `Without moving the date, the lowest total that we find is ${money(here.total)}`}${against(here.total)}.${news(here)} You choose a plan on the page, and then you approve the new offer. `, key = less ? [here.total] : [];
+    if (best.day === by) return claimed(answer({ pieces: wanted, days: by }, open.length ? `${first}With the quotes that we have, more days would not make it cheaper than ${money(best.total)}. ${noQuote(open)}` : `${first}More days would not make it cheaper: ${money(best.total)} is the lowest total for ${wanted} uniforms with these workshops. Only fewer uniforms would cost less.`, [best.total]), !open.length);
+    return claimed(answer({ pieces: wanted, days: less ? by : best.day }, `${first}With ${best.day} days, ${wanted} uniforms would cost about ${money(best.total)}${against(best.total)}.${less ? "" : news(plan(wanted, best.day))} ${open.length ? noQuote(open) : "That is the lowest total we find: waiting longer saves nothing more."} No workshop lowers its price; the split changes.`, [...key, best.day, best.total]), !open.length);
   }
   if (goal === "fewest_workshops") {
     const ids = view.partners.filter((partner) => partner.answer === "offered").map((partner) => partner.id), nameOf = (id) => view.partners.find((partner) => partner.id === id).name;

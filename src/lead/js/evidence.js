@@ -44,9 +44,9 @@ export function sums(view, { lead, feeRate }) {
 }
 
 // Why is each workshop in the offer, or not?
-export function reasons(view, { lead }) {
-  const { offer, job } = view, say = [], full = offer.shares.length > 1 ? "The split has the lowest total that our code found for these quotes" : "";
-  if (!offer.missing && full) say.push(offer.replaces ? "After a change, the others keep their pieces where they can, so that fewer holds must be made again. You can also choose the lowest total." : `${full}, within each workshop's limit and smallest order.`);
+export function reasons(view, { lead, low = null }) {
+  const { offer, job } = view, say = [], several = offer.shares.length > 1;
+  if (!offer.missing && several) say.push(offer.replaces ? "After a change, the others keep their pieces where they can, so that fewer holds must be made again. You can also choose the lowest total." : !low || low.here ? "The split has the lowest total that our code found for these quotes, within each workshop's limit and smallest order." : low.complete ? "Another split would cost less, because you plan without one of the workshops." : "Our code compared every split of the quotes that we have, within each workshop's limit and smallest order. A quote is missing, so we do not call it the lowest total.");
   if (view.leadCanMake) say.push(`${lead.name} makes its own part first when that is cheaper: its work carries no fee.`);
   for (const partner of view.partners) {
     if (partner.share) say.push(`${partner.name} is in, with ${partner.share} of the ${partner.canMake} that it could make${partner.share === partner.canMake ? ": all of it" : ""}.`);
@@ -57,9 +57,9 @@ export function reasons(view, { lead }) {
 }
 
 // Under the offer: a workshop that gave a quote and is not in. Without this line a buyer wonders what happened to it.
-export function standby(view, nameOf) {
+export function standby(view, nameOf, low = null) {
   const idle = view.partners.filter((partner) => partner.answer === "offered" && !partner.share); if (view.offer.missing || !idle.length) return "";
-  return `Not in this offer: ${list(idle.map((partner) => `${nameOf(partner.id)}, with ${partner.canMake} at ${money(partner.pricePerPiece)} each`))}. ${view.offer.replaces ? "This plan does not need" : "The lowest total that our code found does not need"} ${idle.length > 1 ? "them" : "it"}.`;
+  return `Not in this offer: ${list(idle.map((partner) => `${nameOf(partner.id)}, with ${partner.canMake} at ${money(partner.pricePerPiece)} each`))}. ${view.offer.replaces || (low && !low.here) ? "This plan does not need" : "The lowest total that our code found does not need"} ${idle.length > 1 ? "them" : "it"}.`;
 }
 // Why does a changed offer cost more or less? The pieces first, then our fee on them. The two together are the whole difference.
 export function priceReason(view, nameOf, feeRate) {
