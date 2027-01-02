@@ -41,16 +41,28 @@ export class LeadOrder {
 
   load() {
     this.s = null;
-    try { this.s = JSON.parse(this.storage.getItem(KEY)); } catch { /* unreadable: start again */ }
-    if (this.s && this.s.format !== 3) this.s = null;
+    try { this.seen = this.storage.getItem(KEY); this.s = JSON.parse(this.seen); if (!this.isSound(this.s)) this.s = null; } catch { this.s = null; /* unreadable: start again */ }
   }
+  // Is a saved record whole, and do its sums fit? A browser can lose a part of it, and a person can change it. Such a record
+  // once stopped the whole page. It starts again instead. This protects the page, and not one person from another.
+  isSound(s) {
+    const { job, offer, partners } = s ?? {}; if (s?.format !== 3 || typeof s.orderRef !== "string" || !Array.isArray(s.log) || !s.holds || typeof s.holds !== "object") return false;
+    if (!isWhole(job?.pieces, 1, 5000) || !isWhole(job.days, this.config.reserveDays + 1, 365) || job.sewingDays !== job.days - this.config.reserveDays) return false;
+    for (const { id } of this.known) { const entry = partners?.[id]; if (!entry || typeof entry.answer !== "string") return false; }
+    for (const entry of Object.values(partners)) if (entry.answer === "offered" && !(isWhole(entry.canMake, 1, 100000) && isWhole(entry.minimumPieces, 1, entry.canMake) && isWhole(entry.pricePerPiece, 1, 100000)) || entry.answer === "changed" && !entry.change?.now) return false;
+    if (!isWhole(offer?.version, 1, 1e9) || !Array.isArray(offer.shares) || offer.shares.some((share) => !isWhole(share?.pieces, 1, 5000) || !isWhole(share.pricePerPiece, 1, 100000) || (share.workshop !== this.lead.id && partners[share.workshop]?.answer !== "offered"))) return false;
+    const made = offer.shares.reduce((sum, share) => sum + share.pieces, 0), sewing = offer.shares.reduce((sum, share) => sum + share.pieces * share.pricePerPiece, 0), others = offer.shares.filter((share) => share.workshop !== this.lead.id).reduce((sum, share) => sum + share.pieces * share.pricePerPiece, 0);
+    return made + offer.missing === job.pieces && offer.missing >= 0 && offer.total === sewing + Math.round(others * this.config.feeRate) + this.config.logistics;
+  }
+  // Another tab of this site may have written since we last read. Then nothing is approved or held here before the buyer saw the new record.
+  behind() { const now = this.storage.getItem(KEY); if (now === this.seen || now === null) return false; this.reload(); return true; }
   // The activity log. Written only here, by the rules below, when something really happened.
   // by: "buyer", the lead's id or a partner's id.
   note(event, by, result) {
     this.s.log.push({ at: this.now(), event, by, version: this.s.offer?.version ?? null, result: String(result).slice(0, 200), ...(this.s.offer ? { state: { offer: this.s.offer.version, total: this.s.offer.total, missing: this.s.offer.missing, approved: this.s.approved === this.s.offer.version } } : {}) });
     if (this.s.log.length > LOG_KEEPS) this.s.log.splice(0, this.s.log.length - LOG_KEEPS);
   }
-  save() { this.storage.setItem(KEY, JSON.stringify(this.s)); }
+  save() { this.seen = JSON.stringify(this.s); this.storage.setItem(KEY, this.seen); }
   // Another tab of this site changed the order: follow it and trust no earlier check.
   reload() { this.load(); this.verified.clear(); this.pending.clear(); if (!this.s) this.startOrder(this.config.example); }
 
@@ -268,6 +280,7 @@ export class LeadOrder {
     return { ok: true };
   }
   approve(version) {
+    if (this.behind()) return no("This order changed in another tab. Look at it first.", "old_offer");
     const check = this.checkApproval(version);
     if (check.ok) { this.s.approved = version; this.note("approved", "buyer", `Total EGP ${this.s.offer.total.toLocaleString("en-US")}. Nothing held by this`); this.save(); }
     return check;
@@ -280,6 +293,7 @@ export class LeadOrder {
   // One request at a time for each partner. The nonce ties one answer to one request.
   // orderRef: only to give back a hold of an earlier order.
   beginRequest(id, kind, orderRef = null) {
+    if (kind === "hold" && this.behind()) return no("This order changed in another tab. Look at it first.", "old_offer");
     if (this.pending.has(id)) return no("Already waiting for this workshop.", "busy");
     if (!this.partner(id)) return no("Not a partner.", "wrong_origin");
     if (this.partner(id).outside && !this.partner(id).canHold) return no("This outside workshop holds nothing through its agent.", "no_holds");
