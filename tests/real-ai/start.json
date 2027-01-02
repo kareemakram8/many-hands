@@ -1,14 +1,22 @@
 {
  "commit": "33f4629f32cffa207136ea16327396872c4bca64",
  "runs": [
-  "pilot",
   "campaign"
  ],
  "newTests": true,
  "batches": [
-  "calibrate"
+  "quoted",
+  "changed",
+  "held",
+  "gone",
+  "outside",
+  "refused",
+  "partners",
+  "FOURTH",
+  "SIXTH",
+  "FAMILIAR"
  ],
  "budget": 9000,
- "why": "First: one practice order with all five agents, and the 8 questions that measure the cost",
+ "why": "Then, with the measured cost: the new questions, the 23 unfamiliar ones, the newest set, and the familiar ones last",
  "notBefore": "2027-01-02T02:05:00+02:00"
 }
