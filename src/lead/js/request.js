@@ -10,6 +10,8 @@ import { cleanPlans, saidIn } from "./understand.js";
 import { digits } from "./garments.js";
 import { ofWorkshop, readWorkshop } from "./one-workshop.js";
 import { MY_YES } from "./approval.js";
+import { withoutPast, withoutUnit } from "./asks.js";
+import { sizeOf } from "./size.js";
 const SAME_MONEY = /\b(price|cost|costs|money|total|bill|budget)\b[^.?!]*\b(not|never|n['’]t|no)\b[^.?!]*\b(go up|rise|increase|more|higher|change)\b|\b(can(no|['’])t|cannot|not) (spend|pay|afford)[^.?!]* more\b|\b(same|no more|no extra|without (more|extra)|without (paying|spending) (more|extra)) ?(money|price|cost|budget|total)?\b(?=[^a-z]*$|[^.?!]*\b(money|price|cost|budget|total)\b)/i;
 const SOONER = /\b(sooner|earlier|faster|quicker|less time|hurry|speed (it|this) up)\b/i, LESS = /\b(cheaper|cheapest|less money|costs? less|lower (the )?(price|cost|total)|save money)\b/i;
 const SAME_DAY = /\bwithout (being late|(a |any )?delay\w*|waiting|moving the (date|deadline))\b|\b(same|keep the|keep my) (date|day|deadline)\b|\bnot be late\b/i;
@@ -19,11 +21,13 @@ const KEPT = 2; // with so few days the order form itself says why it is not pos
 const MEANT = /^\s*(no|wait|sorry|actually|rather|i (meant|mean))\b/i;
 const numbersIn = (text) => (digits(text).match(/\d+/g) ?? []).map(Number);
 
-export function fromWords(question, view, { workshop, plan }) {
+export function fromWords(said, view, { workshop, plan }) {
+  const question = withoutUnit(withoutPast(said));
   // The limit or the price of one workshop first, so that its number is not taken for the order.
   const one = readWorkshop(question, view, workshop);
   if (one?.ask) return null;
   if (one) { const others = /\d|\b(without|leav\w*|drops? out)\b/i.test(one.rest) ? readScenario(`What if ${one.rest.replace(/^\W*(what|and) if\b/i, "")}`, view) : null, days = Number(digits(question).match(/\b(\d+) days?\b/i)?.[1]) || null; return { pieces: others?.pieces ?? null, days: others?.days ?? (days && days !== view.job.days ? days : null), without: (others?.without ?? []).filter((id) => !(id in one.caps) && !(id in one.prices)), caps: one.caps, prices: one.prices }; }
+  const size = sizeOf(question, view); if (size) return size;
   const people = groupsIn(question, view) ?? partOf(question, view); if (people) return people;
   const either = eitherOf(question, view); if (either) return either;
   const words = digits(question), several = readCompare(question, view);
@@ -86,7 +90,8 @@ function eachOf(words, view) {
 // "Make it 470", "move the deadline to 12 days", "add 30 pieces": the buyer orders a change of the order. Only the
 // sentence that says so is read. { pieces, days }, or null. Nothing is changed by this: our window asks first.
 const POLITE = "(?:please|ok(?:ay)?|so|and|now|then|but|just|wait|no|yes|actually|sorry|well|can you|could you|i want you to|let['’]?s)", CHANGE = new RegExp(`^\\W*(?:${POLITE}\\b[,.! ]*)*(?:(?:make|set|change|update|move|switch|raise|cut|reduce|increase|lower|extend|shorten|bring|push|take) (?:it|that|this|(?:the|our|my) (?:whole )?(?:order|number|quantity|deadline|date|delivery)|up|down)\\b|(?:bump|scale) (?:it|this|that|the order) (?:up|down)|go (?:for|with|to|up to|down to)\\b|add \\d|cut \\d|(?:give (?:me|us)|keep)\\b|(?:i|we)(?: only| just| now)? (?:need|want)\\b|it has to be\\b)`, "i");
-export function fromChange(question, view) {
+export function fromChange(said, view) {
+  const question = withoutPast(said), size = sizeOf(question, view); if (size) return CHANGE.test(digits(question)) ? { pieces: size.pieces, ...(size.days ? { days: size.days } : {}) } : null;
   const names = new RegExp(`\\b(?:${view.partners.map((partner) => partner.name.split(" ")[0]).join("|")})\\b`, "i"), form = {};
   for (const part of digits(question).split(/[.;!?]+(?=\s|$)|,\s+|\s+(?:but|and)\s+/i)) {
     if (!/\d/.test(part) || !CHANGE.test(part) || names.test(part) || /\bEGP\b|\bpounds?\b|%|\b(price|budget|total|cost)\b/i.test(part.replace(/\bin total\b/i, ""))) continue;
@@ -97,7 +102,8 @@ export function fromChange(question, view) {
 }
 
 // The model's reading as the same form. A number that the person did not say never gets in.
-export function fromReading(question, reading, view, { plan, workshop = null }) {
+export function fromReading(message, reading, view, { plan, workshop = null }) {
+  const question = withoutUnit(withoutPast(message));
   if (!reading || ["approve", "not_our_service"].includes(reading.wants)) return null;
   const { job } = view, literal = numbersIn(question), said = saidIn(question), last = reading.goesOn ? plan : null, from = last?.order ?? job, fine = (value, now) => value === null || value === now || said(value);
   const budget = reading.budget && literal.includes(reading.budget) ? reading.budget : null;

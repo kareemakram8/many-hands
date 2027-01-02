@@ -11,6 +11,8 @@ import { conditional, YES_WORDS } from "./approval.js";
 import { readWorkshop } from "./one-workshop.js";
 import { fromChange, fromReading, fromWords, join, solve } from "./request.js";
 import { saidIn } from "./understand.js";
+import { eachOne, unitPrice } from "./asks.js";
+import { yesForPlan } from "./size.js";
 import { digits } from "./garments.js";
 import { isArabic, short } from "./words.js";
 const REMEMBER = 3; // messages without a plan, after which the last plan is forgotten
@@ -91,7 +93,8 @@ export class Mind {
   }
   // A message that has one right answer, and it is ours: no plan, no tool and no words of a model take its place.
   // Also a number whose owner is not clear: then the page asks, and nobody guesses.
-  fixed() { return conditional(digits(this.question), this.view()) ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
+  // An approval or a hold, asked about right after a what-if: the record knows that it is for another offer.
+  fixed() { return conditional(digits(this.question), this.view()) ?? yesForPlan(this.question, this.view(), this) ?? readWorkshop(this.question, this.view(), this.workshop)?.ask ?? null; }
   // Do our patterns already know all of this message? Then no AI call is needed to read it. Only for one
   // short question where every number has its place in the form, and for orders that nobody can give here.
   sure() {
@@ -139,6 +142,7 @@ export class Mind {
     }
     if (/\b(let['’]?s|we(['’]ll| will)?|i(['’]ll| will)?|ok(ay)?|yes|please)\b[^.?!]*\b(do|go with|take|choose|want|use) (that|this|it)\b/i.test(words)) return plan.order.pieces === view.job.pieces && plan.order.days === view.job.days ? null : `To change your order, say: "Change the order to ${plan.order.pieces} uniforms in ${plan.order.days} days". A window shows the old and the new order, and nothing changes before you confirm it there. Then we ask the partners again, because their quotes are for the order now.`;
     if (plan.total === null) return null;
+    if (unitPrice.test(this.question)) return `${name}: about ${eachOne(plan.total, plan.order.pieces)} for each uniform, with our fee, inspection and transport in it. ${label}`;
     if (/\b(risk\w*|safe|danger\w*|weak\w*|worr\w*|depend\w*)\b/i.test(words)) {
       const alone = (plan.shares ?? []).filter((share) => share.workshop !== this.lead.id).map((share) => ({ share, rest: whatIf(view, this.rules(), { ...changes, without: [...changes.without, share.workshop] }) })), bad = alone.filter((item) => !item.rest.possible).sort((a, b) => b.rest.missing - a.rest.missing)[0];
       return !alone.length ? `${name}: we would make all of it ourselves, so no partner could stop it. ${label}` : bad ? `${name}: the weak point would be ${bad.share.name}. Without it, ${bad.rest.missing} of ${plan.order.pieces} pieces would have no workshop. ${label}` : `${name}: if any one partner left, the others could still make all ${plan.order.pieces} pieces. The price could change. ${label}`;
@@ -178,7 +182,10 @@ export class Mind {
     const more = rest.length && parts.length > 1 ? relevant(resolve(rest.join(" "), view, this.workshop), all) : [];
     // The buyer speaks of an approval, and there is none now: say so, before any plan.
     const yes = YES_WORDS.test(question) && !view.approved ? all.filter((item) => item.topic === "approval and holds").map((item) => item.text) : [];
-    return [...new Set([...yes, ...more.map((item) => item.text).slice(0, 2), plan.words])];
+    // "Blue Thimble can still do its 144, right?" beside a new size of the order: its own limit stands first.
+    const told = (this.form?.told ?? []).map((id) => view.partners.find((partner) => partner.id === id)).filter((partner) => partner?.canMake).map((partner) => `${partner.name} can make ${partner.canMake} at most in the time of your order now.`);
+    const each = plan.total && plan.order && unitPrice.test(question) ? [`That is about ${eachOne(plan.total, plan.order.pieces)} for each uniform.`] : [];
+    return [...new Set([...yes, ...told, ...more.map((item) => item.text).slice(0, 2), plan.words, ...each])];
   }
 
   // After the answer: what the talk is about now.

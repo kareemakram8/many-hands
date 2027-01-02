@@ -16,6 +16,7 @@ import { falseLowest, lowestIn } from "./lowest.js";
 import { tidy, TOOLS } from "./plain-words.js";
 import { falseOffer } from "./promises.js";
 import { falseRecord, withoutCopied } from "./record-check.js";
+import { onlyOurs } from "./asks.js";
 import { ALL_GOOD, endedWords, falseApproval, MY_YES } from "./approval.js";
 const numbers = (text) => (String(text).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 const NOT = /\b(no|not|nobody|nothing|none|never|cannot|without|until|unless|after|before|once|if|when)\b|n['’]t\b/i;
@@ -159,6 +160,7 @@ function judged({ text: given, summary, view, question = "", explained = "", all
   const refusal = at < 0 && !["a promise that nobody can give", "a lowest total that our numbers do not show", "an approval that our record does not show"].includes(why) && !record(free) && !why?.startsWith("a claim") ? refusalOf(text) : "";
   // The buyer speaks of the approval that was given. Only our record knows it, so only our words answer.
   if (explained && MY_YES.test(question)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "an approval is answered from the record" };
+  if (explained && onlyOurs(question, view)) return { text: explained, replaced: given.trim() !== explained.trim(), why: given.trim() === explained.trim() ? null : "answered from our own record" };
   if (endedWords(view) && parts(free).some((part) => /\bapprov/i.test(part) && !/\b(again|new|ended|ends|no longer|not|nothing|nobody|before|after|until|once|if|first|need|must|please|press)\b|n['’]t\b/i.test(part))) return { text: explained || `No. ${endedWords(view)}`, replaced: true, why: "an approval that ended" };
   // After a change the old approval is over, whatever the question was. No agreeable word may hide that.
   if (endedWords(view) && ALL_GOOD.test(text) && !/\b(approve|approval)\b[^.]*\b(again|new|ended|no longer)\b/i.test(text)) return { text: MY_YES.test(question) || !explained ? `No. ${endedWords(view)}` : `${explained}${/approv/i.test(explained) ? "" : ` ${endedWords(view)}`}`, replaced: true, why: "an agreeable word, and the approval ended" };

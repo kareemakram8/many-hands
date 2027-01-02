@@ -14,6 +14,8 @@ const clauses = (text) => text.split(/[.;!?]+(?=\s|$)|,\s+|\s+(?:and|but|so|then
 // "130 instead of 160", "from 160 to 130": the new number counts.
 const counts = (part) => [...part.replace(/\b(?:instead of|rather than|and not|not) \d+\b|\bfrom \d+(?= (?:\w+ ){0,2}to \d)/gi, " ").replace(/\b\d+[- ]?(?:more |extra |fewer |less )?(?:sewing )?days?\b/gi, " ").matchAll(/\b(\d{1,4})\b(?! ?(?:%|percent|hours?|minutes?|partners?|workshops?|schools?|classes|groups))/gi)].map((item) => Number(item[1]));
 const namedIn = (part, view) => view.partners.filter((partner) => new RegExp(`\\b${partner.name.split(" ")[0]}\\b`, "i").test(part));
+// Each part of the message, the workshops that it names and its numbers. For readers that ask what the order is about.
+export const clausesOf = (text, view) => clauses(text).map((part) => ({ part, named: namedIn(part, view), numbers: counts(part) }));
 const termsNow = (partner) => (partner.answer === "changed" ? partner.change.now : partner.answer === "left_out" ? partner.quote : partner);
 
 // Each part of the message with the workshop that it speaks about. last: the workshop of the talk before.

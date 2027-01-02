@@ -47,7 +47,8 @@ export function amountsIn(message) {
     if (came !== went) sign = came ? 1 : -1;
     const own = clause.match(new RegExp(`\\b(\\d+) (?:\\w+ )?(?:${GROUP}) (?:of|with) (\\d+)\\b`, "i")), one = own ? null : clause.match(new RegExp(`(?<!EGP )\\b(\\d{1,4})\\b(?! ?(?:(?:more |extra |fewer |less )?(?:sewing )?(?:days?|weeks?|months?)|%|EGP|pounds?|percent|partners?|workshops?|minutes?|hours?))(?= ?(?:more |extra |new |fewer |less )?(?:${PEOPLE})\\b|\\s*$| more\\b| extra\\b)`, "i"));
     const amount = own ? own[1] * own[2] : one ? Number(one[1]) : 0;
-    if (!amount) continue;
+    // "Dropped to 345" names the new number, and not how many went.
+    if (!amount || (one && new RegExp(`\\bto ${one[1]}\\b`).test(clause))) continue;
     if (own) groups += 1;
     total += amount;
     if (sign) { signed += 1; delta += sign * amount; }

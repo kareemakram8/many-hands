@@ -49,7 +49,7 @@ export function saidIn(message) {
 
 // The model often mixes "12 days" with "12 days more", and repeats the order that is already there.
 // Our code knows which one the words say. base: the order that the plan starts from.
-const ADDS = /\b(more|extra|additional|new|another|later|longer|added?|plus|join\w*|regist\w*|came|come|coming|fewer|less|earlier|sooner|left|leav\w*|gone|moved|lost|minus|off|double|twice|half)\b/i;
+const ADDS = /\b(more|extra|additional|new|another|later|longer|added?|plus|on top|in addition|over and above|besides|join\w*|regist\w*|came|come|coming|fewer|less|earlier|sooner|left|leav\w*|gone|moved|lost|minus|off|double|twice|half)\b/i;
 export function cleanPlans(message, plans, base) {
   const said = (digits(message).match(/\d+/g) ?? []).map(Number), adds = ADDS.test(message), seen = new Set();
   const amount = (whole, more, now) => {
