@@ -24,7 +24,7 @@ Take them from the public site after publishing, at 1366 x 768, in English, with
 
 | # | Picture | What must be seen |
 | --- | --- | --- |
-| 1, the cover | First page | "We can make 200 of your 500", the sentence about agents, both buttons |
+| 1, the cover | First page | "We can make 200 of your 500", the sentence about agents, both buttons. Without a key, **Ask without AI** is the red one. With a key it is **Ask our partners** |
 | 2 | Permission | The three names and the exact question |
 | 3 | The answers | Three workshops, each with its own numbers |
 | 4 | The offer | 200, 144 and 156 pieces, and EGP 181,226 |

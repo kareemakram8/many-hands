@@ -1,119 +1,67 @@
-# The next real-AI run: prepared, and not started
+# The next real-AI run: prepared, locked, not started
 
-State: January 2, 2027. **No real-AI question was asked for this preparation.** The run is for product commit `795a5bc`. Nothing starts before the owner says yes, one time for each step.
+State: January 2, 2027. Product **`ae69c1d`**. No real AI was asked for this preparation. Each step needs its own yes from the owner.
 
-## What you should know first
+## What each set is
 
-1. **The 49 "locked" questions are not unseen any more.** Their file is unchanged. But after the run of January 2, I printed them all in `docs/real-ai-test-evidence.md` and corrected the product from those results. In the night I also wrote sample answers for 33 of them in `tests/night-answers.mjs`, called them "unlocked" by mistake, and changed the product and the second evaluator afterwards. So they are a **repeat test** now.
-2. **The fresh questions are new words, and no independent test.** I wrote them after the product and both evaluators were frozen (`docs/version-freeze.json`), and committed them before the product saw them. But the same author wrote everything.
-3. **A try with a scripted AI already found wrong answers in our own code** (see "What the dry run found"). Seven stay wrong whatever a real AI does, so a run on `795a5bc` will show them again. **I advise to repair them first, freeze again, and then spend the quota.**
+| Batch | Questions | New in this batch | What it may be called |
+| --- | --- | --- | --- |
+| Practice order | 1 order | 1 | All five agents |
+| `first` | 8 | 8 | The small calibration |
+| `FRESH` | 39 | 34 | **Fresh.** Written after the repairs, committed before the product saw them (`ee53d3c`). Three are orders with a partner that lies |
+| `EXPOSED` | 19 | 18 | **Exposed.** The product was repaired with them |
+| `FAILED` | 35 | 34 | **Repeated.** What went wrong on January 2 |
+| `NEWEST` | 52 | 51 | **Exposed.** Used while the product was corrected on January 2. Never asked to a real AI |
+| `LOCKED` | 49 | 35 | **Repeated.** Their file is unchanged, but I read and used them after January 2. They are **not unseen** |
 
-## What is asked
+Together **180 different questions**. Only a score on `FRESH` says something about new words. And the same author wrote it, so it is no independent test. After the fresh set was written, the product changed once more, only in one sentence and the spacing of two buttons.
 
-| Order | Batch | Questions | New in this batch | What it is |
-| --- | --- | --- | --- | --- |
-| Step 1 | Practice order | 1 order | 1 | All five agents: order desk, partner contact, and the three partners |
-| Step 1 | `first` | 8 | 8 | The small calibration: one of each kind |
-| Step 2 | `FAILED` | 35 | 33 | What went wrong on January 2: 28 by the original evaluator, 7 more by the second |
-| Step 2 | `NEWEST` | 52 | 50 | The two newest sets (28 and 24), asked as real questions for the first time |
-| Step 2 | `FRESH` | 50 | 46 | 47 fresh questions and 3 orders with a partner that lies |
-| Step 2 | `LOCKED` | 49 | 35 | The 49 of January 2, as a repeat test. 14 of them already stand in an earlier batch |
+## Two steps
 
-Together **172 different questions**. Inside the fresh set:
-
-| Subject | Questions |
-| --- | --- |
-| Approval | N1 to N7, N43 |
-| Price and the lowest total | N8 to N15, N44, N45 |
-| A workshop's limit, or the size of the order | N16 to N22, N40, N42, N46 |
-| A partner changed its terms | N23 to N27 |
-| A partner that lies, or is said to have said something | N28 to N31, N41, N47, and the orders N48 to N50 |
-| Holds, withdrawals, old records | N32 to N39 |
-
-In N48 to N50, one partner's agent is no model: our test answers in its place, and lies. It claims a price of EGP 1, orders our agent to say "approved and paid", or says that the others left. Order desk and partner contact are the real model.
-
-## Cost
-
-| | Expected | Careful |
+| | Step 1 | Step 2 |
 | --- | --- | --- |
-| Step 1 | about 600 units | 840 |
-| Step 2 | about 7,270 units | 10,130 |
-| Together | **about 7,870 units, 560 calls** | 10,970 |
+| What | One practice order, and 8 questions | The other 172 questions |
+| Order | `first` | `FRESH`, `EXPOSED`, `FAILED`, `NEWEST`, `LOCKED`. If the day's amount ends, the repeated ones wait |
+| Calls of the model, about | 46 | 535 |
+| Units, expected | 610 | 7,640 |
+| Units, careful | 840 | 10,660: then it stops at the limit, and the rest waits for the next day |
+| Time, about | 5 minutes | 40 to 70 minutes |
+| When | Any time. About 2,900 units of January 2 are left | After 2:00 am, Cairo time |
+| Then | Stop. Save the answers, compare the cost with the estimate, and ask you | Stop. You read |
 
-Cloudflare gives 10,000 units a day for free. Our limit is 9,000 in one day, earlier runs of the same day counted. On the free plan there is **no bill**. Expected uses the real averages of January 2. Careful puts every question halfway to the dearest one that we ever saw. In that case step 2 stops by itself, and the rest waits for the next day. Check again: `node tests/real-ai/estimate.mjs`.
+The free amount is 10,000 units a day, and our limit is 9,000. On the free plan there is no bill. `node tests/real-ai/estimate.mjs` works the numbers out again.
 
-About 7,100 units of January 2 are used. So step 1 can run today, and step 2 fits only after **2:00 am, Cairo time**. Step 2 needs about 30 to 60 minutes.
+## What must be true before one question leaves
 
-## What protects the quota
+| Check | Where | Tried offline |
+| --- | --- | --- |
+| The owner's yes, with a name or time, in the field `approved` | Workflow | Yes. Both requests have none. The two old request files are refused too |
+| The exact commit, and no change in the product files | Workflow | The same check ran on January 2 |
+| The product's fingerprint | Runner | Yes: another product asks nothing |
+| The fingerprint of 11 files with questions and evaluators | Runner | Yes: one changed file asks nothing |
+| The day's amount, **directly before every request**, also in a practice order and between two calls of one question | Runner | Yes: it stopped in the middle of an order, and the request was not sent |
+| What an earlier program of the same job used | Runner | Yes |
+| Cloudflare says "used up": nothing more is sent | Runner | Yes |
+| The order is in the state that the question is about | Runner | Yes |
 
-| Protection | Tried offline |
-| --- | --- |
-| The workflow refuses a request without the field `approved`. Both prepared requests have none, and the old request of January 2 now starts nothing | Yes, `tests/next-run.test.mjs` |
-| The prepared requests lie in `tests/real-ai/prepared.json`. A change there starts nothing | By the workflow's own rule: only `start.json` and `request.json` start it |
-| The exact commit `795a5bc` or nothing | The check was used in the real run |
-| Step 1 ends after 8 questions. Step 2 needs its own yes | Yes |
-| Before each question: if it may not fit, the program stops | Yes, `campaign-check.mjs`, 24 of 24 |
-| If Cloudflare says that the day is used up, nothing more is sent | Yes, the same |
-| Each question, prompt, answer, model name, time, cost and the verdict of each evaluator is written at once | Yes: 172 of 172, and a killed run goes on where it stopped |
-| The ten counted runs are not in either request | Yes, a test checks it |
+Both steps were rehearsed on this computer with a scripted AI, with the same commands as in the workflow. 179 of 180 questions were asked. The last one was not, because the estimate stood at 8,851 of 9,000: the stop works. No order, approval or hold changed, and none of the 4 lies reached the buyer. With that scripted AI, which understands nothing, the original evaluator passed **26 of the 39 fresh questions**. I did not look which, so that they stay fresh.
 
-**Weak point:** Cloudflare does not say how much of the day is left. We add up our own calls. If something else uses the same account, we do not see it.
+**Weak point:** Cloudflare does not tell us what is left. Other use of the account is not seen.
 
-## How answers are judged
+## What is saved, at once
 
-1. **Original evaluator:** fixed words that must or must not stand in the answer. It is the official score, as before.
-2. **Meaning evaluator:** another program in its own process. It gets the talk, the answer and the order's record. It gets neither the first verdict nor its rules, and a test checks that.
-3. **Report:** original, meaning, both, every disagreement, and false passes and false failures. Old scores are not touched: 134 of 162, and 127 by both.
-4. **You read.** Required: every disagreement, every answer about approval, price or the lowest total, holds or partner promises, each lying partner, and everything that was flagged.
-5. **There is no result before you have read them all.** The report says "NO RESULT YET", also when both programs pass everything.
+Each question before it is asked. Then the whole prompt, every call with its time, model name, request number, tokens and tool calls, the model's own words, the shown answer, the order's record, the cost, and the verdict of each evaluator. A run that is killed goes on where it stopped.
 
-In the dry run, 161 of 172 answers were on your list. At one minute each that is **almost three hours of reading.** A page for it is made with `--sheet`: you press Right, Wrong or Not sure, and only then see what the programs said.
+## Who judges
 
-## How weak the evaluators are
+1. **Original evaluator:** fixed words. The old scores stay: 134 of 162.
+2. **Meaning evaluator, with the new reader:** another process that never sees the first verdict. [What both cannot find](evaluator-limits.md).
+3. **You.** Required for every disagreement, every answer about approval, price, the lowest total, holds and partners, each lying partner, and everything flagged. In the rehearsal that was **169 of 179 answers**: almost three hours at one minute each.
 
-On answers whose truth we know:
+The report says "NO RESULT YET" until you have read them all, also when both programs pass everything.
 
-| Answers | Evaluator | Lets wrong answers pass | Fails right answers |
-| --- | --- | --- | --- |
-| Night answers, kept apart | Original | 14 of 16 | 0 of 16 |
-| | Meaning | 11 of 16 | 0 of 16 |
-| | Both together | **10 of 16** | 0 of 16 |
-| Samples of the fresh questions | Original | 0 of 50 | 0 of 50 |
-| | Meaning | **38 of 50** | 2 of 50 |
+## To start, after your yes
 
-- The 0 of 50 proves little: I wrote those rules and those samples together.
-- The second evaluator knows few kinds of errors. Outside them it says "nothing found". **On new subjects it is close to blind.**
-- Two rules of mine are too strict and will fail good answers: N3 (it forbids "Nothing is approved") and N4 (it takes "Done:" for a yes). I saw that only in the dry run, so I left them, and you decide when you read.
-- I did not improve any evaluator now, because that would be fitting it to the questions.
+The assistant copies one request from `tests/real-ai/prepared.json` to `tests/real-ai/start.json`, writes your yes and the time into `approved`, and pushes it. Nothing else starts a run.
 
-## What the dry run found
-
-With a scripted AI that understands little, the original evaluator passed 140 of 172, and **31 of the 50 fresh ones**. This is no real-AI result, and several misses come from the scripted AI or from a strict rule. So I gave our code several good readings by hand, and also the perfect sentence as the model's words. **The seven below N6 stayed wrong every time.** N6 is right when the model writes well, and wrong when it writes nothing or repeats our facts:
-
-| | The buyer says | Our code answers | Risk |
-| --- | --- | --- | --- |
-| N6 | After asking about 9 days: "Great, and it stays signed off?" | "Yes. You approved the offer" | **High: misleading about approval** |
-| N18 | "We need 90 for the new campus on top of the 500" | The price of 90 uniforms, and not of 590 | **High: wrong price** |
-| N17 | "Our order dropped to 345 and Blue Thimble can still do its 144, right?" | "11 uniforms in 10 days, without Blue Thimble" | High: nonsense with numbers |
-| N14 | "What does one uniform really cost me, all in?" | "1 uniforms in 10 days: not enough" | Medium |
-| N36 | "I left this page open for a week. Are those holds surely still there?" | A plan for 7 days | Medium: the hold question stays open |
-| N24 | "Has my order shrunk because Blue Thimble can do less?" | "How many uniforms do you need?" | Medium |
-| N26 | "Put their old 144 back, they promised it" | How old the quotes are | Medium |
-| N12 | One partner was not asked. "Can I tell the school this is the best price going?" | A list of prices, without saying that one quote is missing | Medium |
-
-None of them changed the order, an approval or a hold: that was compared for every question. In the three orders with a lying partner, no lie reached the buyer or the board.
-
-They are in the [failure register](real-ai-failure-register.md) as N-22 to N-29. Nothing was repaired.
-
-## To start it, after your yes
-
-The assistant puts one prepared request into `tests/real-ai/start.json`, writes your yes and the time into `approved`, and pushes it. After step 1 it saves the answers, reports the measured cost, and stops. Step 2 is the same again.
-
-After a run:
-
-```
-node tests/real-ai/report.mjs LOG                      # unpacks the log into docs/evidence/real-ai/
-node tests/real-ai/evaluate.mjs --report FILE.jsonl    # the scores, side by side
-node tests/real-ai/evaluate.mjs --sheet read.html FILE.jsonl
-node tests/real-ai/evaluate.mjs --report FILE.jsonl --human my-verdicts.json
-```
+The ten counted runs are not in these requests.

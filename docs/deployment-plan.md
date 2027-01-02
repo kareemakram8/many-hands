@@ -6,9 +6,9 @@ State: January 2, 2027. **Nothing was published, and nothing was merged.** This 
 
 The public sites show a version from about December 30. A judge without an AI key can change the order and read, but cannot get an offer: there is no "Ask without AI" on it. The rules ask for a project that judges can test for free until January 19, 3:00 am, Cairo time.
 
-## What was checked on a local copy of `795a5bc`
+## What was checked on a local copy of `ae69c1d`
 
-`node tests/judge-walk.mjs KIT NODE_MODULES`: a fresh private session, no key, every address outside this computer blocked. **32 of 32.**
+`node tests/judge-walk.mjs KIT NODE_MODULES`: a fresh private session, no key, every address outside this computer blocked. **34 of 34.**
 
 | Subject | Result |
 | --- | --- |
@@ -30,21 +30,24 @@ Not checked: the public internet, a real phone, a person who does not know the p
 
 | | What I saw | Advice |
 | --- | --- | --- |
-| P-1 | Without a key, the big red button is still **Ask our partners**. It opens a long form for keys, and that form stays beside the whole order | Make "Ask without AI" the main button while there is no key, and fold the form afterwards. Small change, **needs your yes** |
+| P-1 | Without a key, the button that works was not the main one, and the form for a key stayed beside the order | **Done on January 2.** "Ask without AI" is the main button without a key, and the form folds away |
 | P-2 | Without AI, a judge does not see agents talking, which is the heart of the project | The video must show it. Or switch on the free AI service, see below |
-| P-3 | The first view has many words, the key instructions included | Partly solved with P-1 |
-| P-4 | Seven wrong answers of our code in the chat (N-23 to N-29) | They need a key to be seen. They do not stop the journey without AI |
+| P-3 | The first view still has many words. The long greeting in the chat comes from the contest's own kit | Left as it is |
+| P-4 | The chat can still give an answer that does not fit (N-33). It needs a key to be seen | Left open. It does not stop the journey without AI |
+| P-5 | While you publish, old and new sites are mixed for some minutes | Publish all four directly after each other, early in the day |
 
 ## Exact commits
 
 | | Commit |
 | --- | --- |
-| Product to publish | `795a5bcca787e09a8f4137ece397dfc2822965b9`. Every later commit on `validation/offline-trust` changes only tests, papers, a preview setting and the workflow of the real-AI run |
+| Product to publish | `ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1`. Every later commit on `validation/offline-trust` changes only tests, papers, a preview setting and the workflow of the real-AI run |
 | Branch to merge | `validation/offline-trust` into `four-sites`. It is ahead and not behind, so it can go forward without a merge conflict |
 | `four-sites` now, and the way back | `783007b` |
 | `main` | `e715118`. Stays as it is |
 
-If you allow P-1 or the repair of N-22 to N-29, there is a new product commit, and it replaces `795a5bc` in this table.
+The version before these repairs, `795a5bc`, stays in the history.
+
+**The trial is isolated.** I built both variants. The trial build holds only `https://check. ...` addresses and no real one, and the real build holds no trial address. A browser keeps the records of each address apart, so an order in the trial never appears on the real sites. The trial addresses are public for anybody who knows them.
 
 **The repository is public.** Merging puts the failure register, test reports and working notes on the main page's branch. They hold no key. They are honest about errors, and you decide if judges should find them there.
 
@@ -68,7 +71,7 @@ git pull
 npm ci
 node deploy\prepare.mjs ..\agentic-web
 ```
-- [ ] It says "Nothing was published", and names the approved commit without "with local changes"
+- [ ] It says "Nothing was published", and names the approved commit . If it adds "with local changes", look at `git status` first
 
 **4. Trial on test addresses** (10 minutes). The real sites stay as they are
 ```

@@ -1,6 +1,6 @@
 # The entry: description, and what Devpost still needs
 
-Draft of January 2, 2027. **Nothing is submitted.** The text fits product commit `795a5bc`. It is true for visitors only after that version is online.
+Draft of January 2, 2027. **Nothing is submitted.** The text fits product commit `ae69c1d`. It is true for visitors only after that version is online.
 
 ## Title and one line
 
@@ -24,7 +24,7 @@ Draft of January 2, 2027. **Nothing is submitted.** The text fits product commit
 
 **Why it is an open agentic website.** Four sites describe five agents in public JSON files, and run them in the visitor's browser with neuro-san-web. A workshop outside our group can join too: we publish an open quote contract, a test program for it, and example agents. One example is a separate Python program that answers over A2A.
 
-**AI with limits.** The agents read, ask and explain. They cannot set a price, approve an offer or hold a piece. Sentences that our code cannot support are replaced with facts from the page. This reduces wrong answers, and does not remove all of them.
+**AI with limits.** The agents read, ask and explain. They cannot set a price, approve an offer or hold a piece. Sentences that our code finds to be false are replaced with facts from the page. It does not find all of them.
 
 **Try it without a key.** Press **Ask without AI**. The partners' own rules answer, and you can follow the whole order. With your own model key, the agents hold the conversation.
 

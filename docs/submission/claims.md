@@ -1,6 +1,6 @@
 # What we may say, and what we must not say
 
-State: January 2, 2027, product commit `795a5bc`. Every line on the left has evidence in the repository.
+State: January 2, 2027, product commit `ae69c1d`. Every line on the left has evidence in the repository.
 
 ## We may say
 
@@ -14,15 +14,15 @@ State: January 2, 2027, product commit `795a5bc`. Every line on the left has evi
 | The whole order works without an AI key | `tests/judge-walk.mjs`: a private session, all outside addresses blocked. **On a local copy.** On the public site only after publishing |
 | A workshop with its own software can answer through an open contract | `contract/`, `outside/palm-row/`, 60 contract checks |
 | The official A2A tools can read the example agent | `tests/`, 46 checks. Say "one message, its card and errors", and not "full A2A" |
-| 345 rule tests, and browser tests in Chrome, Firefox, WebKit and the real Safari | GitHub Actions for the commit. Name the number of the version that you submit |
-| A real model was tried: GLM-4.7-Flash, January 2, 2027, 162 questions, 134 right by our fixed word rules, and 127 accepted by both of our checking programs | `docs/real-ai-test-evidence.md`. **Always add:** on version `33f4629`, before the corrections |
+| 359 rule tests, and browser tests in Chrome, Firefox, WebKit and the real Safari | GitHub Actions for the commit. Name the number of the version that you submit |
+| A real model was tried: GLM-4.7-Flash, January 2, 2027, 162 questions, 134 right by our fixed word rules, and 127 accepted by both of our checking programs | `docs/real-ai-test-evidence.md`. **Always add:** on version `33f4629`, before several corrections |
 | We found errors in that run, corrected them, and repeated the saved answers through the corrected code | `docs/correction-report.md`. This is a replay, and no new real-AI test |
 
 ## We must not say
 
 | Never | Why |
 | --- | --- |
-| "The corrected version passed with real AI", or any score for it | There is no real-AI run on `795a5bc` yet |
+| "The corrected version passed with real AI", or any score for it | There is no real-AI run on `ae69c1d` yet |
 | "134 of 162" without the version | It belongs to the older version |
 | "Tested with users", "people like it", "easy to use" | Nobody outside the team has used it |
 | Customers, orders, income, partner companies, savings | There are none. All workshops are invented |
