@@ -1,29 +1,22 @@
 {
- "step": 1,
- "commit": "ae69c1dd35afd5a57bc92ea4dcfd15b629aaa5b1",
- "product": "0f274f70a1dcb1a0bdce9a39b702fc50040d8a17140cdd69668fb6062251d700",
+ "commit": "33f4629f32cffa207136ea16327396872c4bca64",
  "runs": [
-  "pilot",
   "campaign"
  ],
  "newTests": true,
  "batches": [
-  "first"
+  "quoted",
+  "changed",
+  "held",
+  "gone",
+  "outside",
+  "refused",
+  "partners",
+  "FOURTH",
+  "SIXTH",
+  "FAMILIAR"
  ],
  "budget": 9000,
- "files": {
-  "tests/real-ai/talk-cases.mjs": "c2ac9b0cce192064a76f68546c80e752477e8dc7896de803430a8e82b7269247",
-  "tests/real-ai/meaning.mjs": "bf6a74253dc8d9c7e32575720adc3f8b524f8a481261172efb970f7c577e841b",
-  "tests/correction-audit.mjs": "b5bb9096f491e2ab641a8e9dbd3e5171767ba5528311f990e4d8a1b8f34e0dc6",
-  "tests/calculator.mjs": "60d4a091cca2d1dc74225ed1d3df3f696dac47ee39999bd052b30168c7615eb5",
-  "tests/real-ai/claims.mjs": "94a1c7314929741a54a0d772fa4532684579a0997a44deb6ea463ef8b77fa08c",
-  "tests/real-ai/campaign-cases.mjs": "07911d066f79e3a69427a35bc4d5fb41feca0956fe04f6e2d79a7e2d3e5ad307",
-  "tests/real-ai/unseen-cases.mjs": "a13be1e54d5cd930a68cbbcf42c5e3377011aac3995374b56bcb3adbe4573317",
-  "tests/correction-last.mjs": "43bb6a706a6cf0aa9a3ffc1282d82633e00eb1c8c5f1ddca2c6b11ee7fa32869",
-  "tests/correction-blind.mjs": "7a1b4ef1f5499320a801fb5c24364b39c2e0d7b8382174d63ec90d3c32fedbd8",
-  "tests/real-ai/next-cases.mjs": "ea6e203d3118e4a35aec67a4be0bd0439805812c9112909c606c48b4018add4f",
-  "tests/real-ai/fresh-cases.mjs": "1edc145b0b93fbfaacef67eeaea788acd5c7d99f97762b5bc1fbf3d63792e266"
- },
- "why": "Small first part: one practice order through all five agents, and 8 questions that measure the cost. Then it stops",
- "approved": "Owner approved Step 1 only on January 2, 2027, Cairo time. Step 2 is not authorized."
+ "why": "Then, with the measured cost: the new questions, the 23 unfamiliar ones, the newest set, and the familiar ones last",
+ "notBefore": "2027-01-02T02:05:00+02:00"
 }
