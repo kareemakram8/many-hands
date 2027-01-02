@@ -49,7 +49,7 @@ export const everyPart = (page) => page.evaluate(() => { const parts = [...docum
 
 export async function openStage({ debugPort }) {
   const [kit, tools] = words;
-  if (!kit || !tools) throw new Error("Give the agentic-web folder and the node_modules folder first.");
+  if (!kit || !tools) throw new Error("Give the agentic-web folder and the node_modules folder first, such as: node tests/recovery-page.mjs ../agentic-web node_modules (after npm install)");
   const need = createRequire(`${tools}/`);
   const { chromium } = need("playwright");
   const { published, sites, judges } = addresses();

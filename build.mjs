@@ -1,5 +1,5 @@
 // Builds every site into dist/. Usage: node build.mjs <path to agentic-web> [--live] [--config=file]
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,8 +7,11 @@ import { PROVIDERS } from "./service/src/providers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const live = process.argv.includes("--live");
-if (!process.argv[2] || process.argv[2].startsWith("--")) throw new Error("Usage: node build.mjs <path to agentic-web> [--live]");
+// The mistakes that a newcomer makes get one plain line, and no stack trace.
+const stop = (...lines) => { console.error(lines.join("\n")); process.exit(1); };
+if (!process.argv[2] || process.argv[2].startsWith("--")) stop("Say where the starter kit is: node build.mjs ../agentic-web", "If you do not have it: git clone https://github.com/cognizant-ai-labs/agentic-web ../agentic-web");
 const skill = join(resolve(process.argv[2]), "skills/agentify-website");
+if (!existsSync(skill)) stop(`This is not the agentic-web folder: ${resolve(process.argv[2])}`, "Clone it first: git clone https://github.com/cognizant-ai-labs/agentic-web ../agentic-web", "Then take the version that README.md names.");
 const read = (path) => readFileSync(path, "utf8");
 const configFile = process.argv.find((item) => item.startsWith("--config="))?.slice(9);
 const config = JSON.parse(read(configFile ? resolve(configFile) : join(here, "sites.config.json")));

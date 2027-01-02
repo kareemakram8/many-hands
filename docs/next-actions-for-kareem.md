@@ -1,6 +1,6 @@
 # What Kareem can do
 
-**Now: nothing.** The real-AI tests start by themselves on January 2, after 2:00 am in Cairo.
+**January 2, in the morning:** read `docs/overnight-report.md`, and answer its questions. Nothing starts by itself any more.
 
 Later, in this order:
 
@@ -12,7 +12,7 @@ To see this version on your own computer, in PowerShell:
 
 ```
 git -C D:\mh\many-hands fetch
-git -C D:\mh\many-hands switch validation/real-ai
+git -C D:\mh\many-hands switch validation/offline-trust
 cd D:\mh\many-hands
 node start.mjs D:\mh\agentic-web
 ```

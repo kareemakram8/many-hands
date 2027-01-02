@@ -45,7 +45,7 @@ sequenceDiagram
 
 ## Run it
 
-You need Node.js 22 or newer, Git and Google Chrome.
+You need Node.js 22 or newer, Git and Google Chrome. In the folder of this repository:
 
     git clone https://github.com/cognizant-ai-labs/agentic-web ../agentic-web
     git -C ../agentic-web checkout b747a436d67a61ba09849e582977e732480575fd
@@ -82,6 +82,8 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
     node tests/journeys.mjs KIT MODULES
     node tests/without-ai.mjs KIT MODULES
     node tests/trust-page.mjs KIT MODULES
+    node tests/correction-page.mjs KIT MODULES
+    node tests/night-network.mjs KIT MODULES
     bash tests/outside-all.sh KIT MODULES
 
     node build.mjs KIT --partners=blue_thimble
@@ -98,6 +100,9 @@ Last tested with Node.js 22.24.0, Playwright 1.63.0, axe-core 4.14.1, Wrangler 4
 | `journeys` | Five simulated first-time users, in three screen sizes. See `docs/priority-5-ux-audit.md` |
 | `recovery-page` and `recovery` | A partner leaves, makes less, raises its price, needs more time or goes silent. Plans with exact sums, a new approval, and old holds given back |
 | `trust-page` and `trust` | Who said what, the history before and after, and every right of every site |
+| `correction-page` | An approval does not go with a change, "lowest" is proved, and a workshop's limit is not the order: the mistakes of a real-AI run, with a scripted AI |
+| `night-network` | One partner's website is missing, broken, offline or never answers. The others go on, and the page says what happened |
+| `night-partners`, `night-states`, `night-claims` (in `*.test.mjs`) | Dishonest partners, 500 random steps of an order, and false sentences of all five agents |
 | `outside-all` | A workshop from outside, as a separate program, with the official A2A tools and a hostile server |
 | `webdriver-steps` | Ten main steps in an installed Safari, Firefox, Chrome or WebKitGTK |
 | `lazy-model` | An AI model that does not do its work, as a real one did once in ten runs |

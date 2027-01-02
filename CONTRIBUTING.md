@@ -20,7 +20,7 @@ To click through everything without an AI key, use the scripted AI: `node tests/
 
 ## Test
 
-    KIT=../agentic-web node --test tests/*.test.mjs        # rules, about 20 seconds
+    KIT=../agentic-web node --test tests/*.test.mjs        # rules, less than a minute
     node tests/recovery-page.mjs ../agentic-web node_modules # one browser test
 
 On Windows PowerShell, first write `$env:KIT="../agentic-web"`, and then `node --test "tests/*.test.mjs"`.

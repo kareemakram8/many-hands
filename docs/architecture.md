@@ -81,7 +81,7 @@ If no plan fits, the page says so. It shows what would help: another date, fewer
 | A fact from our own record | "Our record: it holds 144 pieces" | We read the partner's record in the last ten minutes | That the record fits the approved offer |
 | An approval | "You approved this offer" | The buyer's own click | That it is for this exact offer |
 
-Cryptography plays a part in only one place: a workshop from outside can sign its answers. That shows which key wrote an answer, and that it was not changed. It does not show that the answer is true.
+Cryptography plays a part in only one place: a workshop from outside can sign its answers. That shows which key wrote an answer, and that it was not changed. It does not show that the answer is true: a signed lie is treated like every other lie (`tests/night-partners.test.mjs`).
 
 ### What no code here can prove
 
@@ -108,7 +108,13 @@ Nothing is shared between browsers, so a hold here is a demo record.
 | `src/lead/js/evidence.js` | Who said what, and how sure we are |
 | `src/lead/js/what-if.js`, `options.js` | Other orders, with the same rules |
 | `src/lead/js/request.js`, `mind.js` | What a message means, and what the talk was about |
-| `src/lead/js/answer-guard.js` | The check of an agent's words |
+| `src/lead/js/approval.js` | An approval belongs to one offer. No answer may say anything else |
+| `src/lead/js/lowest.js` | The only place that decides if a total may be called the lowest |
+| `src/lead/js/one-workshop.js` | Whose number is it: the order's, or one workshop's? If it is not clear, the page asks |
+| `src/lead/js/answer-guard.js`, `record-check.js` | The check of an agent's words, and their comparison with the order |
+| `src/shared/false-claims.js`, `promises.js`, `plain-words.js` | What no agent here may claim, numbers in the wrong place, and marks that a model leaves |
+| `src/lead/js/partner-words.js` | What a partner's agent said: backed by its quote, only its own words, or not shown |
+| `src/lead/js/partner-fetch.js` | 15 seconds for a partner's files, because the kit has no limit there |
 | `src/lead/js/outside-rules.js`, `outside-client.js` | The open contract, from the lead's side |
 | `src/shared/workshop.js` | One workshop's quote |
 | `src/partner/js/hold-store.js` | One workshop's holds, and its owner's changes |

@@ -90,6 +90,6 @@ test("a spoiled record never breaks the page: it opens with a sound order", () =
 });
 test("a partner's files get a time limit, and nothing else does", async () => {
   const { limitPartnerFetch } = await import("../dist/three-needles/js/partner-fetch.js"), seen = [], scope = { location: { href: "http://127.0.0.1:8080/" }, fetch: (input, init) => { seen.push([String(input), init]); return init?.signal ? new Promise((_, no) => init.signal.addEventListener("abort", () => no(init.signal.reason))) : Promise.resolve("ok"); } };
-  limitPartnerFetch(["http://localhost:8082"], { wait: 30, scope }); await assert.rejects(scope.fetch("http://localhost:8082/agent-manifest.json", { credentials: "omit" }), /time|abort/i); assert.equal(seen[0][1].credentials, "omit");
-  assert.equal(await scope.fetch("/js/a.js"), "ok"); assert.equal(await scope.fetch("https://provider.example/v1/chat/completions", { method: "POST" }), "ok"); const own = new AbortController(); scope.fetch("http://localhost:8082/x", { signal: own.signal }).catch(() => null); assert.equal(seen.at(-1)[1].signal, own.signal);
+  const awake = setTimeout(() => {}, 2000); limitPartnerFetch(["http://localhost:8082"], { wait: 30, scope }); await assert.rejects(scope.fetch("http://localhost:8082/agent-manifest.json", { credentials: "omit" }), /time|abort/i); assert.equal(seen[0][1].credentials, "omit");
+  assert.equal(await scope.fetch("/js/a.js"), "ok"); assert.equal(await scope.fetch("https://provider.example/v1/chat/completions", { method: "POST" }), "ok"); const own = new AbortController(); scope.fetch("http://localhost:8082/x", { signal: own.signal }).catch(() => null); assert.equal(seen.at(-1)[1].signal, own.signal); own.abort(); clearTimeout(awake);
 });
