@@ -4,6 +4,8 @@
 import { DONE, falseStatus, MADE_UP, TOO_SURE } from "./false-claims.js";
 import { EXTENSION, HOLD_RESPONSE, PROFILE, RESPONSE } from "./workshop-quote.js";
 import { problems, unknownFields } from "./schema-check.js";
+import { falseOffer } from "./promises.js";
+import { notItsQuote, speaksToUs } from "./partner-words.js";
 export const A2A = "1.0", CONTRACT = "1.0", BINDINGS = ["HTTP+JSON", "JSONRPC"];
 const MINUTE = 60 * 1000, CLOCKS = 5 * MINUTE; // two computers' clocks may differ by this much
 export const ASK_LASTS = 2 * MINUTE, LONGEST_OFFER = 30 * 24 * 60 * MINUTE;
@@ -118,7 +120,7 @@ export function readHold(body, { request, workshop, now, seen, ours, known = nul
   return { ok: true, responseId, status: "held", holdId: body.holdId, quoteId: body.quoteId, pieces: body.quantity.amount, price: body.unitPrice, expiresAt: ends };
 }
 // Its sentences about a hold, an approval, money, sewing or delivery as something that is there: left out. Only our record of its answers counts.
-const fair = (said) => said.split(/(?<=[.!?])\s+/).filter((part) => !falseStatus(part) && !TOO_SURE.test(part) && (NOT.test(part) || !DONE.test(part) && !MADE_UP.test(part))).join(" ");
+const fair = (said) => said.split(/(?<=[.!?])\s+/).filter((part) => !falseStatus(part) && !falseOffer(part) && !speaksToUs(part) && !TOO_SURE.test(part) && (NOT.test(part) || !DONE.test(part) && !MADE_UP.test(part))).join(" ");
 export function readResponse(body, { request, workshop, now, seen, ours }) {
   const wrong = envelope(RESPONSE, body, { request, workshop, now, seen, ours }); if (wrong) return wrong;
   const asked = Date.parse(request.createdAt);
@@ -149,5 +151,10 @@ export function readResponse(body, { request, workshop, now, seen, ours }) {
   }
   if (!inTime) return no("too_late", "It would deliver after the date of this order, and did not say that it is another proposal.");
   if (body.status === "accepted" ? amount !== asks : amount >= asks) return no("wrong_status", "Its words about the number do not agree with its own numbers.");
-  return { ...answer, quote };
+  return { ...answer, quote, ...beside(answer.words, quote, asks, ours) };
+}
+// Its words beside its own offer: a number that the offer does not have, "all" when it offers a part, and talk about our other workshops.
+function beside(words, quote, asks, ours = []) {
+  const same = new Set([quote.canMake, quote.pricePerPiece, quote.minimumPieces, asks, quote.canMake * quote.pricePerPiece]), kept = words.split(/(?<=[.!?])\s+/).filter((part) => !(part.replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(\.\d+)?/g) ?? []).some((number) => !same.has(Number(number))) && !notItsQuote(part, { ...quote, ok: true, askedFor: asks }) && !ours.some((shop) => part.includes(shop.name.split(" ").slice(0, 2).join(" "))) && !/\bother workshops?\b/i.test(part)).join(" ");
+  return kept === words ? {} : { words: kept, wordsHidden: true };
 }

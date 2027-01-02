@@ -6,6 +6,7 @@
 //             on screen. Memory only. A new offer needs a new check, even of an old hold.
 import { planOrder, replaceShares } from "./planner.js";
 import { changeWords } from "./journey.js";
+import { reasonOf } from "./partner-words.js";
 import { GARMENT, sameTerms, isWhole } from "./garments.js";
 
 const KEY = "many-hands-order-v1";
@@ -100,8 +101,9 @@ export class LeadOrder {
     if (entry.answer === "changed" || entry.answer === "left_out" || entry.change) return no("Its owner's last word for this order counts.", "kept");
     if (result.ok === false) {
       if (entry.answer === "offered") return no("Kept the earlier quote.", "kept");
-      this.s.partners[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) };
-      this.note("quote_refused", partner.id, result.reason);
+      const reason = this.reasonFrom(partner.id, result.reason);
+      this.s.partners[partner.id] = { answer: "refused", reason };
+      this.note("quote_refused", partner.id, reason);
       this.save();
       return { ok: true };
     }
@@ -137,7 +139,7 @@ export class LeadOrder {
     if (!other || other.orderRef !== this.s.orderRef) return no("No other plan is open.", "wrong_order");
     if (!partner || name !== "get_quote" || !other.answers[partner.id] || other.answers[partner.id].answer === "declined") return no("Not a quote from a partner that we asked.", "wrong_origin");
     if (status !== "succeeded" || !sameTerms(args, other.terms, ["garment", "pieces", "sewingDays", "specVersion"]) || result?.workshop !== partner.id) return no("Not an answer about this plan.", "wrong_terms");
-    if (result.ok === false) { other.answers[partner.id] = { answer: "refused", reason: String(result.reason).slice(0, 160) }; this.note("other_plan", partner.id, `Said no: ${result.reason}`); this.save(); return { ok: true }; }
+    if (result.ok === false) { const reason = this.reasonFrom(partner.id, result.reason); other.answers[partner.id] = { answer: "refused", reason }; this.note("other_plan", partner.id, `Said no: ${reason}`); this.save(); return { ok: true }; }
     const now = this.s.partners[partner.id];
     if (!fits(result, other.terms) || (now.answer === "offered" && now.pricePerPiece !== result.pricePerPiece)) { other.answers[partner.id] = { answer: "not_valid" }; this.note("quote_not_used", partner.id, "Its answer about the other plan does not fit"); this.save(); return no("The answer does not fit the plan, or its own earlier price.", "bad_quote"); }
     const { canMake, minimumPieces, pricePerPiece } = result;
@@ -154,6 +156,8 @@ export class LeadOrder {
     this.note(allowed ? "contact_allowed" : "contact_declined", "buyer", `${this.partner(id).name}${how && allowed ? `, ${how}` : ""}`);
     this.save();
   }
+  // A partner's own words for a no. They are free text from another site, so only a plain reason goes into our record.
+  reasonFrom(id, text) { return reasonOf(text, this.partners.filter((partner) => partner.id !== id).map((partner) => partner.name)); }
   turnEnded() { for (const partner of this.partners) if (this.s.partners[partner.id].answer === "asking") this.partnerSilent(partner.id); }
   partnerSilent(id) {
     const entry = this.s.partners[id];
@@ -337,8 +341,8 @@ export class LeadOrder {
     this.verified.delete(id);
     const hold = answer.hold;
     if (answer.ok !== true) {
-      if (request.kind === "hold") { this.s.holds[id] = { status: "not_held", reason: String(answer.reason ?? "Not held").slice(0, 160), code: answer.code, at: this.now() }; this.save(); }
-      return no(String(answer.reason ?? "Not held"), answer.code ?? "refused");
+      if (request.kind === "hold") { this.s.holds[id] = { status: "not_held", reason: this.reasonFrom(id, answer.reason ?? "Not held"), code: String(answer.code ?? "").slice(0, 40), at: this.now() }; this.save(); }
+      return no(this.reasonFrom(id, answer.reason ?? "Not held"), String(answer.code ?? "refused").slice(0, 40));
     }
     if (answer.status === "withdrawn") return this.partnerLeft(id);
     if (answer.status === "changed") return this.partnerChanged(id, answer.change);
@@ -369,7 +373,7 @@ export class LeadOrder {
     if (answer.orderRef !== request.orderRef) return no("The answer is for another order.", "wrong_order");
     if (answer.workshop !== id) return no("The answer names another workshop.", "wrong_workshop");
     this.pending.delete(id);
-    if (answer.ok !== true || answer.status === "held") return no(answer.status === "held" ? "You kept the hold." : String(answer.reason ?? "Nothing was given back").slice(0, 160), answer.status === "held" ? "cancelled" : "refused");
+    if (answer.ok !== true || answer.status === "held") return no(answer.status === "held" ? "You kept the hold." : this.reasonFrom(id, answer.reason ?? "Nothing was given back"), answer.status === "held" ? "cancelled" : "refused");
     if (request.old) this.s.oldHolds = (this.s.oldHolds ?? []).filter((item) => !(item.workshop === id && item.orderRef === request.orderRef));
     else delete this.s.holds[id];
     this.note("hold_released", id, answer.status === "released" ? "It gave the pieces back, in its own window" : "Its record shows no hold any more"); this.save();
