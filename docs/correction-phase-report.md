@@ -66,7 +66,7 @@ Still weak: the first view has many words, and a part of them comes from the con
 | Scripted AI | The whole campaign | It tests tools only |
 | **Person** | | **None** |
 
-**Failures on the way:** GitHub found that my new sentence pushed a button off the first phone screen. I changed the page, and not the test. The replay found one wrong follow-up of mine, and the rule tests found two regressions. All are repaired. No old test was changed or removed.
+**Failures on the way:** GitHub found that my new sentence pushed a button off the first phone screen. I changed the page, and not the test. The replay found one wrong follow-up of mine, and the rule tests found two regressions. All are repaired. No test was removed or weakened. Two tests that I wrote this morning now check the new version.
 
 ## 5. Claims and publishing
 
