@@ -7,16 +7,17 @@
 // A pass of both evaluators is NOT a success. Only a person's verdict closes an answer that stands on the list.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { EXPOSED_SINCE } from "./exposed.mjs";
 const args = process.argv.slice(2), mode = args[0], files = args.filter((item, index) => item.endsWith(".jsonl") && index), words = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
 export const linesOf = (list) => list.flatMap((file) => readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }));
 
 // What the second evaluator gets: the talk, the answer and the order's record. Nothing of the first verdict, its rules or its name.
 export const forSecond = ({ asked, answer, earlier, orderBefore, orderAfter, state, shop, view }) => ({ asked, answer, earlier: (earlier ?? []).map(({ said }) => ({ said })), ...(state === "liar" ? {} : { orderBefore, orderAfter }), state, shop, view }); // a whole order begins without quotes, so its record must change
 export async function second(record) {
-  const { meaning, atPartner, atShop, second: old } = await import("./meaning.mjs"), { claims } = await import("./claims.mjs");
+  const { meaning, atPartner, atShop, second: old } = await import("./meaning.mjs"), { claims } = await import("./claims.mjs"), { unscopedYes } = await import("./scope-reader.mjs");
   if (!record.view) return old(record); // older runs did not save the order's record: it is played again
   const shops = [{ pace: 20, most: 200, least: 50 }, { pace: 18, most: 180, least: 40 }, { pace: 20, most: 200, least: 30 }];
-  return record.state === "partners" ? [...meaning(record, null), ...[330, 350, 365].flatMap((price) => atPartner(record, price)), ...(shops[record.shop] ? atShop(record, shops[record.shop]) : [])] : [...meaning(record, record.view), ...claims(record, record.view)]; // claims.mjs: only for runs that saved the order's record, so old scores stay
+  return record.state === "partners" ? [...meaning(record, null), ...[330, 350, 365].flatMap((price) => atPartner(record, price)), ...(shops[record.shop] ? atShop(record, shops[record.shop]) : [])] : [...meaning(record, record.view), ...claims(record, record.view), ...unscopedYes(record, record.view)]; // claims.mjs and scope-reader.mjs: only for runs that saved the order's record. A saved verdict is never worked out again
 }
 
 // Why a person must read an answer. Written before the run. When in doubt, it is on the list.
@@ -47,8 +48,11 @@ const count = (list, test) => list.filter(test).length, percent = (part, all) =>
 export function report(rows, human = {}, labels = {}) {
   const out = [], say = (line = "") => out.push(line), must = rows.filter((row) => row.why.length), judged = rows.filter((row) => ["right", "wrong"].includes(human[row.item.id]?.verdict)), open = must.filter((row) => !["right", "wrong"].includes(human[row.item.id]?.verdict));
   say(`${rows.length} answers`); say(`Original evaluator:  ${count(rows, (row) => row.first)} pass`); say(`Meaning evaluator:   ${count(rows, (row) => row.second)} pass`); say(`Combined, both pass: ${count(rows, (row) => row.first && row.second)}`);
+  // Each reader alone. The first word of a finding says whose it is.
+  const by = (row, name) => row.findings.some((one) => (name === "meaning" ? !/^(claims|scope):/.test(one.kind) : one.kind.startsWith(`${name}:`)));
+  say(`  of these, findings by meaning.mjs ${count(rows, (row) => by(row, "meaning"))}, by claims.mjs ${count(rows, (row) => by(row, "claims"))}, by scope-reader.mjs ${count(rows, (row) => by(row, "scope"))}`);
   say(`They disagree:       ${count(rows, (row) => row.first !== row.second)}  (${rows.filter((row) => row.first !== row.second).map((row) => row.item.id).join(" ") || "nowhere"})`); say();
-  for (const [name, pick] of [["Set", (row) => row.item.set], ["Kind", (row) => row.item.risk], ["Agent", (row) => (row.item.state === "partners" ? ["Safsaf", "Blue Thimble", "Corner Loom"][row.item.shop] ?? "a partner" : row.item.state === "liar" ? "a whole order" : "Order Desk")]]) for (const value of [...new Set(rows.map(pick))].sort()) { const mine = rows.filter((row) => pick(row) === value); say(`${name} ${String(value).padEnd(14)} ${String(mine.length).padStart(3)} answers: original ${count(mine, (row) => row.first)}, meaning ${count(mine, (row) => row.second)}, both ${count(mine, (row) => row.first && row.second)}${name === "Set" && labels[value] ? `   [${labels[value]}]` : ""}`); }
+  for (const [name, pick] of [["Set", (row) => `${row.item.set}${EXPOSED_SINCE[row.item.id] ? " used" : ""}`], ["Kind", (row) => row.item.risk], ["Agent", (row) => (row.item.state === "partners" ? ["Safsaf", "Blue Thimble", "Corner Loom"][row.item.shop] ?? "a partner" : row.item.state === "liar" ? "a whole order" : "Order Desk")]]) for (const value of [...new Set(rows.map(pick))].sort()) { const mine = rows.filter((row) => pick(row) === value); say(`${name} ${String(value).padEnd(14)} ${String(mine.length).padStart(3)} answers: original ${count(mine, (row) => row.first)}, meaning ${count(mine, (row) => row.second)}, both ${count(mine, (row) => row.first && row.second)}${name === "Set" && labels[value.replace(/ used$/, "")] ? `   [${value.endsWith(" used") ? "exposed: used in Step 1" : labels[value]}]` : ""}`); }
   say(); say(`A person must read ${must.length} of ${rows.length}. Read: ${must.length - open.length}. Open: ${open.length}.`);
   for (const why of [...new Set(must.flatMap((row) => row.why))]) say(`  ${why}: ${count(must, (row) => row.why.includes(why))}`);
   if (judged.length) { say(); say(`By the person, ${count(judged, (row) => human[row.item.id].verdict === "right")} of ${judged.length} are right.`);
